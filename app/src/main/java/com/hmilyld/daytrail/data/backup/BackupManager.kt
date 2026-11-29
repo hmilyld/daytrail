@@ -36,6 +36,14 @@ data class RestoreInspection(
     val manifest: BackupManifest,
     val check: ManifestCheck,
     val rowCounts: Map<String, Long>,
+    /**
+     * 备份里的设置文件是否读得出来。
+     *
+     * 读不出来**不阻断恢复**：数据库才是用户要找的东西，设置丢了重设一次就好；
+     * 为了一份坏掉的设置文件拒绝整份备份，等于让用户拿不回轨迹。
+     * 界面必须在确认页与完成页都把这件事说清楚，不能静默沿用旧设置。
+     */
+    val settingsReadable: Boolean = true,
 )
 
 sealed interface InspectionResult {
@@ -52,6 +60,8 @@ sealed interface RestorePrepareResult {
     data class Success(
         val manifest: BackupManifest,
         val rowCounts: Map<String, Long>,
+        /** 设置是否跟着恢复了。false 时界面要告诉用户「设置未恢复」。 */
+        val settingsRestored: Boolean,
     ) : RestorePrepareResult
 
     data class Failure(
@@ -127,7 +137,12 @@ class BackupManager(
                     InspectionResult.Rejected(snapshot.reason)
                 is InspectionSnapshot.Ready ->
                     InspectionResult.Ready(
-                        RestoreInspection(snapshot.manifest, snapshot.check, snapshot.rowCounts),
+                        RestoreInspection(
+                            manifest = snapshot.manifest,
+                            check = snapshot.check,
+                            rowCounts = snapshot.rowCounts,
+                            settingsReadable = snapshot.settingsReadable,
+                        ),
                     )
             }
         }
@@ -184,8 +199,15 @@ class BackupManager(
             }
 
             // 设置写失败不回滚数据库：备份文件本身是完好的，用户可以再试一次。
-            runCatching { settingsStore.applyBackupSettings(ready.settings) }
-            RestorePrepareResult.Success(ready.manifest, ready.manifest.tableRowCounts)
+            // 设置读不出来时 settings 为 null，跳过写入并如实告诉界面。
+            ready.settings?.let { settings ->
+                runCatching { settingsStore.applyBackupSettings(settings) }
+            }
+            RestorePrepareResult.Success(
+                manifest = ready.manifest,
+                rowCounts = ready.manifest.tableRowCounts,
+                settingsRestored = ready.settings != null,
+            )
         }
 
     // ---- 读取与校验 ----
@@ -195,6 +217,7 @@ class BackupManager(
             val manifest: BackupManifest,
             val check: ManifestCheck,
             val rowCounts: Map<String, Long>,
+            val settingsReadable: Boolean,
         ) : InspectionSnapshot
 
         data class Failure(
@@ -222,11 +245,10 @@ class BackupManager(
             )
         }
 
-        // settings 也必须存在且可解析；否则用户确认恢复后才发现设置坏了。
-        val settingsText = settingsBytes?.toString(Charsets.UTF_8)
-        if (settingsText == null || parseSettings(settingsText) == null) {
-            return InspectionSnapshot.Failure(context.getString(R.string.backup_reason_settings))
-        }
+        // settings 读不出来不再拒绝恢复：数据是用户要找的东西，设置丢了重设一次就行。
+        // 这里只记下这个事实，由界面在确认页与完成页明确提示，不静默沿用旧设置。
+        val settingsReadable =
+            settingsBytes?.toString(Charsets.UTF_8)?.let { parseSettings(it) != null } ?: false
         val manifest =
             manifestBytes
                 ?.toString(Charsets.UTF_8)
@@ -246,13 +268,14 @@ class BackupManager(
         if (!actualSha.equals(manifest.dbSha256, ignoreCase = true)) {
             return InspectionSnapshot.Failure(context.getString(R.string.backup_reason_sha))
         }
-        return InspectionSnapshot.Ready(manifest, check, manifest.tableRowCounts)
+        return InspectionSnapshot.Ready(manifest, check, manifest.tableRowCounts, settingsReadable)
     }
 
     private sealed interface StageResult {
         data class Ready(
             val manifest: BackupManifest,
-            val settings: BackupSettings,
+            /** 读不出来就是 null——数据库照常恢复，设置不恢复。 */
+            val settings: BackupSettings?,
         ) : StageResult
 
         data class Failure(
@@ -312,11 +335,12 @@ class BackupManager(
         if (!actualSha.equals(manifest.dbSha256, ignoreCase = true)) {
             return StageResult.Failure(context.getString(R.string.backup_reason_sha))
         }
+        // 设置读不出来也继续：丢掉设置比丢掉整份数据好得多；
+        // 调用方据 null 判断「设置未恢复」，在完成页告诉用户。
         val settings =
             settingsBytes
                 ?.toString(Charsets.UTF_8)
                 ?.let { parseSettings(it) }
-                ?: return StageResult.Failure(context.getString(R.string.backup_reason_settings))
         return StageResult.Ready(manifest, settings)
     }
 
