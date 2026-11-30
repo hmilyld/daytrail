@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DayKey
+import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
@@ -26,10 +27,12 @@ import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.ui.UiText
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -84,14 +87,16 @@ data class TodayUiState(
  *
  * 数据流：Room 的 Flow → 界面状态。用 Flow 而不是一次性读取，
  * 这样采集服务写入后界面会自动刷新，不需要手动触发。
+ *
+ * **日期键必须是一条流**：它在构造时算一次的话，前台服务让进程几天不退出的情况下，
+ * 「今天」会一直停在启动那天（4.56）。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(
     private val repository: TrackRepository,
     private val settingsStore: SettingsStore,
     private val recordingState: RecordingStateHolder,
 ) : ViewModel() {
-    private val dayKey = todayKey()
-
     init {
         // 从 v1 升级上来时历史停留没有地点归属，补一次就够。
         viewModelScope.launch {
@@ -103,31 +108,42 @@ class TodayViewModel(
     }
 
     val uiState: StateFlow<TodayUiState> =
-        combine(
-            recordingState.state,
-            recordingState.lastFix,
-            repository.observeDay(dayKey),
-            repository.observePoints(dayKey),
-            repository.observeStays(dayKey),
-        ) { state, lastFix, day, points, stays ->
-            TodaySource(state = state, lastFix = lastFix, day = day, points = points, stays = stays)
-        }.combine(repository.observeEdit(dayKey)) { source, edit ->
-            source to edit
-        }.combine(repository.observePlaces()) { (source, edit), places ->
-            buildState(source, places, edit)
-        }.combine(recordingState.locationIssue) { state, issue ->
-            state.copy(locationIssue = issue)
-        }.combine(recordingState.fixStale) { state, stale ->
-            state.copy(fixStale = stale)
-        }.combine(recordingState.sleeping) { state, sleeping ->
-            state.copy(sleeping = sleeping)
-        }.combine(settingsStore.samplingTier) { state, tier ->
-            state.copy(samplingTier = tier)
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = TodayUiState(dayKey = dayKey),
-        )
+        DayKeys
+            .todayChanges()
+            .flatMapLatest { dayKey ->
+                combine(
+                    recordingState.state,
+                    recordingState.lastFix,
+                    repository.observeDay(dayKey),
+                    repository.observePoints(dayKey),
+                    repository.observeStays(dayKey),
+                ) { state, lastFix, day, points, stays ->
+                    TodaySource(
+                        state = state,
+                        lastFix = lastFix,
+                        day = day,
+                        points = points,
+                        stays = stays,
+                    )
+                }.combine(repository.observeEdit(dayKey)) { source, edit ->
+                    source to edit
+                }.combine(repository.observePlaces()) { (source, edit), places ->
+                    buildState(source, places, edit, dayKey)
+                }.combine(recordingState.locationIssue) { state, issue ->
+                    state.copy(locationIssue = issue)
+                }.combine(recordingState.fixStale) { state, stale ->
+                    state.copy(fixStale = stale)
+                }.combine(recordingState.sleeping) { state, sleeping ->
+                    state.copy(sleeping = sleeping)
+                }.combine(settingsStore.samplingTier) { state, tier ->
+                    state.copy(samplingTier = tier)
+                }
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                // 首帧用墙钟现算，不必等流的第一次发射
+                initialValue = TodayUiState(dayKey = todayKey()),
+            )
 
     /** 切采样档位。录制中的服务会立即读到新值，不需要重启服务。 */
     fun setSamplingTier(tier: SamplingTier) {
@@ -146,6 +162,7 @@ class TodayViewModel(
         source: TodaySource,
         places: List<PlaceSummary>,
         edit: TrackEdit?,
+        dayKey: DayKey,
     ): TodayUiState {
         val day = source.day
         val points = source.points

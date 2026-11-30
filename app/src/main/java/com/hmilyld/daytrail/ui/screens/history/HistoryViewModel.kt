@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
@@ -59,13 +61,24 @@ data class HistoryUiState(
 class HistoryViewModel(
     private val repository: TrackRepository,
 ) : ViewModel() {
-    private val currentMonth: YearMonth = YearMonth.now()
+    /**
+     * 用户手动翻到的月份。`null` = 跟着当月走，跨月后自动前进。
+     *
+     * 早期版本是 `val currentMonth = YearMonth.now()`：ViewModel 活过月底时月历会停在
+     * 旧月份，`canGoNext` 甚至会把用户挡在真正的当月之外。和今日页的日期键是同一个
+     * 错误（见 `TodayViewModel` / AGENTS.md 4.56）。
+     */
+    private val pickedMonth = MutableStateFlow<YearMonth?>(null)
 
-    /** 当前选中的月份。默认当月。 */
-    private val selectedMonth = MutableStateFlow(currentMonth)
+    /** 当前展示的月份：用户手动翻过就用他的，否则用墙钟的当月。 */
+    private fun shownMonth(): YearMonth = pickedMonth.value ?: YearMonth.now()
 
     val uiState: StateFlow<HistoryUiState> =
-        selectedMonth
+        combine(
+            DayKeys.todayChanges().map(DayKeys::monthOf),
+            pickedMonth,
+        ) { now, picked -> picked ?: now }
+            .distinctUntilChanged()
             .flatMapLatest { month ->
                 val from = DayKey("%04d-%02d-01".format(month.year, month.monthValue))
                 val to =
@@ -76,33 +89,29 @@ class HistoryViewModel(
                             month.lengthOfMonth(),
                         ),
                     )
-                combine(
-                    repository.observeRange(from, to),
-                    selectedMonth,
-                ) { rows, monthState ->
-                    buildState(rows, monthState)
-                }
+                repository.observeRange(from, to).map { rows -> buildState(rows, month) }
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
                 initialValue =
                     HistoryUiState(
-                        year = currentMonth.year,
-                        month = currentMonth.monthValue,
+                        year = YearMonth.now().year,
+                        month = YearMonth.now().monthValue,
                         canGoNext = false,
                     ),
             )
 
     fun previousMonth() {
-        selectedMonth.value = selectedMonth.value.minusMonths(1)
+        pickedMonth.value = shownMonth().minusMonths(1)
     }
 
     fun nextMonth() {
+        val now = YearMonth.now()
+        val next = shownMonth().plusMonths(1)
         // 不允许翻到未来
-        val next = selectedMonth.value.plusMonths(1)
-        if (next <= currentMonth) {
-            selectedMonth.value = next
-        }
+        if (next > now) return
+        // 翻回当月就重新跟随墙钟，跨月后不用手动再翻一次
+        pickedMonth.value = if (next == now) null else next
     }
 
     private fun buildState(
@@ -137,7 +146,7 @@ class HistoryViewModel(
             month = month.monthValue,
             monthlyKm = monthlyKm,
             days = days,
-            canGoNext = month < currentMonth,
+            canGoNext = month < YearMonth.now(),
             monthTotalKm = totalKm,
             activeDays = activeDays,
             averageKm =

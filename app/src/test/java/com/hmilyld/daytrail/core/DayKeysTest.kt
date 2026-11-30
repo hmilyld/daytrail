@@ -1,9 +1,17 @@
 package com.hmilyld.daytrail.core
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class DayKeysTest {
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -81,6 +89,73 @@ class DayKeysTest {
         assertEquals(29, DayKeys.daysInMonth(2028, 2, zone).size)
         assertEquals(28, DayKeys.daysInMonth(2026, 2, zone).size)
     }
+
+    @Test
+    fun `month of a day key`() {
+        assertEquals(YearMonth.of(2026, 11), DayKeys.monthOf(DayKey("2026-11-29")))
+    }
+
+    /**
+     * 日期流必须跟着墙钟走。
+     *
+     * ViewModel 活在 Activity 的 ViewModelStore 里，前台服务让进程几天不退出；
+     * 构造时算一次的 `todayKey()` 会让「今天」一直停在启动那天（实测停了四天）。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `date flow emits the new day after midnight`() =
+        runTest {
+            var nowMs =
+                ZonedDateTime
+                    .of(2026, 11, 29, 23, 59, 0, 0, ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            val days = mutableListOf<String>()
+            val job =
+                launch {
+                    DayKeys
+                        .todayChanges(intervalMs = 60_000, clock = { nowMs })
+                        .take(2)
+                        .collect { days += it.value }
+                }
+
+            runCurrent()
+            assertEquals(listOf("2026-11-29"), days)
+
+            // 墙钟走到 00:01，下一个轮询点必须发出新的一天
+            nowMs += 2 * 60_000
+            advanceTimeBy(60_000)
+            runCurrent()
+
+            assertEquals(listOf("2026-11-29", "2026-11-30"), days)
+            job.cancel()
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `date flow does not repeat the same day`() =
+        runTest {
+            val nowMs =
+                ZonedDateTime
+                    .of(2026, 11, 29, 12, 0, 0, 0, ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            val seen = mutableListOf<String>()
+            val job =
+                launch {
+                    DayKeys
+                        .todayChanges(intervalMs = 1_000, clock = { nowMs })
+                        .take(2)
+                        .collect { seen += it.value }
+                }
+
+            // 同一分钟内轮询两次，distinctUntilChanged 不允许重复发同一个日期
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            assertEquals(1, seen.size)
+            job.cancel()
+        }
 }
 
 class DurationFormatTest {
