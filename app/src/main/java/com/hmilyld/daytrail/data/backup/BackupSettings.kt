@@ -14,6 +14,16 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class BackupSettings(
     val samplingTier: String,
+    /**
+     * 已退役的「自我学习」开关。**代码里没有任何逻辑读它**，写出来只是为了线格式兼容。
+     *
+     * 0.8.0 起设置页不再有这个开关。但如果备份里不写这个键，**旧版本** App 的
+     * [BackupSettings] 会缺必填字段解析失败，`BackupManager` 会把整份备份判成
+     * 「设置文件无效」——数据库明明是好的，用户却恢复不了。所以这里固定写 `true`。
+     *
+     * 删除它之前必须先把 [BackupManifest.FORMAT_VERSION] 提上去：那样旧版本会用
+     * `FORMAT_TOO_NEW`（「备份来自更新的版本」）拒绝，而不是给出一个看不懂的设置错误。
+     */
     val learningEnabled: Boolean,
     val autoSleep: Boolean,
     val autoUpdateCheck: Boolean,

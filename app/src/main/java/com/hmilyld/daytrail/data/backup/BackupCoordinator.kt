@@ -26,6 +26,8 @@ data class BackupUiState(
     val message: String? = null,
     /** 已准备好恢复，等待用户重新打开应用。 */
     val restorePrepared: Boolean = false,
+    /** 设置是否跟着恢复了。false 时完成页要写明「设置未恢复」。 */
+    val settingsRestored: Boolean = true,
 )
 
 /**
@@ -104,6 +106,7 @@ class BackupCoordinator(
                         _state.value.copy(
                             restoreRunning = false,
                             restorePrepared = true,
+                            settingsRestored = result.settingsRestored,
                             inspection = null,
                             pendingUri = null,
                         )

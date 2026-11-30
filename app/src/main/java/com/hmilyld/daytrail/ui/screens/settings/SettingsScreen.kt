@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Storage
@@ -279,7 +278,6 @@ fun SettingsScreen(
     SettingsContent(
         state = state,
         onTierChange = viewModel::setSamplingTier,
-        onLearningChange = viewModel::setLearningEnabled,
         onAutoSleepChange = viewModel::setAutoSleep,
         onThemeChange = viewModel::setThemeMode,
         onClearAll = viewModel::clearAllData,
@@ -484,6 +482,17 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // 设置读不出来不影响数据恢复，但必须在按下「确认」之前说清楚，
+                    // 否则用户恢复完才发现档位和外观没回来，会以为恢复失败。
+                    // 颜色用 onSurfaceVariant：琥珀色 tertiary 在浅色主题上只有 2:1，
+                    // 只能当图形用（见 TrailColors）。
+                    if (!inspection.settingsReadable) {
+                        Text(
+                            text = stringResource(R.string.backup_restore_settings_missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -527,7 +536,18 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.backup_restore_done)) },
-            text = { Text(stringResource(R.string.backup_restore_done_body)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(TrailSpacing.sm)) {
+                    Text(stringResource(R.string.backup_restore_done_body))
+                    if (!backupState.settingsRestored) {
+                        Text(
+                            text = stringResource(R.string.backup_restore_settings_skipped),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { (context as? Activity)?.finishAffinity() }) {
                     Text(stringResource(R.string.backup_restore_close))
@@ -542,7 +562,6 @@ fun SettingsScreen(
 private fun SettingsContent(
     state: SettingsUiState,
     onTierChange: (SamplingTier) -> Unit,
-    onLearningChange: (Boolean) -> Unit,
     onAutoSleepChange: (Boolean) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onClearAll: () -> Unit,
@@ -618,13 +637,6 @@ private fun SettingsContent(
                         SamplingTierSelector(
                             selected = state.samplingTier,
                             onSelect = onTierChange,
-                        )
-                        SettingsSwitchRow(
-                            icon = Icons.Outlined.Psychology,
-                            title = stringResource(R.string.settings_learning),
-                            subtitle = stringResource(R.string.settings_learning_desc),
-                            checked = state.learningEnabled,
-                            onCheckedChange = onLearningChange,
                         )
                         SettingsSwitchRow(
                             icon = Icons.Outlined.Bedtime,
@@ -847,7 +859,6 @@ private fun SettingsLightPreview() {
         SettingsContent(
             state = SettingsUiState(pointCount = 1234),
             onTierChange = {},
-            onLearningChange = {},
             onAutoSleepChange = {},
             onThemeChange = {},
             onClearAll = {},
@@ -872,10 +883,8 @@ private fun SettingsDarkPreview() {
                 SettingsUiState(
                     pointCount = 1234,
                     themeMode = ThemeMode.DARK,
-                    learningEnabled = false,
                 ),
             onTierChange = {},
-            onLearningChange = {},
             onAutoSleepChange = {},
             onThemeChange = {},
             onClearAll = {},

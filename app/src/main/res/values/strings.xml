@@ -52,8 +52,6 @@
     <string name="settings_tier_power_saver">省电优先 · 驾车 1 分 / 移动 2 分 / 静止 10 分</string>
     <string name="settings_tier_balanced">平衡 · 驾车 1 分 / 移动 1 分 / 静止 5 分</string>
     <string name="settings_tier_high_accuracy">高精度 · 驾车与移动 30 秒 / 静止 2 分</string>
-    <string name="settings_learning">自我学习</string>
-    <string name="settings_learning_desc">学会你的作息与常去地点，进一步省电</string>
     <string name="settings_auto_sleep">自动休眠</string>
     <string name="settings_auto_sleep_desc">长时间不动时降到每小时一次，手机一动立刻恢复</string>
     <string name="settings_diagnostics">诊断日志</string>
@@ -86,7 +84,6 @@
     <string name="backup_reason_malformed">备份文件已损坏</string>
     <string name="backup_reason_manifest">备份清单损坏</string>
     <string name="backup_reason_sha">数据库校验失败，文件可能已损坏</string>
-    <string name="backup_reason_settings">设置数据损坏</string>
     <string name="backup_reason_app_id">备份来自另一个包名，需你确认后才能恢复</string>
     <string name="backup_reject_format">备份格式版本过高，请升级应用</string>
     <string name="backup_reject_db">备份的数据库版本高于当前应用，无法恢复</string>
@@ -95,6 +92,8 @@
     <string name="backup_restore_body">将用备份替换当前全部数据，需要重新打开应用才生效。正在记录时请先结束记录。</string>
     <string name="backup_restore_summary">备份时间：%1$s</string>
     <string name="backup_restore_done_body">数据库已准备就绪，重新打开应用后生效。</string>
+    <string name="backup_restore_settings_missing">这份备份的设置文件读不出来。数据照常恢复，设置沿用当前值。</string>
+    <string name="backup_restore_settings_skipped">设置未恢复：备份里的设置文件读不出来，已沿用恢复前的值。</string>
     <string name="backup_restore_app_id_title">包名不同</string>
     <string name="backup_restore_app_id_body">这份备份来自另一个应用包名（fork 用户常见）。继续会把它的全部数据恢复到本机。</string>
     <string name="backup_restore_running">正在准备恢复…</string>

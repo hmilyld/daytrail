@@ -68,9 +68,6 @@ class SettingsStore(
             SamplingTier.entries.getOrElse(ordinal) { SamplingTier.POWER_SAVER }
         }
 
-    val learningEnabled: Flow<Boolean> =
-        context.dataStore.data.map { prefs -> prefs[KEY_LEARNING_ENABLED] ?: true }
-
     /**
      * 长时间静止时自动降到 1 小时一次采样。
      *
@@ -142,10 +139,6 @@ class SettingsStore(
         context.dataStore.edit { prefs -> prefs[KEY_SAMPLING_TIER] = tier.ordinal }
     }
 
-    suspend fun setLearningEnabled(enabled: Boolean) {
-        context.dataStore.edit { prefs -> prefs[KEY_LEARNING_ENABLED] = enabled }
-    }
-
     suspend fun setAutoSleep(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[KEY_AUTO_SLEEP] = enabled }
     }
@@ -203,7 +196,8 @@ class SettingsStore(
             ThemeMode.entries.getOrElse(prefs[KEY_THEME_MODE] ?: 0) { ThemeMode.SYSTEM }
         return BackupSettings(
             samplingTier = tier.name,
-            learningEnabled = prefs[KEY_LEARNING_ENABLED] ?: true,
+            // 固定 true：开关已经退役，这个键只为让旧版本还能解析设置文件（见 BackupSettings）。
+            learningEnabled = true,
             autoSleep = prefs[KEY_AUTO_SLEEP] ?: true,
             autoUpdateCheck = prefs[KEY_AUTO_UPDATE] ?: true,
             themeMode = theme.name,
@@ -215,7 +209,6 @@ class SettingsStore(
     suspend fun applyBackupSettings(settings: BackupSettings) {
         context.dataStore.edit { prefs ->
             prefs[KEY_SAMPLING_TIER] = samplingTierFromBackup(settings.samplingTier).ordinal
-            prefs[KEY_LEARNING_ENABLED] = settings.learningEnabled
             prefs[KEY_AUTO_SLEEP] = settings.autoSleep
             prefs[KEY_AUTO_UPDATE] = settings.autoUpdateCheck
             prefs[KEY_THEME_MODE] = themeModeFromBackup(settings.themeMode).ordinal
@@ -225,7 +218,6 @@ class SettingsStore(
 
     private companion object {
         val KEY_SAMPLING_TIER = intPreferencesKey("sampling_tier")
-        val KEY_LEARNING_ENABLED = booleanPreferencesKey("learning_enabled")
         val KEY_AUTO_SLEEP = booleanPreferencesKey("auto_sleep")
         val KEY_PLACES_BACKFILL = booleanPreferencesKey("places_backfill_done")
         val KEY_RECORDING_INTENT = booleanPreferencesKey("recording_intent")

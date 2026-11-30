@@ -1,7 +1,12 @@
 package com.hmilyld.daytrail.core
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -30,6 +35,37 @@ object DayKeys {
         val date = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalDate()
         return DayKey(FORMATTER.format(date))
     }
+
+    /** 日期键所属的年月，历史页按月翻页时用。 */
+    fun monthOf(dayKey: DayKey): YearMonth =
+        YearMonth.from(LocalDate.parse(dayKey.value, FORMATTER))
+
+    /**
+     * 当前日期键，每 [intervalMs] 对一次墙钟；**只有跨天才会发新值**。
+     *
+     * 为什么需要它：ViewModel 活在 Activity 的 ViewModelStore 里，而 `RecordingService`
+     * 是前台服务，进程可以几天不退出——在构造函数里算一次的 `todayKey()` 会一直停在
+     * 启动那天。实测「今天」停在四天前，轨迹也停在那一天，而数据其实按当天正常入库了，
+     * 只是没有任何人被通知去看新的一行。
+     *
+     * 调用方一律配 `stateIn(WhileSubscribed)`，页面不可见时不轮询；重新订阅时会立即
+     * 先发一次，所以从后台回前台不需要等一个间隔。
+     *
+     * [clock] 只为单测注入假时钟，生产代码不要传。
+     */
+    fun todayChanges(
+        intervalMs: Long = DAY_TICK_MS,
+        clock: () -> Long = System::currentTimeMillis,
+    ): Flow<DayKey> =
+        flow {
+            while (true) {
+                emit(of(clock()))
+                delay(intervalMs)
+            }
+        }.distinctUntilChanged()
+
+    /** 对墙钟的轮询间隔。跨天误差最多一分钟，对日统计没有影响。 */
+    const val DAY_TICK_MS = 60_000L
 
     /** 从 `yyyy-MM-dd` 字符串解析，非法输入返回 null。 */
     fun parse(value: String): DayKey? =

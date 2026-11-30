@@ -16,7 +16,6 @@ import kotlinx.coroutines.launch
 /** 设置页状态。 */
 data class SettingsUiState(
     val samplingTier: SamplingTier = SamplingTier.POWER_SAVER,
-    val learningEnabled: Boolean = true,
     val autoSleep: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val pointCount: Int = 0,
@@ -37,14 +36,12 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> =
         combine(
             settingsStore.samplingTier,
-            settingsStore.learningEnabled,
             settingsStore.autoSleep,
             settingsStore.themeMode,
             pointCount,
-        ) { tier, learning, autoSleep, theme, points ->
+        ) { tier, autoSleep, theme, points ->
             SettingsUiState(
                 samplingTier = tier,
-                learningEnabled = learning,
                 autoSleep = autoSleep,
                 themeMode = theme,
                 pointCount = points,
@@ -61,10 +58,6 @@ class SettingsViewModel(
 
     fun setSamplingTier(tier: SamplingTier) {
         viewModelScope.launch { settingsStore.setSamplingTier(tier) }
-    }
-
-    fun setLearningEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.setLearningEnabled(enabled) }
     }
 
     fun setAutoSleep(enabled: Boolean) {
