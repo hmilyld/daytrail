@@ -199,14 +199,16 @@ class BackupManager(
             }
 
             // 设置写失败不回滚数据库：备份文件本身是完好的，用户可以再试一次。
-            // 设置读不出来时 settings 为 null，跳过写入并如实告诉界面。
-            ready.settings?.let { settings ->
-                runCatching { settingsStore.applyBackupSettings(settings) }
-            }
+            // settings 为 null 表示设置文件读不出来，直接跳过；写入失败也要如实上报，
+            // 否则完成页会告诉用户「设置已恢复」，而实际上档位和外观都没变。
+            val settingsRestored =
+                ready.settings?.let { settings ->
+                    runCatching { settingsStore.applyBackupSettings(settings) }.isSuccess
+                } ?: false
             RestorePrepareResult.Success(
                 manifest = ready.manifest,
                 rowCounts = ready.manifest.tableRowCounts,
-                settingsRestored = ready.settings != null,
+                settingsRestored = settingsRestored,
             )
         }
 
