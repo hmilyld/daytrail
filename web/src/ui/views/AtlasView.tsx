@@ -88,6 +88,7 @@ export function AtlasView({ analytics, amapConfig, onOpenSettings }: Props) {
           config={amapConfig}
           caption={caption}
           onOpenSettings={onOpenSettings}
+          showEndpoints={false}
         />
       )}
 

@@ -430,6 +430,8 @@ export function App() {
                 analytics={analytics}
                 onOpenAtlas={() => setView("atlas")}
                 onOpenPlaces={() => setView("places")}
+                amapConfig={amapConfig}
+                onOpenSettings={() => setSettingsOpen(true)}
               />
             ) : null}
 

@@ -480,11 +480,6 @@
   min-height: 0;
 }
 
-.panel-heat .heatwrap-fill {
-  flex: 1;
-  min-height: 240px;
-  display: flex;
-}
 
 .panel-even .chart-body {
   flex: 1;
@@ -812,53 +807,59 @@
 
 /* ── 到访记录 ───────────────────────────────────────── */
 
-.visitlist {
-  list-style: none;
-  margin: 0;
-  padding: 6px 20px 16px;
-  max-height: 340px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  /* 底部渐隐：滚动区被切断的那一行不会看起来像渲染坏了 */
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
+/* 一天一组：同一天的多段停留读起来才连贯 */
+.visit-day {
+  /* 别让一行的时间跨满整个宽面板：两端隔太远就读不成一行了 */
+  max-width: 620px;
+  padding: 0 18px 8px;
 }
 
-.visitlist li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 14px;
+.visit-day-head {
+  display: flex;
   align-items: baseline;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-  font-size: 13px;
-}
-
-.visitlist li:first-child {
-  border-top: 0;
-}
-
-.visitlist-date {
-  display: flex;
   gap: 6px;
-  align-items: baseline;
+  padding: 6px 0 3px;
+  font-size: 12.5px;
 }
 
-.visitlist-date em {
+.visit-day-head em {
   font-style: normal;
   font-size: 11.5px;
   color: var(--muted);
 }
 
+.visit-day-head b {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.visitlist {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 2px;
+}
+
+.visitlist li {
+  display: grid;
+  /* 固定第一列：逐条的时间段左端对齐，读起来像一张小表 */
+  grid-template-columns: 122px auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 4px 0 4px 12px;
+  /* 左边这条竖线把「同一天的几段」括起来，比重复写日期干净 */
+  border-left: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
 .visitlist-time {
   color: var(--muted);
-  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .visitlist-duration {
-  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -910,56 +911,210 @@
   white-space: nowrap;
 }
 
-/* ── 表格 ───────────────────────────────────────────── */
+/* ── 地点：目录式工作台 ─────────────────────────────── */
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+/*
+ * 两栏各自滚动、整页高度锁定在视口内。
+ * 地点数量和到访次数只增不减，让它们撑高页面会把「页面滚动」和「列表滚动」
+ * 混在一起，用户滚着滚着就不知道自己停在哪一格。
+ */
+.places-workbench {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 18px;
+  height: calc(100vh - 200px);
+  min-height: 520px;
 }
 
-.table th,
-.table td {
-  padding: 11px 16px;
-  text-align: left;
-  border-top: 1px solid var(--border);
-  vertical-align: middle;
+.places-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
 }
 
-.table thead th {
-  border-top: 0;
-  padding-top: 14px;
+.places-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.places-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.places-tools .field {
+  min-width: 0;
+}
+
+.places-tools input.field {
+  flex: 1;
+}
+
+.places-count {
+  margin: 0;
   font-size: 11.5px;
-  font-weight: 500;
   color: var(--muted);
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.table tbody tr:hover {
+.places-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+
+.place-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.place-row:hover {
   background: var(--surface-alt);
 }
 
-.table tr[aria-selected="true"] {
+.place-row[aria-current="true"] {
   background: var(--accent-soft);
 }
 
-.table .numeric {
-  text-align: right;
+.place-row[aria-current="true"] .place-name {
+  color: var(--accent);
+}
+
+.place-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.place-days {
+  font-size: 12px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.linkish {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 500;
-  text-align: left;
+.place-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-alt);
+  overflow: hidden;
+  align-self: center;
 }
 
-.linkish:hover {
-  color: var(--accent);
+.place-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.7;
+}
+
+.place-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.place-detail-head {
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.place-detail-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.place-detail-title h2 {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.place-detail-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.place-detail-stats b {
+  margin-left: 5px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 每月到访次数：到访记录再多，先看趋势再看具体几天 */
+.monthbars {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: 78px;
+  padding: 12px 18px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.monthbar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.monthbar-track {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+}
+
+.monthbar-track i {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: 0.72;
+}
+
+.monthbar span {
+  text-align: center;
+  font-size: 9.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.visit-month {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 18px 6px;
+  background: var(--surface);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .tag {

@@ -15,6 +15,13 @@ interface Props {
   /** 回放用的背景轨迹（更早的日子），画得很淡。 */
   readonly history?: readonly GeoPoint[][];
   readonly description: string;
+  /**
+   * 是否画起点/终点圆点。
+   *
+   * 多天视图（总览、地图）必须关掉：26 天的"起点"全叠在一起，
+   * 那个绿点会被读成"某个特别的地方"。
+   */
+  readonly showEndpoints?: boolean;
 }
 
 /**
@@ -25,7 +32,7 @@ interface Props {
  *
  * 坐标系是 GCJ-02，与 Room 库内一致；这里不做任何坐标转换。
  */
-export function TraceMap({ segments, stays, history = [], description }: Props) {
+export function TraceMap({ segments, stays, history = [], description, showEndpoints = true }: Props) {
   const drawable = segments.filter((segment) => segment.length >= 2);
   const ghosts = history.filter((segment) => segment.length >= 2);
   const bounds = [...ghosts.flat(), ...drawable.flat(), ...stays.map((stay) => stay.point)];
@@ -44,6 +51,9 @@ export function TraceMap({ segments, stays, history = [], description }: Props) 
   }
 
   const { project, metersPerPixel } = projection;
+  // 多天视图：几十条通勤完全重叠，实色画出来只是"一条线"。
+  // 半透明描边让重叠次数变成深浅，常用路线自己就显出来了。
+  const dense = drawable.length > 6;
 
   const first = drawable[0]?.[0] ?? null;
   const lastSegment = drawable[drawable.length - 1];
@@ -102,13 +112,14 @@ export function TraceMap({ segments, stays, history = [], description }: Props) 
               .join(" ")}
             fill="none"
             stroke="var(--accent)"
-            strokeWidth={2.8}
+            strokeOpacity={dense ? 0.28 : 1}
+            strokeWidth={dense ? 2 : 2.8}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         ))}
 
-        {first ? (
+        {showEndpoints && first ? (
           <circle
             cx={project(first).x}
             cy={project(first).y}
@@ -118,7 +129,7 @@ export function TraceMap({ segments, stays, history = [], description }: Props) 
             strokeWidth={2.5}
           />
         ) : null}
-        {last ? (
+        {showEndpoints && last ? (
           <circle
             cx={project(last).x}
             cy={project(last).y}
@@ -130,20 +141,28 @@ export function TraceMap({ segments, stays, history = [], description }: Props) 
         ) : null}
       </svg>
 
-      <div className="map-legend">
-        <span>
-          <i style={{ background: "var(--green)" }} />
-          起点
-        </span>
-        <span>
-          <i style={{ background: "var(--accent)" }} />
-          终点
-        </span>
-        <span>
-          <i style={{ background: "var(--amber)" }} />
-          停留
-        </span>
-      </div>
+      {showEndpoints || stays.length > 0 ? (
+        <div className="map-legend">
+          {showEndpoints ? (
+            <>
+              <span>
+                <i style={{ background: "var(--green)" }} />
+                起点
+              </span>
+              <span>
+                <i style={{ background: "var(--accent)" }} />
+                终点
+              </span>
+            </>
+          ) : null}
+          {stays.length > 0 ? (
+            <span>
+              <i style={{ background: "var(--amber)" }} />
+              停留
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

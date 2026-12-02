@@ -1,17 +1,27 @@
+import { useMemo } from "react";
 import type { AnalyticsPayload } from "../../db/protocol";
-import { calendarSeries, HEAT_CELL_METERS } from "../../domain/analytics";
+import { calendarSeries } from "../../domain/analytics";
 import { formatDistance, formatDuration } from "../../domain/dayKeys";
+import type { AmapConfig } from "../../map/amap";
 import { DailyDistanceChart, HourBars, PlaceBars, RhythmGrid, WeekdayBars } from "../charts";
-import { HeatCanvas } from "../HeatCanvas";
+import { TrackMap } from "../TrackMap";
 import { formatRangeLabel } from "../labels";
 
 interface Props {
   readonly analytics: AnalyticsPayload;
   readonly onOpenAtlas: () => void;
   readonly onOpenPlaces: () => void;
+  readonly amapConfig: AmapConfig | null;
+  readonly onOpenSettings: () => void;
 }
 
-export function OverviewView({ analytics, onOpenAtlas, onOpenPlaces }: Props) {
+export function OverviewView({
+  analytics,
+  onOpenAtlas,
+  onOpenPlaces,
+  amapConfig,
+  onOpenSettings,
+}: Props) {
   const series = calendarSeries(analytics.days, analytics.range);
   const { totals } = analytics;
   const perDay = totals.recordedDays > 0 ? totals.distanceMeters / totals.recordedDays : 0;
@@ -30,7 +40,11 @@ export function OverviewView({ analytics, onOpenAtlas, onOpenPlaces }: Props) {
   );
   const weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
-  const heatCaption = `活动热区：${totals.recordedDays} 天里，共 ${analytics.heat.length} 个格子被采样到，颜色越深表示待得越久。`;
+  /** 总览只画折线，热区留给「地图」页 —— 那里才能缩放看密度。 */
+  const tracks = useMemo(
+    () => analytics.tracks.flatMap((track) => track.segments),
+    [analytics.tracks],
+  );
 
   return (
     <div className="view">
@@ -81,20 +95,23 @@ export function OverviewView({ analytics, onOpenAtlas, onOpenPlaces }: Props) {
       <div className="columns columns-tall">
         <section className="panel panel-heat">
           <div className="panel-head">
-            <h2>活动热区</h2>
+            <h2>活动地图</h2>
             <button type="button" className="btn ghost" onClick={onOpenAtlas}>
               打开地图
             </button>
           </div>
-          <HeatCanvas
-            cells={analytics.heat}
+          <TrackMap
+            segments={tracks}
+            stays={[]}
             height={318}
-            fill
-            caption={heatCaption}
-            interactive={false}
+            config={amapConfig}
+            onOpenSettings={onOpenSettings}
+            showEndpoints={false}
+            caption={`这段时间的轨迹，覆盖 ${totals.recordedDays} 天、共 ${tracks.length} 段。`}
           />
           <p className="panel-note">
-            {analytics.heat.length} 个 {HEAT_CELL_METERS} 米格子，颜色越深待得越久
+            覆盖 {totals.recordedDays} 天 · {tracks.length} 段轨迹
+            {amapConfig ? "" : " · 未配置高德底图，画在空白画布上"}
           </p>
         </section>
 

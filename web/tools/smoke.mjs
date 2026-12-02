@@ -135,7 +135,8 @@ const overview = await waitFor(`
     nav: [...document.querySelectorAll(".rail-item")].map((node) => node.textContent.trim()),
     range: document.querySelector(".rail-note")?.innerText ?? null,
     charts: document.querySelectorAll("svg.chart").length,
-    canvases: document.querySelectorAll("canvas").length,
+    maps: document.querySelectorAll(".trackmap").length,
+    mapLines: document.querySelectorAll(".trackmap svg polyline").length,
     notes: [...document.querySelectorAll(".panel-head .panel-note")].map((node) => node.innerText),
     places: [...document.querySelectorAll(".placebars-name")].map((node) => node.innerText),
     error: document.querySelector(".notice.error")?.innerText ?? null,
@@ -148,7 +149,8 @@ console.log("总览：", JSON.stringify(overview));
 if (overview.error) fail(`页面显示了错误：${overview.error}`);
 if (overview.nav.length !== 5) fail(`导航项应为 5 个，实际 ${overview.nav.length}`);
 if (overview.charts < 3) fail(`总览应至少 3 张图表，实际 ${overview.charts}`);
-if (overview.canvases < 1) fail("总览没有热区画布");
+if (overview.maps < 1) fail("总览没有地图");
+if (overview.mapLines === 0) fail("总览地图上没有画出轨迹");
 if (overview.places.length === 0) fail("地点排行是空的");
 
 await shot(dark ? "smoke-dark" : "smoke-overview");
@@ -263,39 +265,60 @@ await shot(dark ? "smoke-dark-atlas" : "smoke-atlas");
 
 await clickNav("地点");
 const places = await waitFor(`
-  const rows = document.querySelectorAll(".table tbody tr");
+  const rows = document.querySelectorAll(".place-row");
   const visits = document.querySelectorAll(".visitlist li").length;
   if (rows.length === 0 || visits === 0) return null;
   return {
     rows: rows.length,
     visits,
     first: rows[0].innerText.replace(/\\n/g, " / "),
-    heading: document.querySelectorAll(".panel-head h2")[0]?.innerText ?? null,
+    heading: document.querySelector(".place-detail-title h2")?.innerText ?? null,
     firstVisit: document.querySelector(".visitlist li")?.innerText.replace(/\\n/g, " / ") ?? null,
+    days: document.querySelectorAll(".visit-day-head").length,
   };
 `);
 if (places.timeout) fail("地点页没有行或没有到访记录");
 const clockCount = (places.firstVisit?.match(/\d{2}:\d{2}/g) ?? []).length;
 if (clockCount < 2) fail(`到访记录应该是"哪天的几点到几点"，实际：${places.firstVisit}`);
+if (places.days === 0) fail("地点页没有按天分组的到访记录");
 console.log("地点：", JSON.stringify(places));
-await shot(dark ? "smoke-dark-places" : "smoke-places");
 
-// 换一个地点，右侧的到访记录要跟着换
+// 换一个地点，右侧的详情要跟着换
 await evalJs(`
   (() => {
-    const rows = document.querySelectorAll(".table tbody tr");
-    rows[1]?.querySelector("button")?.click();
+    document.querySelectorAll(".place-row")[1]?.click();
     return true;
   })()
 `);
 const placeSwitched = await waitFor(`
-  const heading = document.querySelectorAll(".panel-head h2")[0]?.innerText ?? "";
+  const heading = document.querySelector(".place-detail-title h2")?.innerText ?? "";
   const visits = document.querySelectorAll(".visitlist li").length;
   if (heading === ${JSON.stringify(places.heading)} || visits === 0) return null;
   return { heading, visits };
 `);
 if (placeSwitched.timeout) fail("点另一个地点后，到访记录没有跟着换");
 console.log("切换地点：", JSON.stringify(placeSwitched));
+await shot(dark ? "smoke-dark-places" : "smoke-places");
+
+// 搜索要能过滤列表
+await evalJs(`
+  (() => {
+    const input = document.querySelector('.places-tools input[type="search"]');
+    if (!input) return false;
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, "家");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()
+`);
+const searched = await waitFor(`
+  const rows = document.querySelectorAll(".place-row");
+  const count = document.querySelector(".places-count")?.innerText ?? "";
+  if (rows.length === 0 || rows.length >= ${JSON.stringify(places.rows)}) return null;
+  return { rows: rows.length, count };
+`);
+if (searched.timeout) fail("搜索地名没有过滤列表");
+console.log("搜索过滤：", JSON.stringify(searched));
 
 // ── 轨迹回放：连续时间轴 + 移动点 ──────────────────────────────────────
 

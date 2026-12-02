@@ -12,6 +12,8 @@ interface Props {
   readonly config: AmapConfig | null;
   readonly caption: string;
   readonly onOpenSettings: () => void;
+  /** 多天视图关掉起终点标记：几十天的"起点"叠在一起会被误读成一个地方。 */
+  readonly showEndpoints?: boolean;
 }
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -36,6 +38,7 @@ export function TrackMap({
   config,
   caption,
   onOpenSettings,
+  showEndpoints = true,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<AmapMapInstance | null>(null);
@@ -130,7 +133,8 @@ export function TrackMap({
           new namespace.Polyline({
             path: part.map((point) => [point.longitude, point.latitude]),
             strokeColor: accent,
-            strokeOpacity: 0.92,
+            // 多天视图靠叠加出深度：单条不透明只会看到"一条线"
+            strokeOpacity: segments.length > 6 ? 0.42 : 0.92,
             strokeWeight: 5,
             lineJoin: "round",
             lineCap: "round",
@@ -158,7 +162,7 @@ export function TrackMap({
       const lastPart = segments[segments.length - 1];
       const last = lastPart ? lastPart[lastPart.length - 1] : undefined;
 
-      if (first) {
+      if (showEndpoints && first) {
         overlays.push(
           new namespace.Marker({
             position: [first.longitude, first.latitude],
@@ -167,7 +171,7 @@ export function TrackMap({
           }),
         );
       }
-      if (last) {
+      if (showEndpoints && last) {
         overlays.push(
           new namespace.Marker({
             position: [last.longitude, last.latitude],
@@ -188,7 +192,7 @@ export function TrackMap({
     return () => {
       cancelled = true;
     };
-  }, [segments, stays, history, config, status]);
+  }, [segments, stays, history, config, status, showEndpoints]);
 
   return (
     <div className="trackmap" style={{ height }}>
@@ -209,7 +213,13 @@ export function TrackMap({
 
       {status !== "ready" ? (
         <div className="trackmap-fallback">
-          <TraceMap segments={segments} stays={stays} history={history} description={caption} />
+          <TraceMap
+            segments={segments}
+            stays={stays}
+            history={history}
+            description={caption}
+            showEndpoints={showEndpoints}
+          />
         </div>
       ) : null}
 
