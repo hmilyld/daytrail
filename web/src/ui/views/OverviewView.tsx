@@ -100,15 +100,18 @@ export function OverviewView({
               打开地图
             </button>
           </div>
-          <TrackMap
-            segments={tracks}
-            stays={[]}
-            height={318}
-            config={amapConfig}
-            onOpenSettings={onOpenSettings}
-            showEndpoints={false}
-            caption={`这段时间的轨迹，覆盖 ${totals.recordedDays} 天、共 ${tracks.length} 段。`}
-          />
+          <div className="map-body">
+            <TrackMap
+              segments={tracks}
+              stays={[]}
+              height={360}
+              fill
+              config={amapConfig}
+              onOpenSettings={onOpenSettings}
+              showEndpoints={false}
+              caption={`这段时间的轨迹，覆盖 ${totals.recordedDays} 天、共 ${tracks.length} 段。`}
+            />
+          </div>
           <p className="panel-note">
             覆盖 {totals.recordedDays} 天 · {tracks.length} 段轨迹
             {amapConfig ? "" : " · 未配置高德底图，画在空白画布上"}

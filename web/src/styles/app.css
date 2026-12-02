@@ -473,6 +473,15 @@
   gap: 18px;
 }
 
+.map-body {
+  flex: 1;
+  min-height: 360px;
+}
+
+.map-body > .trackmap {
+  width: 100%;
+}
+
 .panel-heat,
 .panel-even {
   display: flex;
@@ -807,61 +816,55 @@
 
 /* ── 到访记录 ───────────────────────────────────────── */
 
-/* 一天一组：同一天的多段停留读起来才连贯 */
-.visit-day {
-  /* 别让一行的时间跨满整个宽面板：两端隔太远就读不成一行了 */
-  max-width: 620px;
-  padding: 0 18px 8px;
-}
-
-.visit-day-head {
-  display: flex;
+/* 一天的到访压成一行：日期 | 各时间段（多了就换行） | 当天合计 */
+.visit-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) auto;
+  gap: 14px;
   align-items: baseline;
-  gap: 6px;
-  padding: 6px 0 3px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--border);
   font-size: 12.5px;
 }
 
-.visit-day-head em {
+.visit-month + .visit-row {
+  border-top: 0;
+}
+
+.visit-row:hover {
+  background: var(--surface-alt);
+}
+
+.visit-row-date {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.visit-row-date em {
   font-style: normal;
   font-size: 11.5px;
   color: var(--muted);
 }
 
-.visit-day-head b {
+.visit-row-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.visit-row-ranges b {
   font-weight: 400;
-  font-size: 11px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.visitlist {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 2px;
-}
-
-.visitlist li {
-  display: grid;
-  /* 固定第一列：逐条的时间段左端对齐，读起来像一张小表 */
-  grid-template-columns: 122px auto;
-  gap: 12px;
-  align-items: baseline;
-  padding: 4px 0 4px 12px;
-  /* 左边这条竖线把「同一天的几段」括起来，比重复写日期干净 */
-  border-left: 1px solid var(--border);
-  font-size: 12.5px;
-}
-
-.visitlist-time {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.visitlist-duration {
+.visit-row-total {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-align: right;
 }
 
 /* ── 地点排行条 ─────────────────────────────────────── */
@@ -920,7 +923,7 @@
  */
 .places-workbench {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 400px minmax(0, 1fr);
   gap: 18px;
   height: calc(100vh - 200px);
   min-height: 520px;

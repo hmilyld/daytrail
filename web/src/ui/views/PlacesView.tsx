@@ -225,27 +225,25 @@ export function PlacesView({ analytics }: Props) {
                     <div className="visit-month">
                       {formatMonthKey(group.month)} · {group.count} 次
                     </div>
-                    {group.days.map((day) => (
-                      <div key={day.dayKey} className="visit-day">
-                        <div className="visit-day-head">
-                          <span>{formatDayKeyShort(day.dayKey)}</span>
-                          <em>{weekdayOf(day.dayKey)}</em>
-                          {day.items.length > 1 ? <b>· {day.items.length} 段</b> : null}
+                    {group.days.map((day) => {
+                      const total = day.items.reduce((sum, visit) => sum + (visit.endMs - visit.startMs), 0);
+                      return (
+                        <div key={day.dayKey} className="visit-row">
+                          <span className="visit-row-date">
+                            {formatDayKeyShort(day.dayKey)}
+                            <em>{weekdayOf(day.dayKey)}</em>
+                          </span>
+                          <span className="visit-row-ranges">
+                            {day.items.map((visit) => (
+                              <b key={visit.startMs}>
+                                {formatClock(visit.startMs)}–{formatClock(visit.endMs)}
+                              </b>
+                            ))}
+                          </span>
+                          <span className="visit-row-total">{formatDuration(total)}</span>
                         </div>
-                        <ol className="visitlist">
-                          {day.items.map((visit) => (
-                            <li key={`${visit.dayKey}-${visit.startMs}`}>
-                              <span className="visitlist-time">
-                                {formatClock(visit.startMs)} – {formatClock(visit.endMs)}
-                              </span>
-                              <span className="visitlist-duration">
-                                {formatDuration(visit.endMs - visit.startMs)}
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ))}
                 {visits.length === 0 ? (

@@ -14,6 +14,8 @@ interface Props {
   readonly onOpenSettings: () => void;
   /** 多天视图关掉起终点标记：几十天的"起点"叠在一起会被误读成一个地方。 */
   readonly showEndpoints?: boolean;
+  /** 撑满父容器的高度（总览里要跟着卡片长）。 */
+  readonly fill?: boolean;
 }
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -39,6 +41,7 @@ export function TrackMap({
   caption,
   onOpenSettings,
   showEndpoints = true,
+  fill = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<AmapMapInstance | null>(null);
@@ -195,7 +198,7 @@ export function TrackMap({
   }, [segments, stays, history, config, status, showEndpoints]);
 
   return (
-    <div className="trackmap" style={{ height }}>
+    <div className="trackmap" style={fill ? { height: "100%" } : { height }}>
       {/*
         容器必须**一直有布局尺寸**：在 display:none 里初始化 AMap 会拿到 0×0，
         地图就永远停在"整个地球"的缩放级别，setFitView 也救不回来。
@@ -205,7 +208,7 @@ export function TrackMap({
         ref={containerRef}
         className="trackmap-amap"
         style={{
-          height,
+          height: fill ? "100%" : height,
           opacity: status === "ready" ? 1 : 0,
           pointerEvents: status === "ready" ? "auto" : "none",
         }}

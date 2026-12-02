@@ -266,15 +266,15 @@ await shot(dark ? "smoke-dark-atlas" : "smoke-atlas");
 await clickNav("地点");
 const places = await waitFor(`
   const rows = document.querySelectorAll(".place-row");
-  const visits = document.querySelectorAll(".visitlist li").length;
+  const visits = document.querySelectorAll(".visit-row").length;
   if (rows.length === 0 || visits === 0) return null;
   return {
     rows: rows.length,
     visits,
     first: rows[0].innerText.replace(/\\n/g, " / "),
     heading: document.querySelector(".place-detail-title h2")?.innerText ?? null,
-    firstVisit: document.querySelector(".visitlist li")?.innerText.replace(/\\n/g, " / ") ?? null,
-    days: document.querySelectorAll(".visit-day-head").length,
+    firstVisit: document.querySelector(".visit-row")?.innerText.replace(/\\n/g, " / ") ?? null,
+    days: document.querySelectorAll(".visit-row").length,
   };
 `);
 if (places.timeout) fail("地点页没有行或没有到访记录");
@@ -292,7 +292,7 @@ await evalJs(`
 `);
 const placeSwitched = await waitFor(`
   const heading = document.querySelector(".place-detail-title h2")?.innerText ?? "";
-  const visits = document.querySelectorAll(".visitlist li").length;
+  const visits = document.querySelectorAll(".visit-row").length;
   if (heading === ${JSON.stringify(places.heading)} || visits === 0) return null;
   return { heading, visits };
 `);
