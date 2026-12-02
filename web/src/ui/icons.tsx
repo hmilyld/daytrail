@@ -178,3 +178,12 @@ export function IconFastForward({ size }: Props) {
     </Svg>
   );
 }
+
+/** 代码括号：用来标"源码仓库"这类外链，比硬画 GitHub 商标稳妥。 */
+export function IconCode({ size }: Props) {
+  return (
+    <Svg size={size}>
+      <path d="m9 8-4 4 4 4M15 8l4 4-4 4" />
+    </Svg>
+  );
+}

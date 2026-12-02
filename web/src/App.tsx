@@ -26,6 +26,7 @@ import { RangePicker } from "./ui/RangePicker";
 import { MapSettingsDialog } from "./ui/MapSettingsDialog";
 import {
   IconCalendar,
+  IconCode,
   IconFolder,
   IconMap,
   IconOverview,
@@ -531,6 +532,19 @@ export function App() {
           </div>
         </main>
       )}
+
+      <footer className="site-footer">
+        <span>© {new Date().getFullYear()} hmilyld · 轨迹数据只存在你的设备上</span>
+        <a
+          className="site-footer-link"
+          href="https://github.com/hmilyld/daytrail"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <IconCode size={14} />
+          GitHub 源码
+        </a>
+      </footer>
 
       <input
         ref={fileInputRef}
