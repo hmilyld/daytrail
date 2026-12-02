@@ -5,6 +5,7 @@ import { displaySegments } from "../domain/display";
 import type { DaySummary, Place } from "../domain/types";
 import type { AmapConfig } from "../map/amap";
 import { TrackMap } from "./TrackMap";
+import { NO_STAYS } from "./TraceMap";
 
 interface Props {
   readonly dayKey: string;
@@ -117,7 +118,7 @@ export function DayDetail({ dayKey, summary, bundle, places, amapConfig, onOpenS
 
       <TrackMap
         segments={segments}
-        stays={bundle?.stays ?? []}
+        stays={bundle?.stays ?? NO_STAYS}
         height={360}
         config={amapConfig}
         caption={description}

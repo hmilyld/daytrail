@@ -197,15 +197,21 @@ function bearingOf(from: PlaybackSample, to: PlaybackSample): number {
  * 已经走过的折线（用于画"尾迹"）。
  *
  * 缺失段处断开：否则尾迹会把隧道两头连成一条穿越建筑的直线。
+ *
+ * `fromIndex` 用来只取末尾一段：一年的数据有几万个点，每帧从头描一遍
+ * 会把帧时间吃光，而更早的部分本来就有浅色的全程轨迹打底。
  */
-export function trailUpTo(timeline: Timeline, index: number): GeoPoint[][] {
+export function trailUpTo(timeline: Timeline, index: number, fromIndex = 0): GeoPoint[][] {
   const { samples, gaps } = timeline;
   if (samples.length === 0) return [];
+
+  const end = Math.min(index, samples.length - 1);
+  const start = Math.max(0, Math.min(fromIndex, end));
 
   const parts: GeoPoint[][] = [];
   let current: GeoPoint[] = [];
 
-  for (let cursor = 0; cursor <= Math.min(index, samples.length - 1); cursor += 1) {
+  for (let cursor = start; cursor <= end; cursor += 1) {
     const sample = samples[cursor]!;
     current.push({ latitude: sample[1], longitude: sample[2] });
     if (cursor < samples.length - 1 && gaps[cursor]) {

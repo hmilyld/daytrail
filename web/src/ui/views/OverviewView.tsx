@@ -103,8 +103,7 @@ export function OverviewView({
           <div className="map-body">
             <TrackMap
               segments={tracks}
-              stays={[]}
-              height={360}
+                  height={360}
               fill
               config={amapConfig}
               onOpenSettings={onOpenSettings}

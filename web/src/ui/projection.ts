@@ -29,21 +29,16 @@ export interface ProjectionOptions {
   readonly minSpanMeters?: number;
 }
 
-/**
- * 等距圆柱投影（按中心纬度收缩经度）。
- *
- * 轨迹范围通常只有几公里，用平面近似完全够；用 Web Mercator 反而会
- * 在缩放时引入不必要的复杂度。GCJ-02 坐标直接喂进来，不做任何转换。
- */
-export function buildProjection(
-  points: readonly GeoPoint[],
-  options: ProjectionOptions,
-): Projection | null {
-  if (points.length === 0) return null;
+/** 轨迹的经纬度包围盒。求一次可以重复用，不必每帧重扫全部点。 */
+export interface GeoBounds {
+  readonly minLat: number;
+  readonly maxLat: number;
+  readonly minLon: number;
+  readonly maxLon: number;
+}
 
-  const { width, height } = options;
-  const padding = options.padding ?? 24;
-  const minSpanMeters = options.minSpanMeters ?? MIN_SPAN_METERS;
+export function boundsOf(points: readonly GeoPoint[]): GeoBounds | null {
+  if (points.length === 0) return null;
 
   let minLat = Infinity;
   let maxLat = -Infinity;
@@ -55,6 +50,34 @@ export function buildProjection(
     if (point.longitude < minLon) minLon = point.longitude;
     if (point.longitude > maxLon) maxLon = point.longitude;
   }
+  return { minLat, maxLat, minLon, maxLon };
+}
+
+/**
+ * 等距圆柱投影（按中心纬度收缩经度）。
+ *
+ * 轨迹范围通常只有几公里，用平面近似完全够；用 Web Mercator 反而会
+ * 在缩放时引入不必要的复杂度。GCJ-02 坐标直接喂进来，不做任何转换。
+ */
+export function buildProjection(
+  points: readonly GeoPoint[],
+  options: ProjectionOptions,
+): Projection | null {
+  const bounds = boundsOf(points);
+  return bounds ? projectionFromBounds(bounds, options) : null;
+}
+
+/**
+ * 用预先算好的包围盒建投影。
+ *
+ * 回放每帧都要重算投影，但包围盒只跟整段轨迹有关 —— 把它提到外面算一次，
+ * 帧内就只剩 O(1) 的缩放换算。
+ */
+export function projectionFromBounds(bounds: GeoBounds, options: ProjectionOptions): Projection {
+  const { width, height } = options;
+  const padding = options.padding ?? 24;
+  const minSpanMeters = options.minSpanMeters ?? MIN_SPAN_METERS;
+  const { minLat, maxLat, minLon, maxLon } = bounds;
 
   const centerLat = (minLat + maxLat) / 2;
   const centerLon = (minLon + maxLon) / 2;

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { GeoPoint } from "../domain/types";
 import { loadAmap, prefersDarkMap, type AmapConfig, type AmapMapInstance } from "../map/amap";
-import { TraceMap, type MapStay } from "./TraceMap";
+import { NO_HISTORY, NO_STAYS, TraceMap, type MapStay } from "./TraceMap";
 import { IconLayers, IconMinus, IconPlus, IconSliders } from "./icons";
 
 interface Props {
   readonly segments: readonly GeoPoint[][];
-  readonly stays: readonly MapStay[];
+  readonly stays?: readonly MapStay[];
   readonly history?: readonly GeoPoint[][];
   readonly height?: number;
   readonly config: AmapConfig | null;
@@ -34,8 +34,8 @@ function readColor(name: string, fallback: string): string {
  */
 export function TrackMap({
   segments,
-  stays,
-  history = [],
+  stays = NO_STAYS,
+  history = NO_HISTORY,
   height = 440,
   config,
   caption,

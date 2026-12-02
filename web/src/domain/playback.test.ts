@@ -162,4 +162,14 @@ describe("trailUpTo", () => {
     const parts = trailUpTo(timeline, 3);
     expect(parts).toHaveLength(2);
   });
+
+  it("fromIndex 只取末尾一段（长区间不必每帧从头描）", () => {
+    const timeline = buildTimeline([TODAY]);
+    expect(trailUpTo(timeline, 2, 1)).toEqual([
+      [
+        { latitude: 31.23 + STEP, longitude: 121.47 },
+        { latitude: 31.23 + STEP * 2, longitude: 121.47 },
+      ],
+    ]);
+  });
 });

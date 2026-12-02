@@ -544,7 +544,15 @@ export function App() {
         open={settingsOpen}
         config={amapConfig}
         onClose={() => setSettingsOpen(false)}
-        onChanged={(next) => setAmapConfig(next)}
+        onChanged={(next) =>
+          setAmapConfig((current) => {
+            // 内容没变就别换引用：config 变了会销毁并重建地图实例
+            if (current && next && current.key === next.key && current.securityCode === next.securityCode) {
+              return current;
+            }
+            return next;
+          })
+        }
       />
     </div>
   );

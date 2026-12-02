@@ -1,5 +1,7 @@
 # DayTrail Web
 
+> 线上地址：<https://daytrail.hmilyld.com>
+
 把 DayTrail 的备份在电脑上打开，看轨迹、看统计。
 
 **没有账号，没有上传，没有服务器。** 备份 zip 在你自己的浏览器里解包、读库、算完就结束 ——

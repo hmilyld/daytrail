@@ -9,6 +9,16 @@ export interface MapStay {
   readonly radiusMeters: number;
 }
 
+/**
+ * 空数组常量。
+ *
+ * 地图组件的覆盖物 effect 用引用比较依赖。调用方写 `stays={[]}` 或让
+ * `history` 落到默认值 `[]`，每次渲染都是新数组，effect 就会重跑 ——
+ * 有高德时表现为折线被整体重建、镜头被 setFitView 拉回全览。
+ */
+export const NO_STAYS: readonly MapStay[] = [];
+export const NO_HISTORY: readonly GeoPoint[][] = [];
+
 interface Props {
   readonly segments: readonly GeoPoint[][];
   readonly stays: readonly MapStay[];
@@ -32,7 +42,7 @@ interface Props {
  *
  * 坐标系是 GCJ-02，与 Room 库内一致；这里不做任何坐标转换。
  */
-export function TraceMap({ segments, stays, history = [], description, showEndpoints = true }: Props) {
+export function TraceMap({ segments, stays, history = NO_HISTORY, description, showEndpoints = true }: Props) {
   const drawable = segments.filter((segment) => segment.length >= 2);
   const ghosts = history.filter((segment) => segment.length >= 2);
   const bounds = [...ghosts.flat(), ...drawable.flat(), ...stays.map((stay) => stay.point)];

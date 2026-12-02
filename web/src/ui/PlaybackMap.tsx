@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlaybackPosition, Timeline } from "../domain/playback";
 import { trailUpTo } from "../domain/playback";
 import { distanceMeters } from "../domain/geo";
+import { decimate } from "../domain/analytics";
 import type { GeoPoint } from "../domain/types";
 import {
   loadAmap,
@@ -11,7 +12,7 @@ import {
   type AmapMarker,
   type AmapPolyline,
 } from "../map/amap";
-import { buildProjection, niceScaleBar, parseHexColor } from "./projection";
+import { boundsOf, niceScaleBar, parseHexColor, projectionFromBounds } from "./projection";
 import { IconLayers, IconSliders } from "./icons";
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -37,6 +38,11 @@ const FOLLOW_SCALE = 14;
  * 没有它，停留时的 GPS 漂移会被忠实放大成持续位移 —— 人没动，地图一直在飘。
  */
 const DEAD_ZONE_PX = 76;
+
+/** 背景折线的点数上限：再密也看不出来，却会按点数线性拖慢每一帧。 */
+const BACKGROUND_MAX_POINTS = 6000;
+/** 实色尾迹只画最后这么多采样点。 */
+const TRAIL_MAX_POINTS = 4000;
 
 /**
  * 回放地图：一个小点沿着轨迹走。
@@ -77,9 +83,30 @@ export function PlaybackMap({
     () => trailUpTo(timeline, timeline.samples.length - 1),
     [timeline],
   );
+
+  /**
+   * 每帧只重画这几件事：包围盒（整段算一次）、扫描过的背景折线（抽稀后）、
+   * 末尾一截尾迹。一年的数据有上万点，每帧从头描一遍会直接把帧时间吃光。
+   */
+  const geometry = useMemo(() => {
+    const points = fullPath.flat();
+    const total = points.length;
+    const budget = BACKGROUND_MAX_POINTS;
+    const background =
+      total <= budget
+        ? fullPath
+        : fullPath.map((part) =>
+            decimate(part, Math.max(8, Math.round((part.length / total) * budget))),
+          );
+    return { bounds: boundsOf(points), background };
+  }, [fullPath]);
+
   const trailIndex = position?.index ?? -1;
   const trail = useMemo(
-    () => (trailIndex >= 0 ? trailUpTo(timeline, trailIndex) : []),
+    () =>
+      trailIndex >= 0
+        ? trailUpTo(timeline, trailIndex, Math.max(0, trailIndex - TRAIL_MAX_POINTS))
+        : [],
     [timeline, trailIndex],
   );
   /**
@@ -272,9 +299,12 @@ export function PlaybackMap({
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.clearRect(0, 0, cssWidth, height);
 
-      const all = fullPath.flat();
-      const base = buildProjection(all, { width: cssWidth, height, padding: 26 });
-      if (!base) return;
+      if (!geometry.bounds) return;
+      const base = projectionFromBounds(geometry.bounds, {
+        width: cssWidth,
+        height,
+        padding: 26,
+      });
 
       // 跟随模式：把地图锁在小人身上，用固定的放大倍数，而不是每帧重新装下整段
       let scale = 1;
@@ -342,7 +372,7 @@ export function PlaybackMap({
         }
       };
 
-      strokeParts(fullPath, 0.12, 1.6);
+      strokeParts(geometry.background, 0.12, 1.6);
       strokeParts(trail, 0.34, 2.2);
       strokeParts(recentTrail, 0.95, 3.4);
 
@@ -417,7 +447,7 @@ export function PlaybackMap({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [config, status, fullPath, trail, recentTrail, position, height, follow]);
+  }, [config, status, geometry, trail, recentTrail, position, height, follow]);
 
   const failed = status === "error";
 

@@ -83,7 +83,6 @@ export function AtlasView({ analytics, amapConfig, onOpenSettings }: Props) {
       ) : (
         <TrackMap
           segments={allSegments}
-          stays={[]}
           height={600}
           config={amapConfig}
           caption={caption}
