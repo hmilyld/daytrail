@@ -354,6 +354,17 @@ export function App() {
           </span>
         ) : null}
 
+        {/*
+          进度提示放在**留白之前**：它一旦插在时间切换器和按钮之间，
+          每次切换区间都会把这两个控件挤动一次，看起来就是"闪一下"。
+        */}
+        {busy || analyticsBusy ? (
+          <span className="source">
+            <i className="spinner" />
+            {busy ?? "正在统计…"}
+          </span>
+        ) : null}
+
         <span className="topbar-spacer" />
 
         {hasData ? (
@@ -364,13 +375,6 @@ export function App() {
             onPreset={setPreset}
             onCustom={setCustomRange}
           />
-        ) : null}
-
-        {busy || analyticsBusy ? (
-          <span className="source">
-            <i className="spinner" />
-            {busy ?? "正在统计…"}
-          </span>
         ) : null}
 
         <button type="button" className="btn primary" onClick={() => void openZip()} disabled={busy !== null}>

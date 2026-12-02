@@ -155,7 +155,49 @@ if (overview.places.length === 0) fail("地点排行是空的");
 
 await shot(dark ? "smoke-dark" : "smoke-overview");
 
+// ── 切换区间时顶栏不能位移（进度提示曾插在按钮中间，每次都"闪"一下）────
+
+const stable = await evalJs(`
+  new Promise((resolve) => {
+    const preset = [...document.querySelectorAll(".topbar .segmented button")].find(
+      (node) => node.textContent.trim() === "90 天",
+    );
+    const target = [...document.querySelectorAll(".topbar .btn")].find(
+      (node) => node.textContent.includes("选择备份"),
+    );
+    if (!preset || !target) {
+      resolve(null);
+      return;
+    }
+    const before = Math.round(target.getBoundingClientRect().left);
+    let moved = null;
+    let sawBusy = false;
+    preset.click();
+
+    const started = performance.now();
+    const tick = () => {
+      const now = Math.round(target.getBoundingClientRect().left);
+      if (now !== before && moved === null) moved = now;
+      if (document.querySelector(".topbar .spinner")) sawBusy = true;
+      if (performance.now() - started > 500) {
+        resolve({ before, moved, sawBusy });
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })
+`);
+if (!stable) fail("找不到区间切换按钮");
+if (!stable.sawBusy) fail("切换区间时没有出现进度提示（这条检查会失效）");
+if (stable.moved !== null) {
+  fail(`切换区间时顶栏按钮位移了 ${stable.before} → ${stable.moved}px`);
+}
+console.log("顶栏稳定：", JSON.stringify(stable));
+
 // ── 「全部」范围要收敛到真实首日 ────────────────────────────────────────
+
+const beforeAllNote = await evalJs(`document.querySelector(".rail-note")?.innerText ?? ""`);
 
 await evalJs(`
   (() => {
@@ -170,7 +212,7 @@ await evalJs(`
 const allRange = await waitFor(`
   const note = document.querySelector(".rail-note")?.innerText ?? "";
   const text = document.querySelectorAll(".kpis dd")[2]?.innerText ?? "";
-  if (note === ${JSON.stringify(overview.range)} || !text.includes("/")) return null;
+  if (note === ${JSON.stringify(beforeAllNote)} || !text.includes("/")) return null;
   return { recorded: text, range: note };
 `);
 if (allRange.timeout) fail("切到「全部」之后没有更新统计");
