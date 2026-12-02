@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vite/
+*.local
+
+# 冒烟脚本产生的截图
+tools/smoke*.png
+
+# Python 生成物
+__pycache__/
+*.pyc
