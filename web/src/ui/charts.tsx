@@ -62,6 +62,7 @@ export function DailyDistanceChart({ series, height = 148 }: DailyDistanceProps)
     <svg
       className="chart"
       viewBox={`0 0 ${WIDTH} ${height}`}
+      style={{ aspectRatio: `${WIDTH} / ${height}` }}
       role="img"
       aria-label={`每日里程：${series.length} 天中记录了 ${recordedDays} 天，合计 ${formatDistance(
         total,
@@ -159,6 +160,7 @@ export function HourBars({ buckets }: HourProps) {
     <svg
       className="chart"
       viewBox={`0 0 ${BARS_VIEW.width} ${BARS_VIEW.height}`}
+      style={{ aspectRatio: `${BARS_VIEW.width} / ${BARS_VIEW.height}` }}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`时段分布：最常走动的是 ${peak.index} 点前后，共 ${formatDuration(total)} 在路上。`}
@@ -221,6 +223,7 @@ export function WeekdayBars({ buckets }: HourProps) {
     <svg
       className="chart"
       viewBox={`0 0 ${BARS_VIEW.width} ${BARS_VIEW.height}`}
+      style={{ aspectRatio: `${BARS_VIEW.width} / ${BARS_VIEW.height}` }}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={`周内分布：一周共 ${formatDuration(total)} 在路上。`}
@@ -292,6 +295,7 @@ export function RhythmGrid({ matrix }: GridProps) {
     <svg
       className="chart"
       viewBox={`0 0 ${width} ${height}`}
+      style={{ aspectRatio: `${width} / ${height}` }}
       role="img"
       aria-label="作息矩阵：横轴是一天中的 24 小时，纵轴是周一到周日，颜色越深表示那个时段在路上越久。"
     >

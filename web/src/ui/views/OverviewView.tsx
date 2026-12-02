@@ -147,7 +147,7 @@ export function OverviewView({
         </div>
       </div>
 
-      <div className="columns">
+      <div className="columns columns-tall">
         <section className="panel">
           <div className="panel-head">
             <h2>作息矩阵</h2>
