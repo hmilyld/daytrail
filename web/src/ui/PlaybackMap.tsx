@@ -66,6 +66,7 @@ export function PlaybackMap({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const centerRef = useRef<{ x: number; y: number } | null>(null);
+  const positionRef = useRef<PlaybackPosition | null>(null);
   const mapRef = useRef<AmapMapInstance | null>(null);
   const namespaceRef = useRef<Awaited<ReturnType<typeof loadAmap>> | null>(null);
   const baseRef = useRef<AmapPolyline[]>([]);
@@ -76,6 +77,12 @@ export function PlaybackMap({
 
   const [status, setStatus] = useState<Status>(config ? "loading" : "idle");
   const [message, setMessage] = useState<string | null>(null);
+
+  // 跟随开关里要把镜头对到"当前"小人；用 ref 取最新值，
+  // 避免把 position 放进 follow 的依赖里让 effect 每帧重跑。
+  useEffect(() => {
+    positionRef.current = position;
+  }, [position]);
 
   const fullPath = useMemo(
     () => trailUpTo(timeline, timeline.samples.length - 1),
@@ -267,6 +274,15 @@ export function PlaybackMap({
     }
     if (follow && !wasFollowing.current) {
       map.setZoom(16, true);
+      /**
+       * setZoom 围绕当前中心放大。打开跟随时地图通常还停在「整段装进画布」的
+       * 低级别，如果不先把镜头对到小人，死区留下的 76px 偏移会被放大
+       * 2^(16-当前级别) 倍，小人直接落到屏幕外（暂停时不会再自动纠正）。
+       */
+      const current = positionRef.current;
+      if (current) {
+        map.setCenter([current.point.longitude, current.point.latitude], true);
+      }
     } else if (!follow && wasFollowing.current && baseRef.current.length > 0) {
       map.setFitView(baseRef.current, true, [56, 56, 56, 56]);
     }
