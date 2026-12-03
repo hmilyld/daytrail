@@ -313,9 +313,12 @@ class TrackPlaybackTest {
         assertEquals(1, spans.size)
         assertEquals(2, spans[0].samples.size)
 
-        val timeline = TrackPlayback.timeline(spans, 1.0, listOf(stay))
-        assertTrue(timeline.durationMs > 0L)
-        assertTrue(timeline.frameAt(1_000L)!!.inStay)
+        // 退化路径里的点也必须吸附到锚点：否则指针会跟着 GPS 漂移，
+        // 而界面仍写着「指针固定在地点锚点」。
+        val frame = TrackPlayback.timeline(spans, 1.0, listOf(stay)).frameAt(1_000L)!!
+        assertTrue(frame.inStay)
+        assertEquals(stay.point.latitude, frame.point.latitude, 1e-9)
+        assertEquals(stay.point.longitude, frame.point.longitude, 1e-9)
     }
 
     @Test

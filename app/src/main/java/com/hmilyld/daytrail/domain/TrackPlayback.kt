@@ -254,7 +254,8 @@ object TrackPlayback {
      * 只在停留结束后开新段，否则窗两侧的点会被连成一条穿楼的直线。
      *
      * 整天都在停留（或只剩一个移动点）时退回「不跳过」的旧行为，
-     * 否则时间轴会空掉，回放按钮点了没有任何反应。
+     * 否则时间轴会空掉，回放按钮点了没有任何反应。这条退化路径里的点**仍然吸附**
+     * 到停留锚点：不吸附的话指针会跟着 GPS 漂移，而界面仍写着「指针固定在地点锚点」。
      */
     fun spans(
         samples: List<PlaybackSample>,
@@ -263,9 +264,19 @@ object TrackPlayback {
     ): List<PlaybackSpan> {
         if (samples.isEmpty()) return emptyList()
         val sorted = samples.sortedBy { it.tsMs }
-        if (stays.isEmpty()) return cut(sorted, cutPoints(gaps, emptyList()))
-        val moving = sorted.filter { sample -> stays.none { sample.tsMs in it.startMs..it.endMs } }
-        if (moving.size < 2) return cut(sorted, cutPoints(gaps, emptyList()))
+        // 吸附只对退化路径有意义：正常路径里窗内的点会被整段丢掉。
+        val snapped =
+            if (stays.isEmpty()) {
+                sorted
+            } else {
+                sorted.map { sample ->
+                    val stay = stays.firstOrNull { sample.tsMs in it.startMs..it.endMs }
+                    if (stay == null) sample else sample.copy(point = stay.point)
+                }
+            }
+        if (stays.isEmpty()) return cut(snapped, cutPoints(gaps, emptyList()))
+        val moving = snapped.filter { sample -> stays.none { sample.tsMs in it.startMs..it.endMs } }
+        if (moving.size < 2) return cut(snapped, cutPoints(gaps, emptyList()))
         return cut(moving, cutPoints(gaps, stays))
     }
 

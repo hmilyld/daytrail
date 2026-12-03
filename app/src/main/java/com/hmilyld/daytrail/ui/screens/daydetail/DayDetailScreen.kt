@@ -81,6 +81,7 @@ import com.hmilyld.daytrail.ui.components.map.MapUnavailablePlaceholder
 import com.hmilyld.daytrail.ui.components.map.PlaybackOverlay
 import com.hmilyld.daytrail.ui.components.map.TrackEditOverlay
 import com.hmilyld.daytrail.ui.components.map.TrackOverlay
+import com.hmilyld.daytrail.ui.components.map.fitBounds
 import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
 import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.resolveJoined
@@ -226,6 +227,17 @@ private fun DayDetailContent(
             frame.value = timeline.frameAt(next)
             playback = playback.copy(elapsedMs = next)
         }
+    }
+
+    // 回放结束后把整条轨迹重新落进屏幕。回放中镜头一直跟着指针，
+    // 开始时也不抢用户当前的缩放（TrackOverlay 的 fitKey 不再包含 playback）。
+    var playbackWasActive by remember { mutableStateOf(false) }
+    LaunchedEffect(playback.active, amap) {
+        val map = amap
+        if (playbackWasActive && !playback.active && map != null) {
+            fitBounds(map, state.trackSegments.flatten())
+        }
+        playbackWasActive = playback.active
     }
 
     fun startPlayback() {
@@ -568,17 +580,8 @@ private fun TrackMapPane(
                     stayCentroids = state.stayCentroids,
                     polylineColor = polylineColor,
                     // 按日期缩一次；进入全屏再缩一次看全整条轨迹。
-                    // 回放结束（或点停止）时 key 变化，TrackOverlay 会再缩一次，
-                    // 让整条轨迹重新落进屏幕——回放中镜头一直在跟指针，不该自动缩放。
-                    fitKey =
-                        "${state.dateKey}-" +
-                            if (playback.active) {
-                                "playback"
-                            } else if (expanded) {
-                                "full"
-                            } else {
-                                "day"
-                            },
+                    // 回放开始**不**抢用户当前的镜头，回放结束再由 DayDetailContent 缩回全览。
+                    fitKey = "${state.dateKey}-" + if (expanded) "full" else "day",
                     // 纠偏后的折线是**路网顶点**，不是采样点，画出来会误导。
                     // 手动微调过的线同理：原始采样点已经不在这条线上了。
                     sampleDots = state.routeOverride == null && !state.hasManualEdit,
