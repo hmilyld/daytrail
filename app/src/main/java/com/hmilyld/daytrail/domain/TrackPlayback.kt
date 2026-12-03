@@ -33,6 +33,13 @@ data class PlaybackFrame(
     val inGap: Boolean,
     /** 正处在停留时间窗内：指针固定在锚点上不动，界面要说明这不是卡住。 */
     val inStay: Boolean = false,
+    /**
+     * 正停在一次被跳过的停留上，这是被跳过的那段真实时长（毫秒）。
+     *
+     * 0 表示不是停留停顿。界面用它显示「停留 · 已跳过 2h14m」，
+     * 否则用户看到钟点突然往前跳会以为回放坏了。
+     */
+    val skippedStayMs: Long = 0L,
 )
 
 /** 时间轴上的一个片段。时长已经是**墙上时间**，倍速已经折算进去。 */
@@ -58,6 +65,42 @@ internal data class PlaybackGapPart(
 ) : PlaybackPart
 
 /**
+ * 一段被跳过的停留。
+ *
+ * **不按真实时长占用时间轴**：人一天里大半时间在停留，按真实时长播会把
+ * 移动段压成几秒钟（见 TrackPlayback 的类注释）。这里只停
+ * [TrackPlayback.STAY_PAUSE_MS]，并把真实时长交给界面显示。
+ */
+internal data class PlaybackStayPart(
+    override val startMs: Long,
+    override val durationMs: Long,
+    val anchor: GeoPoint,
+    /** 到达停留的时间：钟点停在这一刻，然后往前跳到离开之后。 */
+    val tsMs: Long,
+    /** 被跳过的真实时长。 */
+    val stayMs: Long,
+    val spanIndex: Int,
+) : PlaybackPart
+
+/**
+ * 段与段之间要插的一个停顿。
+ *
+ * [stay] 非空表示这里是一段停留（只停 [TrackPlayback.STAY_PAUSE_MS]），
+ * 为空表示是数据缺失（停 [TrackPlayback.GAP_PAUSE_MS]）。
+ *
+ * [slot] 是「插在第几段之前」，等于段数时表示插在末尾；
+ * [atMs] 只用于同一个 slot 里排序（先断点后停留，与时间顺序一致）。
+ */
+internal data class PlaybackHold(
+    val slot: Int,
+    val atMs: Long,
+    val stay: StaySegment? = null,
+) {
+    val durationMs: Long
+        get() = if (stay == null) TrackPlayback.GAP_PAUSE_MS else TrackPlayback.STAY_PAUSE_MS
+}
+
+/**
  * 回放时间轴。总时长 = 各段真实时长 / 倍速 + 段间固定停顿。
  *
  * 对外只暴露 [durationMs] 与 [frameAt]；引擎按墙上时间推进 elapsed 即可，
@@ -77,6 +120,15 @@ class PlaybackTimeline internal constructor(
         return when (part) {
             is PlaybackGapPart ->
                 PlaybackFrame(part.anchor, part.tsMs, part.spanIndex, inGap = true)
+            is PlaybackStayPart ->
+                PlaybackFrame(
+                    part.anchor,
+                    part.tsMs,
+                    part.spanIndex,
+                    inGap = false,
+                    inStay = true,
+                    skippedStayMs = part.stayMs,
+                )
             is PlaybackSpanPart -> frameInSpan(part, elapsed)
         }
     }
@@ -88,6 +140,15 @@ class PlaybackTimeline internal constructor(
                 val last = part.span.samples.last()
                 PlaybackFrame(last.point, last.tsMs, part.spanIndex, inGap = false)
             }
+            is PlaybackStayPart ->
+                PlaybackFrame(
+                    part.anchor,
+                    part.tsMs,
+                    part.spanIndex,
+                    inGap = false,
+                    inStay = true,
+                    skippedStayMs = part.stayMs,
+                )
             is PlaybackGapPart ->
                 PlaybackFrame(part.anchor, part.tsMs, part.spanIndex, inGap = true)
         }
@@ -146,7 +207,14 @@ class PlaybackTimeline internal constructor(
  * 单日轨迹回放的纯逻辑。
  *
  * **只读原始采样点**：手动微调与纠偏只影响地图上画出来的线，不参与回放，
- * 也不改任何统计。断点两侧不按真实时间匀速穿越，而是固定停顿 [GAP_PAUSE_MS]，
+ * 也不改任何统计。
+ *
+ * **时间轴只算移动段**：人一天里大半时间在停留（在家、在公司），按真实时长
+ * 折算会把移动段压成几秒——实测移动 84 分钟的一天，40 秒的预算里只有 2 秒
+ * 真正在走路。所以停留窗内的采样点**整段不播**，只在到达处停
+ * [STAY_PAUSE_MS]，由界面显示被跳过的时长。
+ *
+ * 断点两侧不按真实时间匀速穿越，而是固定停顿 [GAP_PAUSE_MS]，
  * 否则 3 小时的缺失会被倍速压成一瞬间，用户根本看不出这里断过。
  */
 object TrackPlayback {
@@ -155,6 +223,9 @@ object TrackPlayback {
 
     /** 数据缺失的停顿（墙上时间，不随倍速缩放）。 */
     const val GAP_PAUSE_MS = 600L
+
+    /** 一段停留被跳过时留在时间轴上的停顿（墙上时间，不随倍速缩放）。 */
+    const val STAY_PAUSE_MS = 400L
 
     /** 一段至少显示的墙上时间，单点段也要看得见。 */
     const val MIN_SPAN_DISPLAY_MS = 200L
@@ -174,15 +245,16 @@ object TrackPlayback {
     ): List<PlaybackSpan> = spans(samples, gaps, emptyList())
 
     /**
-     * 带停留吸附的切段。
+     * 切出**移动段**：停留窗内的点整段不播，断点处照旧切开。
      *
-     * **这是关键**：人在家/公司时 GPS 会在几十到几百米内来回漂移
-     * （实测同一处停留的点在 113.8056–113.8061、34.6752–34.6761 之间反复跳）。
-     * 如果按原始点插值，指针会跟着漂移点来回窜，看起来像「不知道跑哪去了」，
-     * 而用户其实一直没动。地图折线早就做了停留吸附（`TrackDisplay.snapToStays`），
-     * 回放必须走同一套：时间窗内的点整体换成该停留的锚点，指针停在原地。
+     * 为什么不再把停留点吸附到锚点：吸附只能让指针「原地不动」，
+     * 停留仍按真实时长占满时间轴（见类注释）。
      *
-     * 吸附在切段**之前**做，和 `TrackDisplay` 的顺序一致。
+     * 切点同时取断点的 [PlaybackGap.endMs] 和停留的 [StaySegment.endMs]：
+     * 只在停留结束后开新段，否则窗两侧的点会被连成一条穿楼的直线。
+     *
+     * 整天都在停留（或只剩一个移动点）时退回「不跳过」的旧行为，
+     * 否则时间轴会空掉，回放按钮点了没有任何反应。
      */
     fun spans(
         samples: List<PlaybackSample>,
@@ -190,29 +262,34 @@ object TrackPlayback {
         stays: List<StaySegment>,
     ): List<PlaybackSpan> {
         if (samples.isEmpty()) return emptyList()
-        val sorted =
-            samples.sortedBy { it.tsMs }.let { list ->
-                if (stays.isEmpty()) {
-                    list
-                } else {
-                    list.map { sample ->
-                        val stay = stays.firstOrNull { sample.tsMs in it.startMs..it.endMs }
-                        if (stay == null) sample else sample.copy(point = stay.point)
-                    }
-                }
-            }
+        val sorted = samples.sortedBy { it.tsMs }
+        if (stays.isEmpty()) return cut(sorted, cutPoints(gaps, emptyList()))
+        val moving = sorted.filter { sample -> stays.none { sample.tsMs in it.startMs..it.endMs } }
+        if (moving.size < 2) return cut(sorted, cutPoints(gaps, emptyList()))
+        return cut(moving, cutPoints(gaps, stays))
+    }
+
+    private fun cutPoints(
+        gaps: List<PlaybackGap>,
+        stays: List<StaySegment>,
+    ): List<Long> = (gaps.map { it.endMs } + stays.map { it.endMs }).sorted()
+
+    private fun cut(
+        points: List<PlaybackSample>,
+        cuts: List<Long>,
+    ): List<PlaybackSpan> {
+        if (points.isEmpty()) return emptyList()
         val result = mutableListOf<PlaybackSpan>()
         var from = 0
-
-        gaps.sortedBy { it.startMs }.forEach { gap ->
+        cuts.forEach { cutMs ->
             val next =
-                sorted.indexOfFirst { it.tsMs >= gap.endMs }.let {
-                    if (it < 0) sorted.size else it
+                points.indexOfFirst { it.tsMs >= cutMs }.let {
+                    if (it < 0) points.size else it
                 }
-            if (next > from) result += spanOf(sorted.subList(from, next))
-            from = next
+            if (next > from) result += spanOf(points.subList(from, next))
+            from = max(from, next)
         }
-        if (from < sorted.size) result += spanOf(sorted.subList(from, sorted.size))
+        if (from < points.size) result += spanOf(points.subList(from, points.size))
         return result
     }
 
@@ -224,15 +301,70 @@ object TrackPlayback {
         )
 
     /**
-     * 自动倍速：让各段真实时长加起来约等于 [TARGET_PLAYBACK_MS] 扣除固定停顿。
+     * 段与段之间的停顿。停留只停 [STAY_PAUSE_MS]，断点停 [GAP_PAUSE_MS]。
      *
+     * 首尾的停留也各留一个停顿：一天通常从「在家」开始、在「回家」结束，
+     * 不留的话回放会从半天之后空降、结束时停在半路。
+     *
+     * 断点和停留可能落在同一个空档里（比如一夜没有点、早上到公司才开始有数据），
+     * 两个都要留，否则「数据缺失」会被停留掩盖掉。
+     */
+    private fun holdsOf(
+        spans: List<PlaybackSpan>,
+        stays: List<StaySegment>,
+        gaps: List<PlaybackGap>,
+    ): List<PlaybackHold> {
+        if (spans.isEmpty()) return emptyList()
+        val orderedStays = stays.sortedBy { it.startMs }
+        val result = mutableListOf<PlaybackHold>()
+
+        orderedStays.lastOrNull { it.endMs <= spans.first().startMs }?.let {
+            result += PlaybackHold(slot = 0, atMs = it.startMs, stay = it)
+        }
+
+        for (index in 1 until spans.size) {
+            val previousEnd = spans[index - 1].endMs
+            val nextStart = spans[index].startMs
+            val between =
+                orderedStays
+                    .filter { it.startMs >= previousEnd && it.endMs <= nextStart }
+                    .map { PlaybackHold(slot = index, atMs = it.startMs, stay = it) } +
+                    gaps
+                        .filter { it.startMs >= previousEnd && it.endMs <= nextStart }
+                        .filterNot { gap ->
+                            orderedStays.any { gap.startMs < it.endMs && gap.endMs > it.startMs }
+                        }.map { PlaybackHold(slot = index, atMs = it.startMs) }
+            if (between.isEmpty()) {
+                // 段之间本来就一定是断点或停留，这里只防数据异常。
+                result += PlaybackHold(slot = index, atMs = previousEnd)
+            } else {
+                result += between.sortedBy { it.atMs }
+            }
+        }
+
+        orderedStays.firstOrNull { it.startMs >= spans.last().endMs }?.let {
+            result += PlaybackHold(slot = spans.size, atMs = it.startMs, stay = it)
+        }
+        return result
+    }
+
+    /**
+     * 自动倍速：让**移动段**的真实时长加起来约等于
+     * [TARGET_PLAYBACK_MS] 扣除固定停顿（段、断点、停留）。
+     *
+     * 停留不参与这条公式：它们本来就不占时间轴（见类注释）。
      * **不设上限**：一整天跨度常有几小时，卡在 8× 会让「约 40 秒」永远不成立。
      * 界面在自动档只显示「自动」两个字，不显示这个倍数。
      */
-    fun autoSpeed(spans: List<PlaybackSpan>): Double {
+    fun autoSpeed(
+        spans: List<PlaybackSpan>,
+        stays: List<StaySegment> = emptyList(),
+        gaps: List<PlaybackGap> = emptyList(),
+    ): Double {
         if (spans.isEmpty()) return MIN_SPEED
         val realMs = spans.sumOf { (it.endMs - it.startMs).coerceAtLeast(0L) }
-        val fixedMs = (spans.size - 1) * GAP_PAUSE_MS + spans.size * MIN_SPAN_DISPLAY_MS
+        val fixedMs =
+            spans.size * MIN_SPAN_DISPLAY_MS + holdsOf(spans, stays, gaps).sumOf { it.durationMs }
         val budget = TARGET_PLAYBACK_MS - fixedMs
         if (budget <= 0 || realMs <= 0L) return MIN_SPEED
         return max(MIN_SPEED, realMs.toDouble() / budget)
@@ -242,30 +374,31 @@ object TrackPlayback {
     fun timeline(
         spans: List<PlaybackSpan>,
         speed: Double,
-    ): PlaybackTimeline = timeline(spans, speed, emptyList())
+    ): PlaybackTimeline = timeline(spans, speed, emptyList(), emptyList())
 
-    /** 带上停留段，界面才能知道「指针不动」是因为人在停留，而不是卡住。 */
+    /**
+     * 带上停留与断点，界面才能分清「跳过了一段停留」和「这段没有数据」。
+     *
+     * 停留段的时长固定为 [STAY_PAUSE_MS]，不按真实时长折算。
+     */
     fun timeline(
         spans: List<PlaybackSpan>,
         speed: Double,
         stays: List<StaySegment>,
+        gaps: List<PlaybackGap> = emptyList(),
     ): PlaybackTimeline {
         val effective = max(MIN_SPEED, speed)
+        val holds = holdsOf(spans, stays, gaps)
         val parts = mutableListOf<PlaybackPart>()
         var cursor = 0L
+        var holdIndex = 0
 
         spans.forEachIndexed { index, span ->
-            if (index > 0) {
-                val previous = spans[index - 1]
-                parts +=
-                    PlaybackGapPart(
-                        startMs = cursor,
-                        durationMs = GAP_PAUSE_MS,
-                        anchor = previous.samples.last().point,
-                        tsMs = previous.endMs,
-                        spanIndex = index - 1,
-                    )
-                cursor += GAP_PAUSE_MS
+            while (holdIndex < holds.size && holds[holdIndex].slot == index) {
+                val hold = holds[holdIndex]
+                parts += holdPart(hold, cursor, spans)
+                cursor += hold.durationMs
+                holdIndex++
             }
             val real = (span.endMs - span.startMs).coerceAtLeast(0L)
             val duration = max(MIN_SPAN_DISPLAY_MS, (real / effective).toLong())
@@ -279,6 +412,39 @@ object TrackPlayback {
                 )
             cursor += duration
         }
+        while (holdIndex < holds.size) {
+            val hold = holds[holdIndex]
+            parts += holdPart(hold, cursor, spans)
+            cursor += hold.durationMs
+            holdIndex++
+        }
         return PlaybackTimeline(cursor, parts)
+    }
+
+    private fun holdPart(
+        hold: PlaybackHold,
+        startMs: Long,
+        spans: List<PlaybackSpan>,
+    ): PlaybackPart {
+        val stay = hold.stay
+        if (stay != null) {
+            return PlaybackStayPart(
+                startMs = startMs,
+                durationMs = hold.durationMs,
+                anchor = stay.point,
+                tsMs = stay.startMs,
+                stayMs = stay.durationMs,
+                spanIndex = hold.slot.coerceIn(0, spans.lastIndex),
+            )
+        }
+        // 断点的锚点用上一段最后一个采样点：看起来像「在这里等了几分钟」。
+        val previousIndex = (hold.slot - 1).coerceIn(0, spans.lastIndex)
+        return PlaybackGapPart(
+            startMs = startMs,
+            durationMs = hold.durationMs,
+            anchor = spans[previousIndex].samples.last().point,
+            tsMs = spans[previousIndex].endMs,
+            spanIndex = previousIndex,
+        )
     }
 }

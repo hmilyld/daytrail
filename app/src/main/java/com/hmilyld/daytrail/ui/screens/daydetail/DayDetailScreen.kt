@@ -174,11 +174,19 @@ private fun DayDetailContent(
                 state.playbackStays,
             )
         }
-    val autoSpeed = remember(spans) { TrackPlayback.autoSpeed(spans) }
+    val autoSpeed =
+        remember(spans, state.playbackStays, state.playbackGaps) {
+            TrackPlayback.autoSpeed(spans, state.playbackStays, state.playbackGaps)
+        }
     val effectiveSpeed = if (playback.auto) autoSpeed else playback.speed
     val timeline =
-        remember(spans, effectiveSpeed, state.playbackStays) {
-            TrackPlayback.timeline(spans, effectiveSpeed, state.playbackStays)
+        remember(spans, effectiveSpeed, state.playbackStays, state.playbackGaps) {
+            TrackPlayback.timeline(
+                spans,
+                effectiveSpeed,
+                state.playbackStays,
+                state.playbackGaps,
+            )
         }
     val currentTime =
         remember(frame.value?.tsMs) {
@@ -193,8 +201,12 @@ private fun DayDetailContent(
 
     // 只有时间轴本身变化时才重置指针。逐帧推进直接写在时钟循环里，
     // 不再「每帧重启一个 LaunchedEffect」——那是回放指针抖动的主要来源。
+    // 录制中 recomputeDay 每 60 秒会更新停留、时间轴随之变短，elapsed 必须先夹回来，
+    // 否则指针会瞬间跳到末尾、播放当场结束。
     LaunchedEffect(timeline) {
-        frame.value = timeline.frameAt(playback.elapsedMs)
+        val clamped = playback.elapsedMs.coerceIn(0L, timeline.durationMs)
+        if (clamped != playback.elapsedMs) playback = playback.copy(elapsedMs = clamped)
+        frame.value = timeline.frameAt(clamped)
     }
 
     // 回放时钟：elapsed 是墙上时间，倍速已经在时间轴里折算好。
@@ -718,6 +730,7 @@ private fun TimelinePane(
                                     durationMs = timelineDurationMs,
                                     inGap = frame?.value?.inGap == true,
                                     inStay = frame?.value?.inStay == true,
+                                    skippedStayMs = frame?.value?.skippedStayMs ?: 0L,
                                     recording = state.recording,
                                     onTogglePlay = onTogglePlay,
                                     onSeek = onSeek,

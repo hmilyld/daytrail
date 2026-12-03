@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
+import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.domain.TrackPlayback
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -62,6 +63,8 @@ fun PlaybackBar(
     durationMs: Long,
     inGap: Boolean,
     inStay: Boolean,
+    /** 正停在一次被跳过的停留上时，这里是跳过的真实时长；否则为 0。 */
+    skippedStayMs: Long,
     recording: Boolean,
     onTogglePlay: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -74,6 +77,11 @@ fun PlaybackBar(
     val hint =
         when {
             inGap -> stringResource(R.string.playback_gap)
+            inStay && skippedStayMs > 0L ->
+                stringResource(
+                    R.string.playback_stay_skipped,
+                    formatDuration(skippedStayMs / 1000),
+                )
             inStay -> stringResource(R.string.playback_stay)
             recording -> stringResource(R.string.playback_live)
             else -> stringResource(R.string.playback_hint)

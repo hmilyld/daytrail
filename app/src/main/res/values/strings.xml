@@ -197,16 +197,17 @@
     <!-- 轨迹回放 -->
     <string name="day_detail_playback">回放</string>
     <string name="day_detail_playback_hint">按原始采样点回放，微调与纠偏不参与</string>
-    <string name="playback_hint">按原始采样点回放，只影响显示</string>
+    <string name="playback_hint">按原始采样点回放，停留不占时间</string>
     <string name="playback_live">截至现在</string>
     <string name="playback_gap">数据缺失，正在跳过</string>
     <string name="playback_stay">停留中 · 指针固定在地点锚点，不是卡住</string>
+    <string name="playback_stay_skipped">停留 · 已跳过 %1$s</string>
     <string name="playback_play">播放</string>
     <string name="playback_pause">暂停</string>
     <string name="playback_stop">停止回放</string>
     <string name="playback_auto">自动</string>
     <string name="playback_speed_current">倍速：%1$s</string>
-    <string name="playback_auto_option">自动（全程约 40 秒）</string>
+    <string name="playback_auto_option">自动（约 40 秒，只含移动）</string>
     <string name="playback_follow">跟随</string>
 
     <!-- 手动微调 -->
