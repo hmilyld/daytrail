@@ -200,14 +200,21 @@ fun TrackOverlay(
                         .zIndex(POINT_Z_INDEX),
                 )
         }
+    }
 
-        // 缩放到轨迹范围。
-        // 只在一个「键」第一次出现时缩一次：录制中传 autoFit=false 完全不缩，
-        // 单日详情按日期键缩一次，之后用户拖动地图不会被拽回。
-        if (autoFit && fittedKey != fitKey) {
-            fitBounds(map, allPoints)
-            fittedKey = fitKey
-        }
+    // 缩放到轨迹范围。单独一个 effect：`fitKey` 必须出现在 key 里，
+    // 否则它变了 effect 不会重启——回放开始/结束那次「缩放到全览」根本不会发生，
+    // 起步的缩放会停在用户之前拖到的地方（放大时回放抖动会被成倍放大）。
+    //
+    // 只在一个「键」第一次出现时缩一次：录制中 autoFit=false 完全不缩，
+    // 单日详情按日期键缩一次，之后用户拖动地图不会被拽回。
+    LaunchedEffect(currentAmap, autoFit, fitKey, segments) {
+        val map = currentAmap ?: return@LaunchedEffect
+        if (!autoFit || fittedKey == fitKey) return@LaunchedEffect
+        val points = segments.flatten()
+        if (points.isEmpty()) return@LaunchedEffect
+        fitBounds(map, points)
+        fittedKey = fitKey
     }
 }
 

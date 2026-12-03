@@ -22,10 +22,15 @@ export interface AmapMapInstance {
   remove(overlays: unknown[]): void;
   setFitView(overlays?: unknown[], immediately?: boolean, avoid?: number[]): void;
   setMapStyle(style: string): void;
-  setCenter(position: number[]): void;
+  /** immediately 缺省为 false，会走过渡动画；跟随时必须传 true。 */
+  setCenter(position: number[], immediately?: boolean): void;
   setZoom(zoom: number, immediately?: boolean): void;
   zoomIn(): void;
   zoomOut(): void;
+  /** 经纬度 → 地图容器像素坐标（原点为容器左上角）。 */
+  lngLatToContainer(position: number[]): { x: number; y: number };
+  /** 地图容器像素坐标 → 经纬度。 */
+  containerToLngLat(pixel: number[]): { lng: number; lat: number };
   on?(event: string, handler: () => void): void;
   destroy(): void;
 }

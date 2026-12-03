@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlaybackPosition, Timeline } from "../domain/playback";
 import { trailUpTo } from "../domain/playback";
-import { distanceMeters } from "../domain/geo";
+import { pushFollowCenter } from "../domain/follow";
 import { decimate } from "../domain/analytics";
 import type { GeoPoint } from "../domain/types";
 import {
@@ -66,18 +66,23 @@ export function PlaybackMap({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const centerRef = useRef<{ x: number; y: number } | null>(null);
-  const mapCenterRef = useRef<[number, number] | null>(null);
+  const positionRef = useRef<PlaybackPosition | null>(null);
   const mapRef = useRef<AmapMapInstance | null>(null);
   const namespaceRef = useRef<Awaited<ReturnType<typeof loadAmap>> | null>(null);
   const baseRef = useRef<AmapPolyline[]>([]);
   const trailRef = useRef<AmapPolyline | null>(null);
   const cursorRef = useRef<AmapMarker | null>(null);
   const lastTrailAt = useRef(0);
-  const lastCenterAt = useRef(0);
   const wasFollowing = useRef(false);
 
   const [status, setStatus] = useState<Status>(config ? "loading" : "idle");
   const [message, setMessage] = useState<string | null>(null);
+
+  // 跟随开关里要把镜头对到"当前"小人；用 ref 取最新值，
+  // 避免把 position 放进 follow 的依赖里让 effect 每帧重跑。
+  useEffect(() => {
+    positionRef.current = position;
+  }, [position]);
 
   const fullPath = useMemo(
     () => trailUpTo(timeline, timeline.samples.length - 1),
@@ -141,6 +146,8 @@ export function PlaybackMap({
           zoomEnable: true,
           dragEnable: true,
           viewMode: "2D",
+          // 跟随时每帧都 setCenter；开着平移动画会让每次定位互相叠加，镜头追不上小人。
+          animateEnable: false,
           mapStyle: prefersDarkMap() ? "amap://styles/dark" : "amap://styles/normal",
         });
         setStatus("ready");
@@ -211,30 +218,30 @@ export function PlaybackMap({
     }
 
     if (follow) {
-      // 每帧都 setZoom 会让底图不停重算并重绘（就是"乱闪"），只在进入跟随时设一次
-      const now = performance.now();
-      if (now - lastCenterAt.current > 50) {
-        lastCenterAt.current = now;
-        const previous = mapCenterRef.current;
+      const container = containerRef.current;
+      if (container) {
         /**
-         * 和画布同样的死亡区：只有离开中心 90 米才重新居中。
+         * 和画布同一套死区：指针在 76px 内镜头不动；走出后**只推超出部分**，
+         * 让指针停在死区边缘，而不是拉回中心 —— 拉回中心在高速段就是
+         * "指针往前漂、镜头猛拉回"的抖动。
          *
-         * 底图的 setCenter 会触发瓦片重取，停留时每秒调 20 次就是把地图按在
-         * "一直在重新加载"的状态里 —— 看起来就是画面在飘、在闪。
+         * setCenter 默认带过渡动画（immediately=false），每帧调用会互相叠加，
+         * 所以第二个参数必须传 true。
          */
-        if (
-          !previous ||
-          distanceMeters(
-            { latitude: previous[1], longitude: previous[0] },
-            position.point,
-          ) > 90
-        ) {
-          mapCenterRef.current = [position.point.longitude, position.point.latitude];
-          map.setCenter(mapCenterRef.current);
+        const pointer = map.lngLatToContainer([
+          position.point.longitude,
+          position.point.latitude,
+        ]);
+        const center = {
+          x: container.clientWidth / 2,
+          y: container.clientHeight / 2,
+        };
+        const next = pushFollowCenter(pointer, center, DEAD_ZONE_PX);
+        if (next !== center) {
+          const target = map.containerToLngLat([next.x, next.y]);
+          map.setCenter([target.lng, target.lat], true);
         }
       }
-    } else {
-      mapCenterRef.current = null;
     }
 
     const now = performance.now();
@@ -267,6 +274,15 @@ export function PlaybackMap({
     }
     if (follow && !wasFollowing.current) {
       map.setZoom(16, true);
+      /**
+       * setZoom 围绕当前中心放大。打开跟随时地图通常还停在「整段装进画布」的
+       * 低级别，如果不先把镜头对到小人，死区留下的 76px 偏移会被放大
+       * 2^(16-当前级别) 倍，小人直接落到屏幕外（暂停时不会再自动纠正）。
+       */
+      const current = positionRef.current;
+      if (current) {
+        map.setCenter([current.point.longitude, current.point.latitude], true);
+      }
     } else if (!follow && wasFollowing.current && baseRef.current.length > 0) {
       map.setFitView(baseRef.current, true, [56, 56, 56, 56]);
     }
@@ -313,33 +329,11 @@ export function PlaybackMap({
       if (follow && position) {
         const anchor = base.project(position.point);
         scale = FOLLOW_SCALE;
-        const previous = centerRef.current;
-        if (previous) {
-          /**
-           * 死亡区：小人走到中心 70px 以外才推镜头，中心附近完全不动。
-           *
-           * 没有死亡区的话，GPS 在停留时的几十米漂移会被镜头忠实放大，
-           * 表现就是"人没动，地图一直在飘"。这也是所有导航类跟随的标准做法。
-           */
-          const dx = anchor.x - previous.x;
-          const dy = anchor.y - previous.y;
-          const distance = Math.hypot(dx, dy);
-          const threshold = DEAD_ZONE_PX / scale;
-          if (distance > threshold) {
-            const ratio = (distance - threshold) / distance;
-            centerRef.current = {
-              x: previous.x + dx * ratio,
-              y: previous.y + dy * ratio,
-            };
-          }
-        } else {
-          centerRef.current = anchor;
-        }
-        const center = centerRef.current;
-        if (center) {
-          tx = cssWidth / 2 - center.x * scale;
-          ty = height / 2 - center.y * scale;
-        }
+        // 死区 + 只推超出部分，见 domain/follow.ts。
+        const center = pushFollowCenter(anchor, centerRef.current, DEAD_ZONE_PX / scale);
+        centerRef.current = center;
+        tx = cssWidth / 2 - center.x * scale;
+        ty = height / 2 - center.y * scale;
       } else {
         centerRef.current = null;
       }
