@@ -12,6 +12,12 @@ import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.data.geocode.ReverseGeocodeClient
 import com.hmilyld.daytrail.data.import.ImportManager
 import com.hmilyld.daytrail.data.prefs.SettingsStore
+import com.hmilyld.daytrail.data.push.BuiltinTemplates
+import com.hmilyld.daytrail.data.push.PushChannelSender
+import com.hmilyld.daytrail.data.push.PushCoordinator
+import com.hmilyld.daytrail.data.push.PushDispatcher
+import com.hmilyld.daytrail.data.push.PushStore
+import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.data.repo.LocalTrackRepository
 import com.hmilyld.daytrail.data.repo.NoOpSyncGateway
 import com.hmilyld.daytrail.data.repo.SyncGateway
@@ -19,6 +25,7 @@ import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.route.GrasproadClient
 import com.hmilyld.daytrail.data.update.UpdateChecker
 import com.hmilyld.daytrail.location.RecordingStateHolder
+import com.hmilyld.daytrail.location.SystemLocationSource
 import com.hmilyld.daytrail.ui.update.UpdateCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -111,5 +118,51 @@ class AppContainer(
     /** 备份 / 恢复动作。用应用级 scope，旋转屏幕不会取消正在进行的备份。 */
     val backupCoordinator: BackupCoordinator by lazy {
         BackupCoordinator(appContext, backupManager, appScope)
+    }
+
+    // ---- 消息推送 ----
+
+    /**
+     * 推送配置。
+     *
+     * 放 DataStore 而不是 Room：备份模块是把 `daytrail.db` 整个文件拷进 zip 的，
+     * 配置里含 Bark device key / ntfy token，进库就等于跟着备份出门。
+     */
+    val pushStore: PushStore by lazy { PushStore(appContext) }
+
+    private val pushDispatcher: PushDispatcher by lazy { PushDispatcher(PushChannelSender()) }
+
+    /**
+     * 内置的三条快捷消息文案。
+     *
+     * 文案在 `strings.xml` 里，取它需要 `Context`，所以由容器算好交给 ViewModel——
+     * ViewModel 保持无 Context（与项目里其他 ViewModel 一致）。
+     */
+    val builtinPushTemplates: List<PushTemplate> by lazy { BuiltinTemplates.defaults(appContext) }
+
+    /** 只服务「主动发一条」的即时定位请求，与记录服务互不干扰。 */
+    private val pushLocationSource: SystemLocationSource by lazy {
+        SystemLocationSource(
+            appContext,
+        )
+    }
+
+    /**
+     * 手动推送的编排器。
+     *
+     * 用应用级 scope：发送不能绑在页面生命周期上，旋转屏幕不该把请求丢掉。
+     */
+    val pushCoordinator: PushCoordinator by lazy {
+        PushCoordinator(
+            context = appContext,
+            store = pushStore,
+            dispatcher = pushDispatcher,
+            location = pushLocationSource,
+            recordingState = recordingState,
+            repository = trackRepository,
+            geocoder = reverseGeocodeClient,
+            log = diagnosticLog,
+            scope = appScope,
+        )
     }
 }

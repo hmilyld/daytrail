@@ -10,6 +10,7 @@ import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsViewModel
 import com.hmilyld.daytrail.ui.screens.history.HistoryViewModel
 import com.hmilyld.daytrail.ui.screens.places.PlaceDetailViewModel
 import com.hmilyld.daytrail.ui.screens.places.PlacesViewModel
+import com.hmilyld.daytrail.ui.screens.push.PushSettingsViewModel
 import com.hmilyld.daytrail.ui.screens.settings.SettingsViewModel
 import com.hmilyld.daytrail.ui.screens.today.TodayViewModel
 
@@ -26,6 +27,7 @@ fun appViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
                 repository = container.trackRepository,
                 settingsStore = container.settingsStore,
                 recordingState = container.recordingState,
+                pushStore = container.pushStore,
             )
         }
         initializer {
@@ -54,6 +56,16 @@ fun appViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
             SettingsViewModel(
                 settingsStore = container.settingsStore,
                 repository = container.trackRepository,
+                pushStore = container.pushStore,
+            )
+        }
+        initializer {
+            PushSettingsViewModel(
+                store = container.pushStore,
+                repository = container.trackRepository,
+                coordinator = container.pushCoordinator,
+                defaults = container.builtinPushTemplates,
+                namingAvailable = container.reverseGeocodeClient.configured,
             )
         }
     }

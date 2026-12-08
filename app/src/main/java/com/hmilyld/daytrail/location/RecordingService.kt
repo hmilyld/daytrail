@@ -501,7 +501,7 @@ class RecordingService : Service() {
         syncSleepState()
 
         // 地图上的位置圆点跟着这条路走，不再自己轮询定位
-        appContainer.recordingState.setLastFix(point)
+        appContainer.recordingState.setLastFix(point, fix.timestampMs)
         appContainer.recordingState.setFixStale(false)
 
         // 休眠中不要用「已记录 N 分钟」覆盖休眠文案，否则用户看不出它在省电

@@ -16,6 +16,8 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
+import com.hmilyld.daytrail.data.push.PushStore
+import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
 import com.hmilyld.daytrail.data.repo.toStaySegment
@@ -80,6 +82,12 @@ data class TodayUiState(
     val stays: List<TodayStay> = emptyList(),
     /** 这一天的折线被手动微调过：渲染时不能再抽稀，否则刚加的顶点会被删掉。 */
     val hasManualEdit: Boolean = false,
+    /** 配好了至少一个可用的推送接收方。false 时今日页不出现任何推送入口。 */
+    val pushEnabled: Boolean = false,
+    /** 快捷消息模板。点一下就用对应模板发一条。 */
+    val pushTemplates: List<PushTemplate> = emptyList(),
+    /** 发送前先看一遍草稿。默认 false，即点一下就发。 */
+    val pushConfirm: Boolean = false,
 )
 
 /**
@@ -96,6 +104,7 @@ class TodayViewModel(
     private val repository: TrackRepository,
     private val settingsStore: SettingsStore,
     private val recordingState: RecordingStateHolder,
+    private val pushStore: PushStore,
 ) : ViewModel() {
     init {
         // 从 v1 升级上来时历史停留没有地点归属，补一次就够。
@@ -137,6 +146,12 @@ class TodayViewModel(
                     state.copy(sleeping = sleeping)
                 }.combine(settingsStore.samplingTier) { state, tier ->
                     state.copy(samplingTier = tier)
+                }.combine(pushStore.config) { state, config ->
+                    state.copy(
+                        pushEnabled = config.hasUsableChannel,
+                        pushTemplates = config.templates,
+                        pushConfirm = config.confirmBeforeSend,
+                    )
                 }
             }.stateIn(
                 scope = viewModelScope,

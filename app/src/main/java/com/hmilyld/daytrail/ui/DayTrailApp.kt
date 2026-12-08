@@ -42,6 +42,7 @@ import com.hmilyld.daytrail.ui.screens.permission.PermissionScreen
 import com.hmilyld.daytrail.ui.screens.places.PlaceDetailScreen
 import com.hmilyld.daytrail.ui.screens.places.PlacePickerScreen
 import com.hmilyld.daytrail.ui.screens.places.PlacesScreen
+import com.hmilyld.daytrail.ui.screens.push.PushSettingsScreen
 import com.hmilyld.daytrail.ui.screens.settings.SettingsScreen
 import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
@@ -228,6 +229,7 @@ private fun NavHost(
                     TodayScreen(
                         container = container,
                         onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
+                        onOpenPushSettings = { backStack.add(Destination.PushSettings) },
                     )
                 }
                 entry<Destination.History> {
@@ -245,12 +247,22 @@ private fun NavHost(
                         onOpenDiagnostics = {
                             backStack.add(Destination.Diagnostics)
                         },
+                        onOpenPush = {
+                            backStack.add(Destination.PushSettings)
+                        },
                     )
                 }
                 entry<Destination.Diagnostics> {
                     DiagnosticsScreen(
                         container = container,
                         onBack = { backStack.removeLastOrNull() },
+                    )
+                }
+                entry<Destination.PushSettings> {
+                    PushSettingsScreen(
+                        container = container,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenPlaces = { backStack.add(Destination.Places) },
                     )
                 }
                 entry<Destination.Places> {

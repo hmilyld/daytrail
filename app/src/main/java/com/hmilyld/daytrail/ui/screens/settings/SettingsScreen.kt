@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Code
@@ -99,6 +100,7 @@ fun SettingsScreen(
     container: AppContainer,
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenPush: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SettingsViewModel = viewModel(factory = appViewModelFactory(container))
@@ -283,6 +285,7 @@ fun SettingsScreen(
         onClearAll = viewModel::clearAllData,
         onOpenPermissions = onOpenPermissions,
         onOpenDiagnostics = onOpenDiagnostics,
+        onOpenPush = onOpenPush,
         onOpenLocationSettings = { Permissions.openAppSettings(context) },
         onOpenNotificationSettings = { Permissions.openNotificationSettings(context) },
         onOpenBatterySettings = { Permissions.openBatteryOptimizationSettings(context) },
@@ -567,6 +570,7 @@ private fun SettingsContent(
     onClearAll: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenPush: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -644,6 +648,26 @@ private fun SettingsContent(
                             subtitle = stringResource(R.string.settings_auto_sleep_desc),
                             checked = state.autoSleep,
                             onCheckedChange = onAutoSleepChange,
+                        )
+                    }
+
+                    // ---- 消息推送 ----
+                    // 单独成组：这是唯一会把数据发到 App 之外的功能，
+                    // 埋在「数据」里容易被当成导出/备份的一种。
+                    SettingsSection(title = stringResource(R.string.push_section_title)) {
+                        SettingsNavRow(
+                            icon = Icons.AutoMirrored.Outlined.Send,
+                            title = stringResource(R.string.push_entry_title),
+                            subtitle =
+                                if (state.pushChannelCount == 0) {
+                                    stringResource(R.string.push_entry_unconfigured)
+                                } else {
+                                    stringResource(
+                                        R.string.push_entry_configured,
+                                        state.pushChannelCount,
+                                    )
+                                },
+                            onClick = onOpenPush,
                         )
                     }
 
@@ -864,6 +888,7 @@ private fun SettingsLightPreview() {
             onClearAll = {},
             onOpenPermissions = {},
             onOpenDiagnostics = {},
+            onOpenPush = {},
             onOpenLocationSettings = {},
             onOpenNotificationSettings = {},
             onOpenBatterySettings = {},
@@ -890,6 +915,7 @@ private fun SettingsDarkPreview() {
             onClearAll = {},
             onOpenPermissions = {},
             onOpenDiagnostics = {},
+            onOpenPush = {},
             onOpenLocationSettings = {},
             onOpenNotificationSettings = {},
             onOpenBatterySettings = {},
