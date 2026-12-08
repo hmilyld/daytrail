@@ -49,9 +49,18 @@
             android:name="com.amap.api.v2.apikey"
             android:value="${amapApiKey}" />
 
+        <!--
+            launchMode=singleTask：**必须**。地图是进程级单例（MapViewCache），
+            只有「一个宿主 Activity」的假设才成立。曾经通知的 PendingIntent 没有
+            带任何 flag，点通知会在同一个任务里再压一个 MainActivity：两个实例同时活着，
+            后进来的把共享的 TextureMapView 从旧实例里抢走，按返回键回到旧实例时
+            地图就是白的（切个 Tab 又会挂回来）。加 singleTask 之后点通知只会把
+            已有任务提到前台，不再创建第二个宿主。
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
