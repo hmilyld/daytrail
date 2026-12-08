@@ -213,10 +213,9 @@ fun PushSettingsScreen(
                     // ---- 家的位置 ----
                     SettingsSection(title = stringResource(R.string.push_home_title)) {
                         val home = state.home
-                        val named = state.selectablePlaces.any { !it.place.label.isNullOrBlank() }
-                        if (!named) {
-                            // 没有命名过的地点时，距离和 ETA 根本算不出来，
-                            // 引导用户去地点页而不是给一个点不动的空选项。
+                        if (state.selectablePlaces.isEmpty()) {
+                            // 一个地点都没有时，距离和 ETA 根本算不出来，
+                            // 引导用户去地点页，而不是给一个点不动的空选项。
                             SettingsNavRow(
                                 icon = Icons.Outlined.Place,
                                 title = stringResource(R.string.push_home_unset),
@@ -230,6 +229,7 @@ fun PushSettingsScreen(
                                 Text(text = stringResource(R.string.push_home_action))
                             }
                         } else {
+                            // 「家」是地点表上的角色，这里只是它的另一个入口
                             SettingsNavRow(
                                 icon = Icons.Outlined.Home,
                                 title =
@@ -237,7 +237,7 @@ fun PushSettingsScreen(
                                         ?: stringResource(R.string.push_home_unset),
                                 subtitle =
                                     if (home == null) {
-                                        stringResource(R.string.push_home_unset)
+                                        stringResource(R.string.push_home_pick)
                                     } else {
                                         stringResource(R.string.push_home_set)
                                     },

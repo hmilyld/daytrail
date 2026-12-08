@@ -6,6 +6,7 @@ import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
+import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.data.diagnostics.DiagnosticLog
 import com.hmilyld.daytrail.data.geocode.ReverseGeocodeClient
 import com.hmilyld.daytrail.data.prefs.RecordingState
@@ -200,6 +201,13 @@ class PushCoordinator(
 
         val now = clock()
         val places = repository.observePlaces().first().toPushPlaceRefs()
+        // 「家」是地点表上的角色，不再在推送配置里单独存一份 id
+        val homePlaceId =
+            repository
+                .observePlaceByRole(PlaceRole.HOME)
+                .first()
+                ?.place
+                ?.id
         val fix = resolveFix(now)
         val label = resolveLabel(fix?.point, places)
         val day = repository.observeDay(DayKeys.of(now)).first()
@@ -209,7 +217,7 @@ class PushCoordinator(
                 point = fix?.point,
                 fixTimeMs = fix?.timeMs,
                 places = places,
-                homePlaceId = config.homePlaceId,
+                homePlaceId = homePlaceId,
                 todayDistanceMeters = day?.distanceMeters ?: 0.0,
                 todayMovingMillis = day?.movingMillis ?: 0L,
                 nowMs = now,

@@ -3,6 +3,7 @@ package com.hmilyld.daytrail.ui.screens.push
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
+import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.data.push.PushChannel
 import com.hmilyld.daytrail.data.push.PushConfig
 import com.hmilyld.daytrail.data.push.PushCoordinator
@@ -32,22 +33,14 @@ data class PushSettingsUiState(
     val config: PushConfig = PushConfig(),
     /** 全部地点（含被删除的），用来判断「家」是否还在。 */
     val places: List<PlaceSummary> = emptyList(),
+    /** 标成「家」的那个地点。读的是地点表上的角色，不是推送配置。 */
+    val home: PlaceSummary? = null,
     /** 高德 Web 服务 Key 是否配置：没配就不提示「去命名地点能自动取名」。 */
     val namingAvailable: Boolean = false,
 ) {
     /** 可选作「家」的地点。隐藏（删除）过的不算。 */
     val selectablePlaces: List<PlaceSummary>
         get() = places.filterNot { it.place.suppressed }
-
-    /** 当前的「家」。地点被删除后返回 null —— 界面上就当作没设。 */
-    val home: PlaceSummary?
-        get() =
-            config.homePlaceId?.let { id ->
-                places.firstOrNull { it.place.id == id && !it.place.suppressed }
-            }
-
-    val hasPlaceWithName: Boolean
-        get() = selectablePlaces.any { !it.place.label.isNullOrBlank() }
 }
 
 /**
@@ -75,8 +68,12 @@ class PushSettingsViewModel(
     }
 
     val uiState: StateFlow<PushSettingsUiState> =
-        combine(store.config, repository.observePlaces()) { config, places ->
-            PushSettingsUiState(config, places, namingAvailable)
+        combine(
+            store.config,
+            repository.observePlaces(),
+            repository.observePlaceByRole(PlaceRole.HOME),
+        ) { config, places, home ->
+            PushSettingsUiState(config, places, home, namingAvailable)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -120,8 +117,18 @@ class PushSettingsViewModel(
         }
     }
 
+    /** 把某个地点标成「家」。传 null 表示取消标记（改的是地点表上的角色）。 */
     fun setHome(placeId: Long?) {
-        viewModelScope.launch { store.update { it.copy(homePlaceId = placeId) } }
+        viewModelScope.launch {
+            val current =
+                uiState.value.home
+                    ?.place
+                    ?.id
+            when {
+                placeId != null -> repository.setPlaceRole(placeId, PlaceRole.HOME)
+                current != null -> repository.setPlaceRole(current, PlaceRole.NONE)
+            }
+        }
     }
 
     fun setConfirmBeforeSend(enabled: Boolean) {

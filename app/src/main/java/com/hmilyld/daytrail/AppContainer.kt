@@ -20,6 +20,7 @@ import com.hmilyld.daytrail.data.push.PushStore
 import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.data.repo.LocalTrackRepository
 import com.hmilyld.daytrail.data.repo.NoOpSyncGateway
+import com.hmilyld.daytrail.data.repo.PlaceRoleLabels
 import com.hmilyld.daytrail.data.repo.SyncGateway
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.route.GrasproadClient
@@ -63,7 +64,19 @@ class AppContainer(
 
     /** 云端接缝 ①：上层只依赖接口。 */
     val trackRepository: TrackRepository by lazy {
-        LocalTrackRepository(database, autoNamer = placeAutoNamer)
+        LocalTrackRepository(
+            database,
+            autoNamer = placeAutoNamer,
+            roleLabels = placeRoleLabels,
+        )
+    }
+
+    /** 地点角色的默认名。文案在 strings.xml，数据层不写界面中文。 */
+    private val placeRoleLabels: PlaceRoleLabels by lazy {
+        PlaceRoleLabels(
+            home = appContext.getString(R.string.place_role_home),
+            work = appContext.getString(R.string.place_role_work),
+        )
     }
 
     /** 完整备份 / 恢复。与导出不同：它是整个数据库的无损快照。 */

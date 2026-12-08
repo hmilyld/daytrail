@@ -112,6 +112,11 @@
     <string name="settings_github_desc">github.com/%1$s</string>
 
     <!-- 地点 -->
+    <string name="place_role_none">无</string>
+    <string name="place_role_home">家</string>
+    <string name="place_role_work">公司</string>
+    <string name="place_role_title">这个地点是</string>
+    <string name="place_role_hint">标成「家」之后，推送里的距离和预计到达都算到这里</string>
     <string name="places_title">地点</string>
     <string name="places_empty">还没有识别到地点。在某处停留 8 分钟以上，会自动记成一个地点。</string>
     <string name="places_empty_title">还没有地点</string>
@@ -530,10 +535,11 @@
     <string name="push_channel_ntfy_hint">公共实例上知道 topic 就能订阅，请用一长串随机字符</string>
 
     <string name="push_home_title">家的位置</string>
-    <string name="push_home_unset">未指定，距离与预计到达不会出现</string>
+    <string name="push_home_unset">未指定</string>
+    <string name="push_home_pick">选一个地点作为家，距离和预计到达都算到这里</string>
     <string name="push_home_set">距离与预计到达都算到这个地点</string>
-    <string name="push_home_missing">还没有命名过的地点，先去地点页给家起个名字。</string>
-    <string name="push_home_action">去命名地点</string>
+    <string name="push_home_missing">还没有任何地点。先去地点页添加一个，或者在某个地方停留够久让它自己出现。</string>
+    <string name="push_home_action">去地点页</string>
 
     <string name="push_templates_title">快捷消息</string>
     <string name="push_templates_empty">没有快捷消息</string>

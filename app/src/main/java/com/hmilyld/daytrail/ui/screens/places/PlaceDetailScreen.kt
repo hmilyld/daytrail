@@ -21,6 +21,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,11 +53,13 @@ import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
+import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.map.AmapView
 import com.hmilyld.daytrail.ui.components.map.MapUnavailablePlaceholder
 import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
+import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -165,6 +170,7 @@ fun PlaceDetailScreen(
                     suspect = targets.firstOrNull()?.takeIf { it.isSuspect() },
                     canMerge = targets.isNotEmpty(),
                     onMergeClick = { pickingTarget = true },
+                    onRoleChange = { role -> scope.launch { viewModel.setRole(placeId, role) } },
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)
@@ -352,12 +358,14 @@ private fun PlaceMap(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaceInfoCard(
     summary: com.hmilyld.daytrail.data.db.dao.PlaceSummary,
     suspect: PlaceMergeTarget?,
     canMerge: Boolean,
     onMergeClick: () -> Unit,
+    onRoleChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val zone = ZoneId.systemDefault()
@@ -379,9 +387,35 @@ private fun PlaceInfoCard(
         Column(
             modifier = Modifier.padding(horizontal = TrailSpacing.md, vertical = TrailSpacing.sm),
         ) {
+            // 角色：家 / 公司。这是「家」的唯一来源，推送里的距离和预计到达都读它。
+            Text(
+                text = stringResource(R.string.place_role_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = TrailSpacing.xs),
+            )
+            SingleChoiceSegmentedButtonRow(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = TrailSpacing.xs),
+            ) {
+                val roles = PlaceRole.assignable
+                roles.forEachIndexed { index, role ->
+                    SegmentedButton(
+                        selected = summary.place.role == role,
+                        onClick = { onRoleChange(role) },
+                        shape = SegmentedButtonDefaults.itemShape(index, roles.size),
+                        colors = trailSegmentedColors(),
+                    ) {
+                        Text(text = stringResource(placeRoleLabelRes(role)))
+                    }
+                }
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = TrailSpacing.sm),
             )
             if (suspect != null) {
                 Text(

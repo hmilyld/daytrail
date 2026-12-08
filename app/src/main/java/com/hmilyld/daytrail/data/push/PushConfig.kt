@@ -92,8 +92,6 @@ data class PushRecord(
 data class PushConfig(
     val channels: List<PushChannel> = emptyList(),
     val templates: List<PushTemplate> = emptyList(),
-    /** 「家」是哪个地点。地点被删除后这个 id 会指向不存在的行，读取时当没设。 */
-    val homePlaceId: Long? = null,
     /** 点一下直接发，还是先看一眼前面。默认直接发，符合「一键」的初衷。 */
     val confirmBeforeSend: Boolean = false,
     /** 用户已经看过「会把位置发到 App 之外」的确认弹窗。 */

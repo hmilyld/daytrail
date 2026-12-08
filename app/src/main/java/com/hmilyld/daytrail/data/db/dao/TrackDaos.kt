@@ -190,6 +190,42 @@ interface PlaceDao {
     )
     fun observeSummary(id: Long): Flow<PlaceSummary?>
 
+    /**
+     * 某个角色（家 / 公司）对应的地点。
+     *
+     * 正常情况下最多一行；`LIMIT 1` + 按最近去过排序是防御性的：
+     * 万一出现过两行同角色（老数据、手工改库），也给出一个确定的答案，
+     * 而不是让调用方拿到一堆行再自己挑。
+     */
+    @Query(
+        "SELECT p.*, (SELECT COUNT(DISTINCT s.day_key) FROM stay_segment s " +
+            "WHERE s.place_id = p.id) AS visit_days " +
+            "FROM place p WHERE p.place_role = :role AND p.suppressed = 0 " +
+            "ORDER BY p.last_seen_ms DESC LIMIT 1",
+    )
+    fun observeByRole(role: String): Flow<PlaceSummary?>
+
+    /**
+     * 清掉同角色的其它行。
+     *
+     * 读取 → 清旧 → 写新 必须在一个事务里（见 `LocalTrackRepository.setPlaceRole`），
+     * 否则中途失败会留下两个「家」。
+     */
+    @Query("UPDATE place SET place_role = 'NONE' WHERE place_role = :role AND id != :keepId")
+    suspend fun clearRole(
+        role: String,
+        keepId: Long,
+    )
+
+    @Query("UPDATE place SET place_role = 'NONE' WHERE id = :id")
+    suspend fun clearRoleOf(id: Long)
+
+    @Query("UPDATE place SET place_role = :role WHERE id = :id")
+    suspend fun setRole(
+        id: Long,
+        role: String,
+    )
+
     @Query("UPDATE place SET label = :label, label_source = :source WHERE id = :id")
     suspend fun rename(
         id: Long,

@@ -10,6 +10,7 @@ import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.LabelSource
 import com.hmilyld.daytrail.data.db.entity.PlaceEntity
+import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.data.db.entity.RouteOverrideEntity
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
@@ -45,6 +46,8 @@ class LocalTrackRepository(
     private val gapDetector: GapDetector = GapDetector(),
     /** 新建地点时顺手补个名字。为空表示不做逆地理编码（单测里就是空的）。 */
     private val autoNamer: PlaceAutoNamer? = null,
+    /** 角色对应的默认名字（家 / 公司），由容器注入。 */
+    private val roleLabels: PlaceRoleLabels = PlaceRoleLabels(home = "", work = ""),
 ) : TrackRepository {
     private val pointDao = database.trackPointDao()
     private val dayDao = database.trackDayDao()
@@ -211,8 +214,38 @@ class LocalTrackRepository(
     }
 
     override suspend fun suppressPlace(id: Long) {
-        placeDao.suppress(id)
+        database.withTransaction {
+            placeDao.suppress(id)
+            // 「家」被删掉之后就不能再拿它算距离：观察方看到的是一个隐藏地点。
+            // 软删的行还参与停留匹配，所以角色必须单独清掉。
+            placeDao.clearRoleOf(id)
+        }
     }
+
+    override suspend fun setPlaceRole(
+        id: Long,
+        role: String,
+    ) {
+        val target = if (role in PlaceRole.assignable) role else PlaceRole.NONE
+        // 读 → 清同角色 → 写，必须在同一个事务里，否则中途失败会留下两个「家」。
+        database.withTransaction {
+            val place = placeDao.all().firstOrNull { it.id == id } ?: return@withTransaction
+            if (target == PlaceRole.NONE) {
+                placeDao.clearRoleOf(id)
+                return@withTransaction
+            }
+            placeDao.clearRole(target, id)
+            placeDao.setRole(id, target)
+            // 自动名（「大世界(地铁站)」）换成人话；用户自己起的名字不动
+            val label = roleLabels.of(target)
+            if (label != null && roleLabels.shouldRelabel(place.labelSource)) {
+                placeDao.rename(id, label, LabelSource.MANUAL)
+            }
+        }
+    }
+
+    override fun observePlaceByRole(role: String): Flow<PlaceSummary?> =
+        placeDao.observeByRole(role)
 
     override suspend fun mergePlaces(
         fromId: Long,
@@ -245,6 +278,12 @@ class LocalTrackRepository(
             // 用户给源地点起过名字、目标还没名字时，把名字接过来，别让命名白丢
             if (to.label.isNullOrBlank() && !from.label.isNullOrBlank()) {
                 placeDao.rename(to.id, from.label, from.labelSource)
+            }
+            // 角色也跟着搬：标过的「家」不能因为合并就消失。
+            // 两边都标过时保留目标那个，源行的角色随行一起删掉即可。
+            if (PlaceRole.isAssigned(from.role) && !PlaceRole.isAssigned(to.role)) {
+                placeDao.clearRole(from.role, to.id)
+                placeDao.setRole(to.id, from.role)
             }
             placeDao.touch(to.id, maxOf(to.lastSeenMs, from.lastSeenMs))
             placeDao.delete(from.id)

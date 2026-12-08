@@ -93,6 +93,19 @@ class PlaceDetailViewModel(
     }
 
     /**
+     * 标记这个地点是家 / 公司。
+     *
+     * 不放进 `launch`：写库失败要能被察觉，而 UI 只是把分段按钮点亮——
+     * 真正的状态来自 `observePlace`，写成功后界面自己会变。
+     */
+    suspend fun setRole(
+        id: Long,
+        role: String,
+    ) {
+        repository.setPlaceRole(id, role)
+    }
+
+    /**
      * 把当前地点合并进 [toId]。
      *
      * suspend：调用方要等写库完成再返回，否则弹栈会取消写入，合并只做了一半
