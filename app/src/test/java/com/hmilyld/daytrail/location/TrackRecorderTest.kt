@@ -10,8 +10,10 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -60,6 +62,21 @@ private class FakeTrackRepository : TrackRepository {
 
     override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
 
+    override fun observeStaysRange(
+        from: DayKey,
+        to: DayKey,
+    ): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+
+    override suspend fun pointSamples(
+        from: DayKey,
+        to: DayKey,
+    ): List<DatedTrackPointSample> = emptyList()
+
+    override fun observePlaceVisits(
+        placeId: Long,
+        limit: Int,
+    ): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+
     override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = emptyList()
 
     override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> = flowOf(emptyList())
@@ -70,6 +87,8 @@ private class FakeTrackRepository : TrackRepository {
     ): Flow<List<TrackDayEntity>> = flowOf(emptyList())
 
     override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = flowOf(emptyList())
+
+    override fun observeTrips(): Flow<List<TripSummary>> = flowOf(emptyList())
 
     override fun observePointCount(dayKey: DayKey): Flow<Int> = flowOf(0)
 

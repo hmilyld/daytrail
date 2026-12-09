@@ -11,8 +11,10 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -296,6 +298,21 @@ class TrackImporterTest {
 
         override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> = error("not used")
 
+        override fun observeStaysRange(
+            from: DayKey,
+            to: DayKey,
+        ): Flow<List<StaySegmentEntity>> = error("not used")
+
+        override suspend fun pointSamples(
+            from: DayKey,
+            to: DayKey,
+        ): List<DatedTrackPointSample> = error("not used")
+
+        override fun observePlaceVisits(
+            placeId: Long,
+            limit: Int,
+        ): Flow<List<StaySegmentEntity>> = error("not used")
+
         override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = error("not used")
 
         override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> = error("not used")
@@ -306,6 +323,8 @@ class TrackImporterTest {
         ): Flow<List<TrackDayEntity>> = error("not used")
 
         override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = error("not used")
+
+        override fun observeTrips(): Flow<List<TripSummary>> = error("not used")
 
         override fun observePointCount(dayKey: DayKey): Flow<Int> = error("not used")
 

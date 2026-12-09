@@ -18,6 +18,8 @@ import com.hmilyld.daytrail.data.db.entity.TrackEditEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
+import com.hmilyld.daytrail.domain.CityLookup
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
 import com.hmilyld.daytrail.domain.GapDetector
 import com.hmilyld.daytrail.domain.PlaceMerge
@@ -28,7 +30,14 @@ import com.hmilyld.daytrail.domain.StayMarkers
 import com.hmilyld.daytrail.domain.StaySegment
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
+import com.hmilyld.daytrail.domain.TripDay
+import com.hmilyld.daytrail.domain.TripPlanner
+import com.hmilyld.daytrail.domain.TripStay
+import com.hmilyld.daytrail.domain.TripSummary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -187,6 +196,32 @@ class LocalTrackRepository(
     override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> =
         stayDao.observeOfDay(dayKey.value)
 
+    override fun observeStaysRange(
+        from: DayKey,
+        to: DayKey,
+    ): Flow<List<StaySegmentEntity>> = stayDao.observeRange(from.value, to.value)
+
+    override suspend fun pointSamples(
+        from: DayKey,
+        to: DayKey,
+    ): List<DatedTrackPointSample> =
+        pointDao.samplesInRange(from.value, to.value).map { row ->
+            DatedTrackPointSample(
+                dayKey = DayKey(row.dayKey),
+                sample =
+                    TrackPointSample(
+                        timestampMs = row.timestampMs,
+                        point = GeoPoint(row.latitude, row.longitude),
+                        accuracyMeters = row.accuracyMeters,
+                    ),
+            )
+        }
+
+    override fun observePlaceVisits(
+        placeId: Long,
+        limit: Int,
+    ): Flow<List<StaySegmentEntity>> = stayDao.observePlaceVisits(placeId, limit)
+
     override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = gapDao.ofDay(dayKey.value)
 
     override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> =
@@ -198,6 +233,17 @@ class LocalTrackRepository(
     ): Flow<List<TrackDayEntity>> = dayDao.observeRange(from.value, to.value)
 
     override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = dayDao.observeAllWithData()
+
+    override fun observeTrips(): Flow<List<TripSummary>> =
+        combine(
+            dayDao.observeAllWithData(),
+            stayDao.observeAll(),
+            placeDao.observeSummaries(),
+            placeDao.observeByRole(PlaceRole.HOME),
+            placeDao.observeByRole(PlaceRole.WORK),
+        ) { days, stays, places, home, work ->
+            buildTrips(days, stays, places, home, work)
+        }.flowOn(Dispatchers.Default)
 
     override fun observePointCount(dayKey: DayKey): Flow<Int> =
         pointDao.observePointCount(dayKey.value)
@@ -384,6 +430,58 @@ class LocalTrackRepository(
     }
 
     override suspend fun totalPointCount(): Int = pointDao.totalPointCount()
+
+    /**
+     * 把天、停留与地点拼成行程。
+     *
+     * 基准优先「家」，没有就取访问天数最多的地点。没有地点时无法判断「离开常驻地」，
+     * 行程列表为空——界面上会提示把常去的地方标成家。
+     *
+     * 标记成「公司」的地点不参与出发判定：家在 A 城、公司在 B 城时，
+     * 每个工作日的通勤都会满足「超过 30 km + 换城市」，不排除就会把行程列表塞满。
+     */
+    private fun buildTrips(
+        days: List<TrackDayEntity>,
+        stays: List<StaySegmentEntity>,
+        places: List<PlaceSummary>,
+        home: PlaceSummary?,
+        work: PlaceSummary?,
+    ): List<TripSummary> {
+        val basePlace = home?.place ?: places.firstOrNull()?.place ?: return emptyList()
+        val base = basePlace.toGeoPoint()
+        val baseName = CityLookup.nearest(base) ?: basePlace.label
+        val labels = places.associate { it.place.id to it.place.label }
+        val excludedPlaceIds = setOfNotNull(work?.place?.id)
+        val staysByDay = stays.groupBy { it.dayKey }
+
+        val tripDays =
+            days.mapNotNull { day ->
+                val key = DayKeys.parse(day.dateKey) ?: return@mapNotNull null
+                TripDay(
+                    dateKey = key,
+                    distanceMeters = day.distanceMeters,
+                    pointCount = day.pointCount,
+                    stays =
+                        staysByDay[day.dateKey].orEmpty().map { stay ->
+                            TripStay(
+                                dayKey = key,
+                                startMs = stay.startMs,
+                                endMs = stay.endMs,
+                                point = GeoPoint(stay.latitude, stay.longitude),
+                                label = stay.placeId?.let { id -> labels[id] },
+                                placeId = stay.placeId,
+                            )
+                        },
+                )
+            }
+
+        return TripPlanner.build(
+            days = tripDays,
+            base = base,
+            baseName = baseName,
+            excludedPlaceIds = excludedPlaceIds,
+        )
+    }
 
     /**
      * 把一段停留归到最近的地点，没有匹配就新建。

@@ -26,6 +26,12 @@ object DateLabels {
 
     private val timeOfDay: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
+    private val monthDay: DateTimeFormatter =
+        DateTimeFormatter.ofPattern(
+            "M/d",
+            Locale.SIMPLIFIED_CHINESE,
+        )
+
     /** `11月18日 周二`。 */
     fun full(date: LocalDate): String = date.format(dayWithWeekday)
 
@@ -38,4 +44,7 @@ object DateLabels {
     /** `09:41`。时间轴与地图摘要共用，避免一处补零一处不补。 */
     fun time(timestampMs: Long): String =
         Instant.ofEpochMilli(timestampMs).atZone(ZoneId.systemDefault()).format(timeOfDay)
+
+    /** `11/18`。图表横轴用：比「11月18日」短，密排时不至于互相压住。 */
+    fun axis(date: LocalDate): String = date.format(monthDay)
 }

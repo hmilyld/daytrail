@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,35 +33,45 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
+import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DistanceFormat
+import com.hmilyld.daytrail.domain.TripSummary
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.DayListRow
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.HeatCalendar
 import com.hmilyld.daytrail.ui.components.HeatLegend
 import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TripListRow
+import com.hmilyld.daytrail.ui.screens.trip.TripsUiState
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
 
 /**
- * 历史页：月份切换 + 本月合计（热力日历）+ 每天的列表。
+ * 历史页：行程 + 月份切换 + 本月合计（热力日历）+ 每天的列表。
  *
- * 三块内容描述同一件事的三个尺度：月、天、日。所以放在一条滚动流里，
- * 而不是分成「日历页」和「列表页」两个 Tab。
+ * 行程是全时段的，不跟月份翻页；放在最上面，回答「最近去了哪」。
+ * 月历和日列表仍然只读选中的月份，两者互不干扰。
  */
 @Composable
 fun HistoryScreen(
     container: AppContainer,
     onOpenDay: (String) -> Unit,
+    onOpenTrip: (String) -> Unit,
+    onOpenTrips: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: HistoryViewModel = viewModel(factory = appViewModelFactory(container))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val recentTrips by viewModel.recentTrips.collectAsStateWithLifecycle()
 
     HistoryContent(
         state = state,
+        recentTrips = recentTrips,
         onOpenDay = onOpenDay,
+        onOpenTrip = onOpenTrip,
+        onOpenTrips = onOpenTrips,
         onPreviousMonth = viewModel::previousMonth,
         onNextMonth = viewModel::nextMonth,
         modifier = modifier,
@@ -70,7 +81,10 @@ fun HistoryScreen(
 @Composable
 private fun HistoryContent(
     state: HistoryUiState,
+    recentTrips: TripsUiState,
     onOpenDay: (String) -> Unit,
+    onOpenTrip: (String) -> Unit,
+    onOpenTrips: () -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     modifier: Modifier = Modifier,
@@ -120,7 +134,9 @@ private fun HistoryContent(
                     .weight(1f),
             contentAlignment = Alignment.TopCenter,
         ) {
-            if (state.days.isEmpty()) {
+            if (state.loading || recentTrips.loading) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else if (state.days.isEmpty() && recentTrips.trips.isEmpty()) {
                 EmptyState(
                     icon = Icons.Outlined.CalendarMonth,
                     title = stringResource(R.string.history_empty_title),
@@ -144,24 +160,90 @@ private fun HistoryContent(
                             ),
                     verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
                 ) {
-                    MonthSummaryCard(state = state)
+                    // 有记录就展示入口：没有行程时卡片里给出说明，
+                    // 否则「把常去地点标成家」的提示藏在只有形成行程才能进入的页面里。
+                    if (recentTrips.trips.isNotEmpty() || state.days.isNotEmpty()) {
+                        TripsCard(
+                            trips = recentTrips.trips,
+                            onOpenTrip = onOpenTrip,
+                            onOpenTrips = onOpenTrips,
+                        )
+                    }
 
-                    SectionCard(title = stringResource(R.string.history_days_title)) {
-                        state.days.forEachIndexed { index, day ->
-                            if (index > 0) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (state.days.isEmpty()) {
+                        MonthEmptyCard()
+                    } else {
+                        MonthSummaryCard(state = state)
+
+                        SectionCard(title = stringResource(R.string.history_days_title)) {
+                            state.days.forEachIndexed { index, day ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
+                                DayListRow(
+                                    dayOfMonth = day.dayOfMonth,
+                                    weekday = day.weekday,
+                                    distanceKm = day.distanceKm,
+                                    onClick = { onOpenDay(day.dateKey) },
+                                )
                             }
-                            DayListRow(
-                                dayOfMonth = day.dayOfMonth,
-                                weekday = day.weekday,
-                                distanceKm = day.distanceKm,
-                                onClick = { onOpenDay(day.dateKey) },
-                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** 最近的几次行程。全时段，不随月份变化。 */
+@Composable
+private fun TripsCard(
+    trips: List<TripSummary>,
+    onOpenTrip: (String) -> Unit,
+    onOpenTrips: () -> Unit,
+) {
+    SectionCard(
+        title = stringResource(R.string.trip_title),
+        actionLabel = stringResource(R.string.action_all),
+        onAction = onOpenTrips,
+    ) {
+        if (trips.isEmpty()) {
+            Text(
+                text = stringResource(R.string.trips_card_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            trips.forEachIndexed { index, trip ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                TripListRow(
+                    trip = trip,
+                    onClick = { onOpenTrip(trip.startDay.value) },
+                )
+            }
+        }
+    }
+}
+
+/** 选中的月份没有记录，但还有行程可看：不要把整页换成空状态。 */
+@Composable
+private fun MonthEmptyCard() {
+    SectionCard {
+        Text(
+            text = stringResource(R.string.history_empty_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.history_empty_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = TrailSpacing.xs),
+        )
     }
 }
 
@@ -238,10 +320,18 @@ private fun MonthSummaryCard(state: HistoryUiState) {
     }
 }
 
-@Preview(
-    showBackground = true,
-    name = "历史 - 有数据",
-)@Composable
+private fun previewTrip(): TripSummary =
+    TripSummary(
+        startDay = DayKey("2026-11-12"),
+        endDay = DayKey("2026-11-15"),
+        route = listOf("上海", "杭州", "宁波"),
+        dayCount = 4,
+        stayCount = 9,
+        distanceMeters = 386_000.0,
+    )
+
+@Preview(showBackground = true, name = "历史 - 有数据")
+@Composable
 private fun HistoryListPreview() {
     DayTrailTheme {
         HistoryContent(
@@ -261,7 +351,10 @@ private fun HistoryListPreview() {
                     activeDays = 19,
                     averageKm = "25.6",
                 ),
+            recentTrips = TripsUiState(trips = listOf(previewTrip()), loading = false),
             onOpenDay = {},
+            onOpenTrip = {},
+            onOpenTrips = {},
             onPreviousMonth = {},
             onNextMonth = {},
         )
@@ -274,7 +367,10 @@ private fun HistoryEmptyPreview() {
     DayTrailTheme {
         HistoryContent(
             state = HistoryUiState(year = 2026, month = 11),
+            recentTrips = TripsUiState(loading = false),
             onOpenDay = {},
+            onOpenTrip = {},
+            onOpenTrips = {},
             onPreviousMonth = {},
             onNextMonth = {},
         )

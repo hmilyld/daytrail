@@ -1,13 +1,20 @@
 ﻿package com.hmilyld.daytrail.ui.screens.places
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,6 +24,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +49,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,18 +64,26 @@ import com.amap.api.maps.model.Marker
 import com.amap.api.maps.model.MarkerOptions
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
+import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
+import com.hmilyld.daytrail.core.formatDuration
+import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.PlaceRole
+import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TrailingChevron
 import com.hmilyld.daytrail.ui.components.map.AmapView
 import com.hmilyld.daytrail.ui.components.map.MapUnavailablePlaceholder
 import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
+import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -77,11 +98,13 @@ fun PlaceDetailScreen(
     placeId: Long,
     container: AppContainer,
     onBack: () -> Unit,
+    onOpenDay: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: PlaceDetailViewModel = viewModel(factory = appViewModelFactory(container))
     val place by viewModel.place.collectAsStateWithLifecycle()
     val targets by viewModel.targets.collectAsStateWithLifecycle()
+    val visits by viewModel.visits.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val shareLabel = stringResource(R.string.places_share)
     val shareChooserTitle = stringResource(R.string.places_share_chooser)
@@ -152,30 +175,49 @@ fun PlaceDetailScreen(
             )
         },
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
         ) {
-            if (mapAvailable) {
-                PlaceMap(point = point, modifier = Modifier.fillMaxSize())
-            } else {
-                MapUnavailablePlaceholder()
+            val summary = place
+            // 面板本身是滚动区：地图固定占一段，名字/角色/到访记录在下面滚。
+            // 信息卡以前浮在地图上，会压住左下角的高德 logo，这次顺手移出来。
+            val panel: @Composable (Modifier) -> Unit = { panelModifier ->
+                if (summary != null) {
+                    PlacePanel(
+                        summary = summary,
+                        targets = targets,
+                        visits = visits,
+                        onMergeClick = { pickingTarget = true },
+                        onRoleChange = { role -> viewModel.setRole(placeId, role) },
+                        onOpenDay = onOpenDay,
+                        onShowMore = viewModel::showMoreVisits,
+                        modifier = panelModifier,
+                    )
+                }
             }
 
-            place?.let { summary ->
-                PlaceInfoCard(
-                    summary = summary,
-                    suspect = targets.firstOrNull()?.takeIf { it.isSuspect() },
-                    canMerge = targets.isNotEmpty(),
-                    onMergeClick = { pickingTarget = true },
-                    onRoleChange = { role -> viewModel.setRole(placeId, role) },
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(TrailSpacing.lg),
-                )
+            if (maxWidth >= TrailSpacing.wideBreakpoint) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    PlaceMapPane(
+                        point = point,
+                        mapAvailable = mapAvailable,
+                        modifier = Modifier.weight(0.6f).fillMaxHeight(),
+                    )
+                    VerticalDivider()
+                    panel(Modifier.weight(0.4f).fillMaxHeight())
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    PlaceMapPane(
+                        point = point,
+                        mapAvailable = mapAvailable,
+                        modifier = Modifier.fillMaxWidth().weight(0.55f),
+                    )
+                    panel(Modifier.fillMaxWidth().weight(0.45f))
+                }
             }
         }
     }
@@ -316,6 +358,163 @@ fun PlaceDetailScreen(
     }
 }
 
+/** 地图区。x86_64 上高德不可用时显示占位说明，不留黑屏。 */
+@Composable
+private fun PlaceMapPane(
+    point: GeoPoint?,
+    mapAvailable: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        if (mapAvailable) {
+            PlaceMap(point = point, modifier = Modifier.fillMaxSize())
+        } else {
+            MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** 地图下方 / 右侧的滚动面板：角色、合并、到访记录。 */
+@Composable
+private fun PlacePanel(
+    summary: PlaceSummary,
+    targets: List<PlaceMergeTarget>,
+    visits: PlaceVisitsUiState,
+    onMergeClick: () -> Unit,
+    onRoleChange: (String) -> Unit,
+    onOpenDay: (String) -> Unit,
+    onShowMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = TrailSpacing.lg,
+                    vertical = TrailSpacing.md,
+                ),
+        verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
+    ) {
+        PlaceInfoCard(
+            summary = summary,
+            suspect = targets.firstOrNull()?.takeIf { it.isSuspect() },
+            canMerge = targets.isNotEmpty(),
+            onMergeClick = onMergeClick,
+            onRoleChange = onRoleChange,
+        )
+        PlaceVisitsCard(
+            visits = visits,
+            onOpenDay = onOpenDay,
+            onShowMore = onShowMore,
+        )
+    }
+}
+
+/** 到访记录：一段停留一行。跨午夜会拆成两行，和单日时间轴一致。 */
+@Composable
+private fun PlaceVisitsCard(
+    visits: PlaceVisitsUiState,
+    onOpenDay: (String) -> Unit,
+    onShowMore: () -> Unit,
+) {
+    SectionCard(title = stringResource(R.string.place_visits_title)) {
+        when {
+            visits.loading -> {
+                Text(
+                    text = stringResource(R.string.place_visits_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = TrailSpacing.xs),
+                )
+            }
+
+            visits.visits.isEmpty() -> {
+                Text(
+                    text = stringResource(R.string.place_visits_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.place_visits_empty_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = TrailSpacing.xs),
+                )
+            }
+
+            else -> {
+                visits.visits.forEachIndexed { index, visit ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    PlaceVisitRow(visit = visit, onOpenDay = onOpenDay)
+                }
+                if (visits.canLoadMore) {
+                    TextButton(
+                        onClick = onShowMore,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(text = stringResource(R.string.place_visits_more))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceVisitRow(
+    visit: StaySegmentEntity,
+    onOpenDay: (String) -> Unit,
+) {
+    val date = runCatching { LocalDate.parse(visit.dayKey) }.getOrNull()
+    val dateLabel = date?.let(DateLabels::full) ?: visit.dayKey
+    val start = DateLabels.time(visit.startMs)
+    val end = DateLabels.time(visit.endMs)
+    val timeRange = stringResource(R.string.place_visits_time, start, end)
+    val duration = formatDuration(((visit.endMs - visit.startMs) / 1000).coerceAtLeast(0))
+    val spoken = stringResource(R.string.place_visits_row_desc, dateLabel, timeRange, duration)
+    val openLabel = stringResource(R.string.place_visits_open)
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onOpenDay(visit.dayKey) }
+                .heightIn(min = 56.dp)
+                .clearAndSetSemantics {
+                    contentDescription = spoken
+                    onClick(label = openLabel) {
+                        onOpenDay(visit.dayKey)
+                        true
+                    }
+                }.padding(vertical = TrailSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = dateLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = timeRange,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 1.dp),
+            )
+        }
+        Text(
+            text = duration,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.width(TrailSpacing.xs))
+        TrailingChevron()
+    }
+}
+
 /** 距得够近才提示「疑似同一个地方」。 */
 private fun PlaceMergeTarget.isSuspect(): Boolean =
     distanceMeters <= PlaceNeighbors.SUSPECT_RADIUS_METERS
@@ -380,12 +579,12 @@ private fun PlaceInfoCard(
         }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = TrailSpacing.md, vertical = TrailSpacing.sm),
+            modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = TrailSpacing.md),
         ) {
             // 角色：家 / 公司。这是「家」的唯一来源，推送里的距离和预计到达都读它。
             Text(
@@ -446,3 +645,40 @@ private fun PlaceInfoCard(
 }
 
 private const val PLACE_ZOOM = 16f
+
+@Preview(showBackground = true, name = "地点详情 - 到访记录")
+@Composable
+private fun PlaceVisitsPreview() {
+    DayTrailTheme {
+        Column(modifier = Modifier.padding(TrailSpacing.lg)) {
+            PlaceVisitsCard(
+                visits =
+                    PlaceVisitsUiState(
+                        visits =
+                            listOf(
+                                StaySegmentEntity(
+                                    dayKey = "2026-12-09",
+                                    startMs = 0L,
+                                    endMs = 33_840_000L,
+                                    latitude = 31.2304,
+                                    longitude = 121.4737,
+                                    radiusMeters = 80.0,
+                                ),
+                                StaySegmentEntity(
+                                    dayKey = "2026-12-08",
+                                    startMs = 0L,
+                                    endMs = 27_840_000L,
+                                    latitude = 31.2304,
+                                    longitude = 121.4737,
+                                    radiusMeters = 80.0,
+                                ),
+                            ),
+                        canLoadMore = true,
+                        loading = false,
+                    ),
+                onOpenDay = {},
+                onShowMore = {},
+            )
+        }
+    }
+}

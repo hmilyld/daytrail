@@ -12,7 +12,10 @@ import com.hmilyld.daytrail.ui.screens.places.PlaceDetailViewModel
 import com.hmilyld.daytrail.ui.screens.places.PlacesViewModel
 import com.hmilyld.daytrail.ui.screens.push.PushSettingsViewModel
 import com.hmilyld.daytrail.ui.screens.settings.SettingsViewModel
+import com.hmilyld.daytrail.ui.screens.stats.StatsViewModel
 import com.hmilyld.daytrail.ui.screens.today.TodayViewModel
+import com.hmilyld.daytrail.ui.screens.trip.TripDetailViewModel
+import com.hmilyld.daytrail.ui.screens.trip.TripsViewModel
 
 /**
  * ViewModel 工厂。
@@ -32,6 +35,15 @@ fun appViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
         }
         initializer {
             HistoryViewModel(repository = container.trackRepository)
+        }
+        initializer {
+            StatsViewModel(repository = container.trackRepository)
+        }
+        initializer {
+            TripsViewModel(repository = container.trackRepository)
+        }
+        initializer {
+            TripDetailViewModel(repository = container.trackRepository)
         }
         initializer {
             DayDetailViewModel(

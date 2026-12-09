@@ -39,6 +39,25 @@
 
     <!-- 行程 -->
     <string name="trip_title">行程</string>
+    <string name="trip_route_separator">" → "</string>
+    <string name="trip_date_separator">" – "</string>
+    <string name="trip_untitled">%1$d 天行程</string>
+    <string name="trip_row_meta">%1$s · %2$d 天 · %3$s km</string>
+    <string name="trip_row_desc">%1$s，%2$s</string>
+    <string name="trip_open">打开行程</string>
+    <string name="trip_metric_days">天</string>
+    <string name="trip_metric_distance">里程</string>
+    <string name="trip_metric_stays">停留</string>
+    <string name="trip_day_meta">%1$s · 停留 %2$d 次</string>
+    <string name="trip_day_stays">停留 %1$d 次</string>
+    <string name="trip_day_distance">%1$s km</string>
+    <string name="trip_day_desc">%1$s，%2$s，%3$s</string>
+    <string name="trip_day_open">打开单日详情</string>
+    <string name="trips_empty_title">还没有行程</string>
+    <string name="trips_empty_body">离开常驻地 30 公里以上、连续多天的记录会自动归成一次行程。把最常去的地方标成「家」，识别会更准。</string>
+    <string name="trips_card_empty">还没有行程。离开常驻地 30 公里以上、连续多天的记录会自动归并；把最常去的地方标成「家」识别更准。</string>
+    <string name="trip_not_found">找不到这次行程</string>
+    <string name="trip_not_found_body">数据可能已经变化，回到行程列表重新选择。</string>
 
     <!-- 设置 -->
     <string name="settings_section_appearance">外观</string>
@@ -220,6 +239,51 @@
     <string name="places_export_failed">导出失败：%1$s</string>
     <string name="place_export_open_failed">无法打开目标文件</string>
     <string name="place_export_write_failed">写入失败</string>
+
+    <!-- 地点到访记录 -->
+    <string name="place_visits_title">到访记录</string>
+    <string name="place_visits_empty">还没有到访记录</string>
+    <string name="place_visits_empty_body">在一个地方停留 8 分钟以上，才会记成一次到访。</string>
+    <string name="place_visits_more">显示更多</string>
+    <string name="place_visits_loading">正在读取到访记录…</string>
+    <string name="place_visits_time">%1$s – %2$s</string>
+    <string name="place_visits_row_desc">%1$s，%2$s，停留 %3$s</string>
+    <string name="place_visits_open">打开单日详情</string>
+
+    <!-- 统计 -->
+    <string name="stats_title">统计</string>
+    <string name="stats_period_7">近 7 天</string>
+    <string name="stats_period_30">近 30 天</string>
+    <string name="stats_period_90">近 90 天</string>
+    <string name="stats_range_label">近 %1$d 天 · 截至 %2$s</string>
+    <string name="stats_days_recorded">共 %1$d 天有记录</string>
+    <string name="stats_daily_average">日均 %1$s km</string>
+    <string name="stats_meta">%1$s · %2$s</string>
+    <string name="stats_compare_more">比上一个 %1$d 天多 %2$d%%</string>
+    <string name="stats_compare_less">比上一个 %1$d 天少 %2$d%%</string>
+    <string name="stats_compare_same">与上一个 %1$d 天基本持平</string>
+    <string name="stats_compare_none">上一个 %1$d 天没有记录</string>
+    <string name="stats_compare_no_distance">上一个 %1$d 天没有里程</string>
+    <string name="stats_trend_title">里程趋势</string>
+    <string name="stats_trend_note_week">按周合计</string>
+    <string name="stats_trend_missing_day">灰柱 = 当天没有记录</string>
+    <string name="stats_trend_missing_week">灰柱 = 这一周没有记录</string>
+    <string name="stats_peak_day">最高 %1$s km · %2$s</string>
+    <string name="stats_peak_week">最高 %1$s km · %2$s那周</string>
+    <string name="stats_trend_desc">近 %1$d 天里程柱状图，%2$d 天有记录，最高 %3$s km</string>
+    <string name="stats_hours_title">出行时段</string>
+    <string name="stats_hours_note">只算移动时间</string>
+    <string name="stats_hours_peak">移动最多：%1$d 点 · 共 %2$s</string>
+    <string name="stats_hours_empty">移动时间太少，还看不出规律</string>
+    <string name="stats_hours_desc">24 小时出行分布，移动最多的是 %1$d 点，共 %2$s</string>
+    <string name="stats_places_title">常去地点</string>
+    <string name="stats_places_note">按累计停留时长</string>
+    <string name="stats_places_row">去过 %1$d 天 · 累计 %2$s</string>
+    <string name="stats_places_row_desc">%1$s，%2$s</string>
+    <string name="stats_places_empty">这段时间还没有地点记录</string>
+    <string name="stats_places_open">打开地点详情</string>
+    <string name="stats_empty_title">这段时间还没有记录</string>
+    <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 
     <!-- 诊断日志 -->
     <string name="diagnostics_title">诊断日志</string>

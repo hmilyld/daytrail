@@ -18,6 +18,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data object History : Destination
 
+    /** 统计：里程趋势、出行时段、常去地点 */
+    @Serializable
+    data object Stats : Destination
+
     /** 我的：设置 */
     @Serializable
     data object Settings : Destination
@@ -54,10 +58,14 @@ sealed interface Destination : NavKey {
     @Serializable
     data object AutoBackup : Destination
 
-    /** 行程详情 */
+    /** 全部行程。从历史页进入。 */
+    @Serializable
+    data object Trips : Destination
+
+    /** 行程详情；用起始日作为派生行程的稳定标识。 */
     @Serializable
     data class TripDetail(
-        val tripId: Long,
+        val startDay: String,
     ) : Destination
 
     /** 首启引导 */
@@ -76,6 +84,7 @@ enum class TopLevelDestination(
 ) {
     TODAY(Destination.Today, com.hmilyld.daytrail.R.string.nav_today),
     HISTORY(Destination.History, com.hmilyld.daytrail.R.string.nav_history),
+    STATS(Destination.Stats, com.hmilyld.daytrail.R.string.stats_title),
 
     /**
      * 地点。

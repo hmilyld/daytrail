@@ -27,6 +27,22 @@ interface TrackPointDao {
     suspend fun pointsOfDay(dayKey: String): List<TrackPointEntity>
 
     /**
+     * 统计页的时段分布：只取需要的列。
+     *
+     * 90 天可能有几万个点，把整行（含 speed / bearing / sync 字段）拉进内存没有必要。
+     * 必须带上 `day_key`：统计页按记录时的日边界分组，不能用当前时区重新推算。
+     * 调用方依赖 `ORDER BY ts ASC` 做段切分，顺序不能去掉。
+     */
+    @Query(
+        "SELECT day_key, ts, latitude, longitude, accuracy_m FROM track_point " +
+            "WHERE day_key BETWEEN :from AND :to ORDER BY ts ASC",
+    )
+    suspend fun samplesInRange(
+        from: String,
+        to: String,
+    ): List<PointSampleRow>
+
+    /**
      * 观察某天的全部原始点，用于录制过程中实时绘制轨迹。
      *
      * 每次批量写入后 Room 会重新发出整个列表。
@@ -120,6 +136,34 @@ interface StaySegmentDao {
     @Query("SELECT * FROM stay_segment WHERE day_key = :dayKey ORDER BY start_ts ASC")
     fun observeOfDay(dayKey: String): Flow<List<StaySegmentEntity>>
 
+    /** 全部停留段，按天与开始时间升序。行程归并用。 */
+    @Query("SELECT * FROM stay_segment ORDER BY day_key ASC, start_ts ASC")
+    fun observeAll(): Flow<List<StaySegmentEntity>>
+
+    /** 统计页的地点排行：区间内的全部停留。 */
+    @Query(
+        "SELECT * FROM stay_segment WHERE day_key BETWEEN :from AND :to ORDER BY start_ts ASC",
+    )
+    fun observeRange(
+        from: String,
+        to: String,
+    ): Flow<List<StaySegmentEntity>>
+
+    /**
+     * 地点详情的到访记录，按时间倒序。
+     *
+     * 调用方传 `limit + 1` 再截掉最后一条，用来判断「还有更多」——
+     * 只取 `limit` 的话无法区分「刚好 20 条」和「还有第 21 条」。
+     */
+    @Query(
+        "SELECT * FROM stay_segment WHERE place_id = :placeId " +
+            "ORDER BY start_ts DESC LIMIT :limit",
+    )
+    fun observePlaceVisits(
+        placeId: Long,
+        limit: Int,
+    ): Flow<List<StaySegmentEntity>>
+
     @Query("DELETE FROM stay_segment WHERE day_key = :dayKey")
     suspend fun deleteDay(dayKey: String)
 
@@ -157,6 +201,18 @@ interface DayGapDao {
     @Query("DELETE FROM day_gap")
     suspend fun deleteAll()
 }
+
+/** 统计页的轻量点：只包含时段分布需要的字段。 */
+data class PointSampleRow(
+    @ColumnInfo(name = "day_key")
+    val dayKey: String,
+    @ColumnInfo(name = "ts")
+    val timestampMs: Long,
+    val latitude: Double,
+    val longitude: Double,
+    @ColumnInfo(name = "accuracy_m")
+    val accuracyMeters: Float,
+)
 
 /** 地点 + 去过的天数。地点页列表用。 */
 data class PlaceSummary(
