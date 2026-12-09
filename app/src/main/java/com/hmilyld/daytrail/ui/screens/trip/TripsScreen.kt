@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.trip
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,11 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,10 +49,10 @@ fun TripsScreen(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: TripsViewModel = viewModel(factory = appViewModelFactory(container))
-    val trips by viewModel.trips.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     TripsContent(
-        trips = trips,
+        state = state,
         onBack = onBack,
         onOpenTrip = onOpenTrip,
         modifier = modifier,
@@ -60,7 +62,7 @@ fun TripsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TripsContent(
-    trips: List<TripSummary>,
+    state: TripsUiState,
     onBack: () -> Unit,
     onOpenTrip: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -92,35 +94,44 @@ private fun TripsContent(
                     .padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            if (trips.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Outlined.Map,
-                    title = stringResource(R.string.trips_empty_title),
-                    body = stringResource(R.string.trips_empty_body),
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .widthIn(max = TrailSpacing.contentMaxWidth)
-                            .fillMaxWidth(),
-                    contentPadding =
-                        PaddingValues(
-                            start = TrailSpacing.gutter,
-                            end = TrailSpacing.gutter,
-                            top = TrailSpacing.sm,
-                            bottom = TrailSpacing.xl,
-                        ),
-                ) {
-                    item {
-                        SectionCard(title = stringResource(R.string.trip_title)) {
-                            trips.forEachIndexed { index, trip ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                    )
-                                }
+            when {
+                state.loading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+
+                state.trips.isEmpty() -> {
+                    EmptyState(
+                        icon = Icons.Outlined.Map,
+                        title = stringResource(R.string.trips_empty_title),
+                        body = stringResource(R.string.trips_empty_body),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .widthIn(max = TrailSpacing.contentMaxWidth)
+                                .fillMaxWidth(),
+                        contentPadding =
+                            PaddingValues(
+                                start = TrailSpacing.gutter,
+                                end = TrailSpacing.gutter,
+                                top = TrailSpacing.sm,
+                                bottom = TrailSpacing.xl,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
+                    ) {
+                        // 行程是全时段、无上限的列表：交给 LazyColumn 逐行组合，
+                        // 不能在单个 item 里 forEach 全表。
+                        itemsIndexed(state.trips, key = {
+                            _,
+                            trip,
+                            ->
+                            trip.startDay.value
+                        }) { _, trip ->
+                            SectionCard {
                                 TripListRow(
                                     trip = trip,
                                     onClick = { onOpenTrip(trip.startDay.value) },
@@ -139,24 +150,28 @@ private fun TripsContent(
 private fun TripsPreview() {
     DayTrailTheme {
         TripsContent(
-            trips =
-                listOf(
-                    TripSummary(
-                        startDay = DayKey("2026-11-12"),
-                        endDay = DayKey("2026-11-15"),
-                        route = listOf("上海", "杭州", "宁波"),
-                        dayCount = 4,
-                        stayCount = 9,
-                        distanceMeters = 386_000.0,
-                    ),
-                    TripSummary(
-                        startDay = DayKey("2026-10-01"),
-                        endDay = DayKey("2026-10-03"),
-                        route = listOf("上海", "苏州"),
-                        dayCount = 3,
-                        stayCount = 5,
-                        distanceMeters = 120_000.0,
-                    ),
+            state =
+                TripsUiState(
+                    trips =
+                        listOf(
+                            TripSummary(
+                                startDay = DayKey("2026-11-12"),
+                                endDay = DayKey("2026-11-15"),
+                                route = listOf("上海", "杭州", "宁波"),
+                                dayCount = 4,
+                                stayCount = 9,
+                                distanceMeters = 386_000.0,
+                            ),
+                            TripSummary(
+                                startDay = DayKey("2026-10-01"),
+                                endDay = DayKey("2026-10-03"),
+                                route = listOf("上海", "苏州"),
+                                dayCount = 3,
+                                stayCount = 5,
+                                distanceMeters = 120_000.0,
+                            ),
+                        ),
+                    loading = false,
                 ),
             onBack = {},
             onOpenTrip = {},
@@ -169,7 +184,7 @@ private fun TripsPreview() {
 private fun TripsEmptyPreview() {
     DayTrailTheme {
         TripsContent(
-            trips = emptyList(),
+            state = TripsUiState(loading = false),
             onBack = {},
             onOpenTrip = {},
         )

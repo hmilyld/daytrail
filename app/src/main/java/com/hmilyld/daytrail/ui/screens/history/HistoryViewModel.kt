@@ -8,7 +8,7 @@ import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
-import com.hmilyld.daytrail.domain.TripSummary
+import com.hmilyld.daytrail.ui.screens.trip.TripsUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +47,8 @@ data class HistoryUiState(
     val activeDays: Int = 0,
     /** 有记录时的日均里程，`25.6`。没有记录时为空串。 */
     val averageKm: String = "",
+    /** 月份数据是否还在加载。初始为 true，避免先闪一帧「本月没有记录」。 */
+    val loading: Boolean = false,
 )
 
 /**
@@ -77,14 +79,14 @@ class HistoryViewModel(
      * 行程是全时段派生的，不跟着月份翻页；放在单独的流里，
      * 避免翻月时重算、也避免把整段行程塞进月历状态。
      */
-    val recentTrips: StateFlow<List<TripSummary>> =
+    val recentTrips: StateFlow<TripsUiState> =
         repository
             .observeTrips()
-            .map { it.take(RECENT_TRIPS) }
+            .map { TripsUiState(trips = it.take(RECENT_TRIPS), loading = false) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = emptyList(),
+                initialValue = TripsUiState(),
             )
 
     /** 当前展示的月份：用户手动翻过就用他的，否则用墙钟的当月。 */
@@ -115,6 +117,7 @@ class HistoryViewModel(
                         year = YearMonth.now().year,
                         month = YearMonth.now().monthValue,
                         canGoNext = false,
+                        loading = true,
                     ),
             )
 

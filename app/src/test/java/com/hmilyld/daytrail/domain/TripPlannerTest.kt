@@ -30,6 +30,7 @@ class TripPlannerTest {
         endHour: Int,
         point: GeoPoint,
         label: String? = null,
+        placeId: Long? = null,
     ): TripStay =
         TripStay(
             dayKey = DayKey(date),
@@ -37,6 +38,7 @@ class TripPlannerTest {
             endMs = millis(date, endHour),
             point = point,
             label = label,
+            placeId = placeId,
         )
 
     private fun day(
@@ -168,5 +170,59 @@ class TripPlannerTest {
             )
 
         assertTrue(TripPlanner.build(days, base = null).isEmpty())
+    }
+
+    @Test
+    fun `stay at the work place does not start a trip`() {
+        // 家在苏州、公司在上海：每天跨城通勤都能满足「超过 30 km + 换城市」，
+        // 不排除公司地点的话，行程列表会被每个工作日塞满。
+        val suzhouHome = GeoPoint(31.2989, 120.5853)
+        val days =
+            listOf(
+                day(
+                    "2026-10-01",
+                    100.0,
+                    stay("2026-10-01", 7, 8, suzhouHome, "家", placeId = 1L),
+                    stay("2026-10-01", 10, 18, shanghai, "公司大楼", placeId = 7L),
+                ),
+            )
+
+        assertTrue(
+            TripPlanner
+                .build(
+                    days = days,
+                    base = suzhouHome,
+                    baseName = "苏州",
+                    excludedPlaceIds = setOf(7L),
+                ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `excluded work stay does not hide a real trip`() {
+        val suzhouHome = GeoPoint(31.2989, 120.5853)
+        val days =
+            listOf(
+                day(
+                    "2026-10-01",
+                    260.0,
+                    stay("2026-10-01", 7, 8, suzhouHome, "家", placeId = 1L),
+                    stay("2026-10-01", 10, 11, shanghai, "公司大楼", placeId = 7L),
+                    stay("2026-10-01", 14, 22, hangzhou, "西湖", placeId = 8L),
+                ),
+            )
+
+        val trip =
+            TripPlanner
+                .build(
+                    days = days,
+                    base = suzhouHome,
+                    baseName = "苏州",
+                    excludedPlaceIds = setOf(7L),
+                ).single()
+
+        assertEquals(listOf("苏州", "杭州"), trip.route)
+        // 停留次数仍然按当天全部停留算，和行程详情的每日摘要一致。
+        assertEquals(3, trip.stayCount)
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +43,7 @@ import com.hmilyld.daytrail.ui.components.HeatCalendar
 import com.hmilyld.daytrail.ui.components.HeatLegend
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TripListRow
+import com.hmilyld.daytrail.ui.screens.trip.TripsUiState
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
@@ -79,7 +81,7 @@ fun HistoryScreen(
 @Composable
 private fun HistoryContent(
     state: HistoryUiState,
-    recentTrips: List<TripSummary>,
+    recentTrips: TripsUiState,
     onOpenDay: (String) -> Unit,
     onOpenTrip: (String) -> Unit,
     onOpenTrips: () -> Unit,
@@ -132,7 +134,9 @@ private fun HistoryContent(
                     .weight(1f),
             contentAlignment = Alignment.TopCenter,
         ) {
-            if (state.days.isEmpty() && recentTrips.isEmpty()) {
+            if (state.loading || recentTrips.loading) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else if (state.days.isEmpty() && recentTrips.trips.isEmpty()) {
                 EmptyState(
                     icon = Icons.Outlined.CalendarMonth,
                     title = stringResource(R.string.history_empty_title),
@@ -156,9 +160,11 @@ private fun HistoryContent(
                             ),
                     verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
                 ) {
-                    if (recentTrips.isNotEmpty()) {
+                    // 有记录就展示入口：没有行程时卡片里给出说明，
+                    // 否则「把常去地点标成家」的提示藏在只有形成行程才能进入的页面里。
+                    if (recentTrips.trips.isNotEmpty() || state.days.isNotEmpty()) {
                         TripsCard(
-                            trips = recentTrips,
+                            trips = recentTrips.trips,
                             onOpenTrip = onOpenTrip,
                             onOpenTrips = onOpenTrips,
                         )
@@ -203,14 +209,22 @@ private fun TripsCard(
         actionLabel = stringResource(R.string.action_all),
         onAction = onOpenTrips,
     ) {
-        trips.forEachIndexed { index, trip ->
-            if (index > 0) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            TripListRow(
-                trip = trip,
-                onClick = { onOpenTrip(trip.startDay.value) },
+        if (trips.isEmpty()) {
+            Text(
+                text = stringResource(R.string.trips_card_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        } else {
+            trips.forEachIndexed { index, trip ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                TripListRow(
+                    trip = trip,
+                    onClick = { onOpenTrip(trip.startDay.value) },
+                )
+            }
         }
     }
 }
@@ -337,7 +351,7 @@ private fun HistoryListPreview() {
                     activeDays = 19,
                     averageKm = "25.6",
                 ),
-            recentTrips = listOf(previewTrip()),
+            recentTrips = TripsUiState(trips = listOf(previewTrip()), loading = false),
             onOpenDay = {},
             onOpenTrip = {},
             onOpenTrips = {},
@@ -353,7 +367,7 @@ private fun HistoryEmptyPreview() {
     DayTrailTheme {
         HistoryContent(
             state = HistoryUiState(year = 2026, month = 11),
-            recentTrips = emptyList(),
+            recentTrips = TripsUiState(loading = false),
             onOpenDay = {},
             onOpenTrip = {},
             onOpenTrips = {},

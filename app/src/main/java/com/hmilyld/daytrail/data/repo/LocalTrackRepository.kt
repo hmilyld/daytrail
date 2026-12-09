@@ -240,8 +240,9 @@ class LocalTrackRepository(
             stayDao.observeAll(),
             placeDao.observeSummaries(),
             placeDao.observeByRole(PlaceRole.HOME),
-        ) { days, stays, places, home ->
-            buildTrips(days, stays, places, home)
+            placeDao.observeByRole(PlaceRole.WORK),
+        ) { days, stays, places, home, work ->
+            buildTrips(days, stays, places, home, work)
         }.flowOn(Dispatchers.Default)
 
     override fun observePointCount(dayKey: DayKey): Flow<Int> =
@@ -435,17 +436,22 @@ class LocalTrackRepository(
      *
      * 基准优先「家」，没有就取访问天数最多的地点。没有地点时无法判断「离开常驻地」，
      * 行程列表为空——界面上会提示把常去的地方标成家。
+     *
+     * 标记成「公司」的地点不参与出发判定：家在 A 城、公司在 B 城时，
+     * 每个工作日的通勤都会满足「超过 30 km + 换城市」，不排除就会把行程列表塞满。
      */
     private fun buildTrips(
         days: List<TrackDayEntity>,
         stays: List<StaySegmentEntity>,
         places: List<PlaceSummary>,
         home: PlaceSummary?,
+        work: PlaceSummary?,
     ): List<TripSummary> {
         val basePlace = home?.place ?: places.firstOrNull()?.place ?: return emptyList()
         val base = basePlace.toGeoPoint()
         val baseName = CityLookup.nearest(base) ?: basePlace.label
         val labels = places.associate { it.place.id to it.place.label }
+        val excludedPlaceIds = setOfNotNull(work?.place?.id)
         val staysByDay = stays.groupBy { it.dayKey }
 
         val tripDays =
@@ -463,12 +469,18 @@ class LocalTrackRepository(
                                 endMs = stay.endMs,
                                 point = GeoPoint(stay.latitude, stay.longitude),
                                 label = stay.placeId?.let { id -> labels[id] },
+                                placeId = stay.placeId,
                             )
                         },
                 )
             }
 
-        return TripPlanner.build(tripDays, base, baseName)
+        return TripPlanner.build(
+            days = tripDays,
+            base = base,
+            baseName = baseName,
+            excludedPlaceIds = excludedPlaceIds,
+        )
     }
 
     /**

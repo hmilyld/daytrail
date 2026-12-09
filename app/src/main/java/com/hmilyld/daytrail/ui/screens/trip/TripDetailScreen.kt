@@ -1,5 +1,6 @@
 ﻿package com.hmilyld.daytrail.ui.screens.trip
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +75,7 @@ import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import java.time.LocalDate
+import android.graphics.Color as AndroidColor
 
 /**
  * 行程详情：整段旅程的多日地图 + 每日摘要。
@@ -213,6 +218,30 @@ private fun TripBody(
     }
 }
 
+/**
+ * 多日折线的配色：从主题主色按色相错开。
+ *
+ * 不借用 `secondary`（起点/记录中）和 `tertiary`（数据缺失）——这两色在地图上有
+ * 明确语义，当成「第 N 天」会让人把绿色线读成正在记录、把琥珀线读成数据有问题。
+ * 四个色相都落在蓝紫区间，深浅与主色一致。
+ */
+@Composable
+private fun tripDayColors(): List<Color> {
+    val primary = MaterialTheme.colorScheme.primary
+    val hsv = FloatArray(3)
+    AndroidColor.colorToHSV(primary.toArgb(), hsv)
+    return TRIP_DAY_HUE_SHIFTS.map { shift ->
+        Color.hsv(
+            hue = (hsv[0] + shift + 360f) % 360f,
+            saturation = hsv[1],
+            value = hsv[2],
+        )
+    }
+}
+
+/** 第 1–4 天相对主色的色相偏移（度）。 */
+private val TRIP_DAY_HUE_SHIFTS = listOf(0f, 34f, -34f, 68f)
+
 @Composable
 private fun TripMapPane(
     tracks: List<TripDayTrack>,
@@ -220,13 +249,7 @@ private fun TripMapPane(
 ) {
     val mapAvailable = rememberAmapAvailable()
     var amap by remember { mutableStateOf<AMap?>(null) }
-    val colors =
-        listOf(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondary,
-            MaterialTheme.colorScheme.tertiary,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        ).map { it.toArgb() }
+    val colors = tripDayColors().map { it.toArgb() }
     val mapDays =
         tracks.mapIndexed { index, track ->
             TripMapDay(
@@ -269,12 +292,17 @@ private fun TripPanel(
         TripSummaryCard(summary = summary)
 
         if (days.isNotEmpty()) {
+            val dayColors = tripDayColors()
             SectionCard(title = stringResource(R.string.history_days_title)) {
                 days.forEachIndexed { index, day ->
                     if (index > 0) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    TripDayRow(day = day, onOpenDay = onOpenDay)
+                    TripDayRow(
+                        day = day,
+                        color = dayColors[index % dayColors.size],
+                        onOpenDay = onOpenDay,
+                    )
                 }
             }
         }
@@ -331,6 +359,7 @@ private fun TripSummaryCard(summary: TripSummary) {
 @Composable
 private fun TripDayRow(
     day: TripDayDetail,
+    color: Color,
     onOpenDay: (String) -> Unit,
 ) {
     val date = runCatching { LocalDate.parse(day.dateKey) }.getOrNull()
@@ -360,6 +389,15 @@ private fun TripDayRow(
                 }.padding(vertical = TrailSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 地图上的颜色只有配上这里的圆点才能反查到具体哪一天。
+        // 地图不可用（x86_64）时，这也是唯一能区分「这是第几天」的线索。
+        Box(
+            modifier =
+                Modifier
+                    .padding(end = TrailSpacing.sm)
+                    .size(10.dp)
+                    .background(color = color, shape = CircleShape),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = dateLabel,

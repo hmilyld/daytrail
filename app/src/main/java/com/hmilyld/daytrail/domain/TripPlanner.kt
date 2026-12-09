@@ -13,6 +13,8 @@ data class TripStay(
     val endMs: Long,
     val point: GeoPoint,
     val label: String?,
+    /** 关联的地点；工作地会用它在出发判定里排除。 */
+    val placeId: Long? = null,
 )
 
 /** 行程判定里的一天。 */
@@ -47,7 +49,8 @@ data class TripSummary(
  * 1. 以「常驻地」为基准。常驻地优先取用户标成「家」的地点，没有就取访问天数最多的地点。
  * 2. 一天里存在一段**离常驻地超过 30 km、且落在另一个城市**的停留，才算「在外」。
  *    只按距离判断会把同城 40 km 的通勤日误判成出差；城市判断复用 [CityLookup]
- *    的 50 km 最近中心点。
+ *    的 50 km 最近中心点。标成「公司」的地点（[excludedPlaceIds]）不参与判断，
+ *    否则跨城通勤会每天开一次「上海 → 苏州」。
  * 3. 连续「在外」的日子归成一次行程；相邻两天的停留间隔超过 12 小时就断开。
  *    中间有一天没有停留（例如只在路上、没有 8 分钟以上的停靠）也会断开——
  *    停留是当前版本判断「到了哪」的唯一可靠信号。
@@ -65,6 +68,8 @@ object TripPlanner {
         days: List<TripDay>,
         base: GeoPoint?,
         baseName: String? = null,
+        /** 工作地等不应触发行程的地点。 */
+        excludedPlaceIds: Set<Long> = emptySet(),
     ): List<TripSummary> {
         if (base == null) return emptyList()
 
@@ -79,7 +84,9 @@ object TripPlanner {
                 stays
                     .map { stay -> stay to distanceMeters(stay.point, base) }
                     .filter { (stay, distance) ->
-                        distance > AWAY_RADIUS_METERS &&
+                        val excluded = stay.placeId?.let { it in excludedPlaceIds } ?: false
+                        !excluded &&
+                            distance > AWAY_RADIUS_METERS &&
                             (baseCity == null || CityLookup.nearest(stay.point) != baseCity)
                     }.maxByOrNull { (_, distance) -> distance }
                     ?.first
