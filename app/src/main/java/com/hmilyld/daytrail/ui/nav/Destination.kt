@@ -18,6 +18,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data object History : Destination
 
+    /** 统计：里程趋势、出行时段、常去地点 */
+    @Serializable
+    data object Stats : Destination
+
     /** 我的：设置 */
     @Serializable
     data object Settings : Destination
@@ -76,6 +80,7 @@ enum class TopLevelDestination(
 ) {
     TODAY(Destination.Today, com.hmilyld.daytrail.R.string.nav_today),
     HISTORY(Destination.History, com.hmilyld.daytrail.R.string.nav_history),
+    STATS(Destination.Stats, com.hmilyld.daytrail.R.string.stats_title),
 
     /**
      * 地点。

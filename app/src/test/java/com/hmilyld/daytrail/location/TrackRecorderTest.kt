@@ -12,6 +12,7 @@ import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TrackPointSample
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -59,6 +60,21 @@ private class FakeTrackRepository : TrackRepository {
     override suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity> = emptyList()
 
     override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+
+    override fun observeStaysRange(
+        from: DayKey,
+        to: DayKey,
+    ): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+
+    override suspend fun pointSamples(
+        from: DayKey,
+        to: DayKey,
+    ): List<TrackPointSample> = emptyList()
+
+    override fun observePlaceVisits(
+        placeId: Long,
+        limit: Int,
+    ): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
 
     override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = emptyList()
 

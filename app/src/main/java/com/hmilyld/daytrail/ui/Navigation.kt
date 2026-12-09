@@ -1,6 +1,7 @@
 package com.hmilyld.daytrail.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
@@ -31,6 +32,7 @@ internal val TopLevelDestination.icon: ImageVector
         when (this) {
             TopLevelDestination.TODAY -> Icons.Outlined.Map
             TopLevelDestination.HISTORY -> Icons.Outlined.History
+            TopLevelDestination.STATS -> Icons.Outlined.BarChart
             TopLevelDestination.PLACES -> Icons.Outlined.Place
             TopLevelDestination.ME -> Icons.Outlined.Person
         }

@@ -4,14 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
+import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.PlaceNeighbors
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -22,7 +29,19 @@ data class PlaceMergeTarget(
     val distanceMeters: Double,
 )
 
+/**
+ * 到访记录的分页状态。
+ *
+ * `canLoadMore` 用「多取一条」判断，不能只看条数：
+ * 刚好 20 条和还有第 21 条，用 `size == limit` 是分不出来的。
+ */
+data class PlaceVisitsUiState(
+    val visits: List<StaySegmentEntity> = emptyList(),
+    val canLoadMore: Boolean = false,
+)
+
 /** 单个地点的详情。 */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlaceDetailViewModel(
     private val repository: TrackRepository,
 ) : ViewModel() {
@@ -38,12 +57,38 @@ class PlaceDetailViewModel(
     private val _targets = MutableStateFlow<List<PlaceMergeTarget>>(emptyList())
     val targets: StateFlow<List<PlaceMergeTarget>> = _targets.asStateFlow()
 
-    private var loadedId: Long? = null
+    /** 当前已加载的地点。到访记录的分页依赖它。 */
+    private val loadedId = MutableStateFlow<Long?>(null)
+
+    /** 到访记录一次显示多少条。点「显示更多」时 +[VISIT_PAGE]。 */
+    private val visitLimit = MutableStateFlow(VISIT_PAGE)
+
+    val visits: StateFlow<PlaceVisitsUiState> =
+        combine(loadedId, visitLimit) { id, limit -> id to limit }
+            .flatMapLatest { (id, limit) ->
+                if (id == null) {
+                    flowOf(PlaceVisitsUiState())
+                } else {
+                    // 多取一条：用来判断「还有更多」，同时不把 21 条都塞给界面。
+                    repository.observePlaceVisits(id, limit + 1).map { rows ->
+                        PlaceVisitsUiState(
+                            visits = rows.take(limit),
+                            canLoadMore = rows.size > limit,
+                        )
+                    }
+                }
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = PlaceVisitsUiState(),
+            )
+
     private var job: Job? = null
 
     fun load(id: Long) {
-        if (loadedId == id) return
-        loadedId = id
+        if (loadedId.value == id) return
+        visitLimit.value = VISIT_PAGE
+        loadedId.value = id
         job?.cancel()
         job =
             viewModelScope.launch {
@@ -56,6 +101,11 @@ class PlaceDetailViewModel(
                     _targets.value = buildTargets(id, all)
                 }
             }
+    }
+
+    /** 继续加载 20 条到访记录。 */
+    fun showMoreVisits() {
+        visitLimit.value += VISIT_PAGE
     }
 
     private fun buildTargets(
@@ -124,5 +174,10 @@ class PlaceDetailViewModel(
     /** 删除地点。suspend：调用方要等写库完成再返回，避免弹栈取消写入。 */
     suspend fun remove(id: Long) {
         repository.suppressPlace(id)
+    }
+
+    private companion object {
+        /** 一次加载的到访条数。 */
+        const val VISIT_PAGE = 20
     }
 }

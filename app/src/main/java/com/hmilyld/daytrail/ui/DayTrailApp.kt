@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +48,7 @@ import com.hmilyld.daytrail.ui.screens.places.PlacesScreen
 import com.hmilyld.daytrail.ui.screens.push.PushSettingsScreen
 import com.hmilyld.daytrail.ui.screens.settings.AutoBackupScreen
 import com.hmilyld.daytrail.ui.screens.settings.SettingsScreen
+import com.hmilyld.daytrail.ui.screens.stats.StatsScreen
 import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
 import com.hmilyld.daytrail.ui.update.UpdateDialogs
@@ -138,38 +141,43 @@ private fun MainShell(
         // immersive 一变就换了分支，NavHost 被销毁重建：地图重新创建、
         // rememberSaveable 的展开状态丢失，全屏根本站不住。
         if (wideLayout) {
-            // 宽屏：左侧 NavigationRail + 内容区。
-            // 没有 Scaffold，所以 insets 必须在这里显式消费，
-            // 否则内容会顶到状态栏、被手势条遮住。
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (showNavigationArea) {
-                    DayTrailRail(
-                        current = currentTopLevel,
-                        onSelect = { target -> backStack.navigateTopLevel(target.destination) },
-                    )
-                }
-                // 没有导航边栏时，左侧的挖孔要自己避开；有边栏时那一侧由它消费。
-                // 全屏时内容要铺满整个可视区域，inset 交给地图浮层自己处理。
-                var insetSides =
-                    WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
-                if (!showNavigationArea) {
-                    insetSides += WindowInsetsSides.Start
-                }
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (immersive) {
-                                    Modifier
-                                } else {
-                                    Modifier.windowInsetsPadding(
-                                        WindowInsets.safeDrawing.only(insetSides),
-                                    )
-                                },
-                            ),
-                ) {
-                    NavHost(backStack = backStack, container = container)
+            // 宽屏分支没有 Scaffold，必须自己提供页面底色：
+            // 否则深色模式下窗口背景（白色）会从卡片之间、标题后面透出来，
+            // 标题与分段按钮在浅底上几乎看不见。手机分支由 Scaffold 负责。
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (showNavigationArea) {
+                        DayTrailRail(
+                            current = currentTopLevel,
+                            onSelect = { target -> backStack.navigateTopLevel(target.destination) },
+                        )
+                    }
+                    // 没有导航边栏时，左侧的挖孔要自己避开；有边栏时那一侧由它消费。
+                    // 全屏时内容要铺满整个可视区域，inset 交给地图浮层自己处理。
+                    var insetSides =
+                        WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
+                    if (!showNavigationArea) {
+                        insetSides += WindowInsetsSides.Start
+                    }
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (immersive) {
+                                        Modifier
+                                    } else {
+                                        Modifier.windowInsetsPadding(
+                                            WindowInsets.safeDrawing.only(insetSides),
+                                        )
+                                    },
+                                ),
+                    ) {
+                        NavHost(backStack = backStack, container = container)
+                    }
                 }
             }
         } else {
@@ -255,6 +263,12 @@ private fun NavHost(
                         onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
                     )
                 }
+                entry<Destination.Stats> {
+                    StatsScreen(
+                        container = container,
+                        onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                    )
+                }
                 entry<Destination.Settings> {
                     SettingsScreen(
                         container = container,
@@ -303,6 +317,7 @@ private fun NavHost(
                         placeId = key.placeId,
                         container = container,
                         onBack = { backStack.removeLastOrNull() },
+                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
                     )
                 }
                 entry<Destination.PlacePicker> {

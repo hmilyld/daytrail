@@ -187,6 +187,28 @@ class LocalTrackRepository(
     override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> =
         stayDao.observeOfDay(dayKey.value)
 
+    override fun observeStaysRange(
+        from: DayKey,
+        to: DayKey,
+    ): Flow<List<StaySegmentEntity>> = stayDao.observeRange(from.value, to.value)
+
+    override suspend fun pointSamples(
+        from: DayKey,
+        to: DayKey,
+    ): List<TrackPointSample> =
+        pointDao.samplesInRange(from.value, to.value).map { row ->
+            TrackPointSample(
+                timestampMs = row.timestampMs,
+                point = GeoPoint(row.latitude, row.longitude),
+                accuracyMeters = row.accuracyMeters,
+            )
+        }
+
+    override fun observePlaceVisits(
+        placeId: Long,
+        limit: Int,
+    ): Flow<List<StaySegmentEntity>> = stayDao.observePlaceVisits(placeId, limit)
+
     override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = gapDao.ofDay(dayKey.value)
 
     override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> =

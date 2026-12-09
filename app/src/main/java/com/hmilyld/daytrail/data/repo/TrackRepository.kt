@@ -10,6 +10,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TrackPointSample
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -75,6 +76,37 @@ interface TrackRepository {
 
     /** 某天的停留段，可观察。今日页与单日详情用。 */
     fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>>
+
+    /**
+     * 日期区间内的停留段。
+     *
+     * 统计页的地点排行用。只按 `day_key` 过滤，不做毫秒级裁剪：
+     * 停留本来就是按天识别的，整天的数据都在区间内。
+     */
+    fun observeStaysRange(
+        from: DayKey,
+        to: DayKey,
+    ): Flow<List<StaySegmentEntity>>
+
+    /**
+     * 日期区间内的原始点，只包含时段分布需要的四列。
+     *
+     * 结果按时间升序，调用方依赖这个顺序按天切分（见 `ActivityHours`）。
+     */
+    suspend fun pointSamples(
+        from: DayKey,
+        to: DayKey,
+    ): List<TrackPointSample>
+
+    /**
+     * 某个地点的到访记录，按时间倒序，最多 [limit] 条。
+     *
+     * 每段停留是一行，跨午夜会被拆成两行——和单日时间轴的口径一致。
+     */
+    fun observePlaceVisits(
+        placeId: Long,
+        limit: Int,
+    ): Flow<List<StaySegmentEntity>>
 
     /** 某天的断点。 */
     suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity>
