@@ -8,12 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -609,16 +608,23 @@ private fun SettingsContent(
             )
         },
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = TrailSpacing.lg),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            // 这一页有 10 个分区、四十多行。用 verticalScroll + Column 会一次性把
+            // 全部组合出来，进入时最差一帧 1.2 秒（实测）。LazyColumn 只组合
+            // 可见的两三个分区，进页面就是一次正常帧。
+            LazyColumn(
+                modifier = Modifier.widthIn(max = TrailSpacing.contentMaxWidth),
+                contentPadding =
+                    PaddingValues(
+                        start = TrailSpacing.lg,
+                        end = TrailSpacing.lg,
+                        bottom = TrailSpacing.xxl,
+                    ),
             ) {
-                Column(modifier = Modifier.widthIn(max = 840.dp)) {
+                item {
                     // ---- 概览 ----
                     // 权限是否就绪放在最上面：轨迹记不上时，九成原因是这里的某一项掉了。
                     SettingsSection(title = stringResource(R.string.mine_overview)) {
@@ -627,7 +633,9 @@ private fun SettingsContent(
                             modifier = Modifier.padding(TrailSpacing.sm),
                         )
                     }
+                }
 
+                item {
                     // ---- 外观 ----
                     SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
                         ThemeSelector(
@@ -635,7 +643,9 @@ private fun SettingsContent(
                             onSelect = onThemeChange,
                         )
                     }
+                }
 
+                item {
                     // ---- 记录 ----
                     SettingsSection(title = stringResource(R.string.settings_section_recording)) {
                         SamplingTierSelector(
@@ -650,7 +660,9 @@ private fun SettingsContent(
                             onCheckedChange = onAutoSleepChange,
                         )
                     }
+                }
 
+                item {
                     // ---- 消息推送 ----
                     // 单独成组：这是唯一会把数据发到 App 之外的功能，
                     // 埋在「数据」里容易被当成导出/备份的一种。
@@ -670,7 +682,9 @@ private fun SettingsContent(
                             onClick = onOpenPush,
                         )
                     }
+                }
 
+                item {
                     // ---- 权限 ----
                     SettingsSection(title = stringResource(R.string.settings_section_permission)) {
                         SettingsNavRow(
@@ -695,7 +709,9 @@ private fun SettingsContent(
                             onClick = onOpenBatterySettings,
                         )
                     }
+                }
 
+                item {
                     // ---- 数据 ----
                     SettingsSection(title = stringResource(R.string.settings_section_data)) {
                         SettingsNavRow(
@@ -746,7 +762,9 @@ private fun SettingsContent(
                             destructive = true,
                         )
                     }
+                }
 
+                item {
                     // ---- 隐私与合规 ----
                     // 单独成组而不是塞进「数据」：撤回同意是一项法律权利，
                     // 需要能被明确找到，而不是藏在导出/删除之间。
@@ -758,7 +776,9 @@ private fun SettingsContent(
                             onClick = onOpenPrivacy,
                         )
                     }
+                }
 
+                item {
                     // ---- 关于 ----
                     SettingsSection(title = stringResource(R.string.settings_section_about)) {
                         SettingsNavRow(
@@ -802,8 +822,6 @@ private fun SettingsContent(
                             onClick = onCheckUpdate,
                         )
                     }
-
-                    Column(modifier = Modifier.padding(bottom = TrailSpacing.xxl)) {}
                 }
             }
         }

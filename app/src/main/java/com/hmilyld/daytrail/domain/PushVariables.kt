@@ -41,7 +41,43 @@ object PushVariables {
     /** 高德地图链接。 */
     const val MAP = "地图链接"
 
-    /** 编辑器里「可用变量」那一排的顺序。 */
+    /** 纬度，六位小数。没有位置时为空。 */
+    const val LATITUDE = "纬度"
+
+    /** 经度，六位小数。没有位置时为空。 */
+    const val LONGITUDE = "经度"
+
+    /**
+     * 已经渲染好的消息标题。
+     *
+     * 只在**自定义请求的请求体**里可用：它就是用户在面板上看到的那一行标题。
+     * 消息模板自己不能用它（会自我引用）。
+     */
+    const val TITLE = "标题"
+
+    /** 已经渲染好的消息正文。同上，只在请求体模板里可用。 */
+    const val BODY = "正文"
+
+    /** 消息模板可用的变量。顺序即编辑器里那一排。 */
     val all: List<String> =
-        listOf(PLACE, HOME, DISTANCE, MINUTES, ARRIVE, TIME, FIX_TIME, TRIP, MAP)
+        listOf(
+            PLACE,
+            HOME,
+            DISTANCE,
+            MINUTES,
+            ARRIVE,
+            TIME,
+            FIX_TIME,
+            TRIP,
+            MAP,
+            LATITUDE,
+            LONGITUDE,
+        )
+
+    /**
+     * 自定义请求的**请求体**可用的变量：消息变量 + `{标题}` + `{正文}`。
+     *
+     * `{标题}` / `{正文}` 不能出现在消息模板里——那时消息还没渲染出来。
+     */
+    val requestAll: List<String> = all + listOf(TITLE, BODY)
 }

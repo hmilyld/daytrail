@@ -4,6 +4,7 @@ import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.distanceMeters
+import java.util.Locale
 
 /**
  * 把「当前位置 + 今天的数据」翻译成模板变量。
@@ -58,6 +59,9 @@ object PushMessageBuilder {
             nowLabel = DateLabels.time(nowMs),
             fixTimeLabel = fixTimeMs?.let(DateLabels::time),
             mapUrl = mapUrl,
+            // JSON 里的经纬度要能直接当数字用，所以固定六位小数、固定点作分隔符
+            latitudeLabel = point?.let { String.format(Locale.US, "%.6f", it.latitude) },
+            longitudeLabel = point?.let { String.format(Locale.US, "%.6f", it.longitude) },
         )
     }
 }

@@ -1,16 +1,13 @@
 package com.hmilyld.daytrail.ui.screens.push
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -86,16 +83,8 @@ internal fun PushTemplateDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
-                ) {
-                    PushVariables.all.forEach { variable ->
-                        AssistChip(
-                            onClick = { body = body + "{$variable}" },
-                            label = { Text("{$variable}") },
-                        )
-                    }
+                VariableChips(variables = PushVariables.all) { variable ->
+                    body = body + "{$variable}"
                 }
                 if (unknown.isNotEmpty()) {
                     Text(

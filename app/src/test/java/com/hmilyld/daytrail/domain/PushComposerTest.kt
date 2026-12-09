@@ -109,4 +109,32 @@ class PushComposerTest {
         assertTrue(composed.title.isEmpty())
         assertTrue(composed.body.isEmpty())
     }
+
+    @Test
+    fun `request values carry the rendered message`() {
+        val message = PushComposer.compose("我出发了", "正文内容", context(), texts)
+
+        val values = PushComposer.requestValues(context(), texts, message)
+
+        assertEquals("我出发了", values[PushVariables.TITLE])
+        assertEquals("正文内容", values[PushVariables.BODY])
+        // 消息变量也要一起给出来，请求体里同样能用
+        assertEquals("公司", values[PushVariables.PLACE])
+    }
+
+    @Test
+    fun `request body template renders with message and coordinates`() {
+        val message = PushComposer.compose("我出发了", "正文内容", context(), texts)
+
+        val body =
+            PushComposer.renderRequest(
+                template = """{"t":"{标题}","c":"{正文}","lat":"{纬度}"}""",
+                context = context(),
+                texts = texts,
+                message = message,
+            )
+
+        // 这一份 context 没有坐标，{纬度} 渲染成空串
+        assertEquals("""{"t":"我出发了","c":"正文内容","lat":""}""", body)
+    }
 }

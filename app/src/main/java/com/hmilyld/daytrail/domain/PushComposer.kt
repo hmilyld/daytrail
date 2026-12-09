@@ -18,6 +18,10 @@ data class PushContext(
     val nowLabel: String = "",
     val fixTimeLabel: String? = null,
     val mapUrl: String? = null,
+    /** 六位小数的纬度。没有位置时为空。 */
+    val latitudeLabel: String? = null,
+    /** 六位小数的经度。没有位置时为空。 */
+    val longitudeLabel: String? = null,
 )
 
 /**
@@ -79,7 +83,34 @@ object PushComposer {
             PushVariables.FIX_TIME to context.fixTimeLabel.orEmpty(),
             PushVariables.TRIP to trip(context, texts),
             PushVariables.MAP to context.mapUrl.orEmpty(),
+            PushVariables.LATITUDE to context.latitudeLabel.orEmpty(),
+            PushVariables.LONGITUDE to context.longitudeLabel.orEmpty(),
         )
+
+    /**
+     * 自定义请求的**请求体**可用的变量：消息变量 + 已渲染的标题与正文。
+     *
+     * 请求体模板可以写成 `{"t":"{标题}","c":"{正文}","lat":{纬度}}`，
+     * 这样「消息说什么」和「请求长什么样」各管一层。
+     */
+    fun requestValues(
+        context: PushContext,
+        texts: PushTexts,
+        message: ComposedPush,
+    ): Map<String, String> =
+        values(context, texts) +
+            mapOf(
+                PushVariables.TITLE to message.title,
+                PushVariables.BODY to message.body,
+            )
+
+    /** 一次性把请求体模板渲染成最终字符串。 */
+    fun renderRequest(
+        template: String,
+        context: PushContext,
+        texts: PushTexts,
+        message: ComposedPush,
+    ): String = PushTemplate.render(template, requestValues(context, texts, message))
 
     private fun trip(
         context: PushContext,

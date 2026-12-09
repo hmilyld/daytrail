@@ -16,6 +16,7 @@ import com.hmilyld.daytrail.domain.PushMessageBuilder
 import com.hmilyld.daytrail.domain.PushPlaceRef
 import com.hmilyld.daytrail.domain.PushPlaces
 import com.hmilyld.daytrail.domain.PushTexts
+import com.hmilyld.daytrail.domain.PushVariables
 import com.hmilyld.daytrail.location.LocationSource
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.location.toGcj02
@@ -87,6 +88,13 @@ class PushCoordinator(
         val mapUrl: String?,
         val sentAtMs: Long,
         val channels: List<PushChannel>,
+        /**
+         * 消息级变量（地点、距离、ETA…）。
+         *
+         * 自定义请求体要用它，而 `{正文}` 必须取**用户改过之后**的正文，
+         * 所以这里存变量、发送时再拼标题与正文。
+         */
+        val values: Map<String, String> = emptyMap(),
     )
 
     /** 一次发送的结果。失败原因已经本地化并脱敏。 */
@@ -162,11 +170,18 @@ class PushCoordinator(
 
     /** 给某个通道发一条测试消息。设置页用它验证地址与密钥是否正确。 */
     suspend fun test(channel: PushChannel): PushOutcome {
+        val title = context.getString(R.string.push_test_title)
+        val body = context.getString(R.string.push_test_body)
         val payload =
             PushPayload(
-                title = context.getString(R.string.push_test_title),
-                body = context.getString(R.string.push_test_body),
+                title = title,
+                body = body,
                 sentAtMs = clock(),
+                values =
+                    mapOf(
+                        PushVariables.TITLE to title,
+                        PushVariables.BODY to body,
+                    ),
             )
         return dispatcher
             .send(listOf(channel), payload)
@@ -239,6 +254,7 @@ class PushCoordinator(
                     mapUrl = mapUrl,
                     sentAtMs = now,
                     channels = channels,
+                    values = PushComposer.values(contextWithName, texts()),
                 ),
             )
         if (!review) {
@@ -309,6 +325,13 @@ class PushCoordinator(
                         latitude = draft.point?.latitude,
                         longitude = draft.point?.longitude,
                         sentAtMs = draft.sentAtMs,
+                        // `{正文}` 必须跟着用户在面板上的编辑走，所以在这里拼，不在预览时拼
+                        values =
+                            draft.values +
+                                mapOf(
+                                    PushVariables.TITLE to draft.title,
+                                    PushVariables.BODY to draft.body,
+                                ),
                     ),
                 channels = draft.channels,
             ),

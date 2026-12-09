@@ -464,6 +464,9 @@ private fun ChannelRow(
     val detail =
         buildString {
             append(kindLabel)
+            if (channel.kind == PushChannelKind.WEBHOOK && channel.method.isNotBlank()) {
+                append(" · ").append(channel.method)
+            }
             if (host.isNotEmpty()) append(" · ").append(host)
             if (!channel.complete) append(" · ").append(incompleteLabel)
         }

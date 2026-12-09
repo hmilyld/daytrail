@@ -27,6 +27,8 @@ class PushChannelSenderTest {
         secret: String = "",
         topic: String = "",
         headerName: String = "",
+        method: String = "POST",
+        bodyTemplate: String = "",
     ): PushChannel =
         PushChannel(
             id = "1",
@@ -36,6 +38,8 @@ class PushChannelSenderTest {
             secret = secret,
             topic = topic,
             headerName = headerName,
+            method = method,
+            bodyTemplate = bodyTemplate,
         )
 
     private fun body(request: PushRequest): Map<String, String> =
@@ -149,6 +153,73 @@ class PushChannelSenderTest {
             )!!
 
         assertEquals("token", request.headers["X-Token"])
+    }
+
+    @Test
+    fun `custom request body is rendered from the template`() {
+        val sender = PushChannelSender(FakeTransport(), "1.0")
+        val request =
+            sender.requestFor(
+                channel(
+                    PushChannelKind.WEBHOOK,
+                    "https://example.com/hook",
+                    bodyTemplate = """{"t":"{标题}","c":"{正文}","lat":"{纬度}"}""",
+                ),
+                payload.copy(
+                    values =
+                        mapOf(
+                            "标题" to "我出发了",
+                            "正文" to "正文内容",
+                            "纬度" to "31.230400",
+                        ),
+                ),
+            )!!
+
+        assertEquals("""{"t":"我出发了","c":"正文内容","lat":"31.230400"}""", request.body)
+    }
+
+    @Test
+    fun `custom request method and content type are applied`() {
+        val sender = PushChannelSender(FakeTransport(), "1.0")
+        val request =
+            sender.requestFor(
+                channel(
+                    PushChannelKind.WEBHOOK,
+                    "https://example.com/hook",
+                    method = "PUT",
+                    bodyTemplate = "a={正文}",
+                ),
+                payload,
+            )!!
+
+        assertEquals("PUT", request.method)
+        assertEquals("application/json; charset=utf-8", request.contentType)
+    }
+
+    @Test
+    fun `GET sends no body`() {
+        val sender = PushChannelSender(FakeTransport(), "1.0")
+        val request =
+            sender.requestFor(
+                channel(PushChannelKind.WEBHOOK, "https://example.com/hook", method = "GET"),
+                payload,
+            )!!
+
+        assertNull(request.body)
+        assertNull(request.contentType)
+    }
+
+    @Test
+    fun `variables in the url are url encoded`() {
+        val sender = PushChannelSender(FakeTransport(), "1.0")
+        val request =
+            sender.requestFor(
+                channel(PushChannelKind.WEBHOOK, "https://x.com/hook?p={地点}"),
+                payload.copy(values = mapOf("地点" to "公司 大楼")),
+            )!!
+
+        // 空格编码成 +，中文按 UTF-8 百分号编码
+        assertEquals("https://x.com/hook?p=%E5%85%AC%E5%8F%B8+%E5%A4%A7%E6%A5%BC", request.url)
     }
 
     @Test

@@ -29,14 +29,25 @@ data class PushChannel(
     val id: String,
     val name: String,
     val kind: PushChannelKind,
-    /** Bark/ntfy 的服务地址（如 `https://api.day.app`），Webhook 是完整地址。 */
+    /** Bark/ntfy 的服务地址（如 `https://api.day.app`），自定义请求的完整地址。 */
     val endpoint: String = "",
-    /** Bark device key / ntfy access token / Webhook 自定义头的值。 */
+    /** Bark device key / ntfy access token / 自定义请求的鉴权头值。 */
     val secret: String = "",
     /** ntfy 的 topic。公共实例上知道 topic 就能订阅，所以要长随机串。 */
     val topic: String = "",
-    /** Webhook 的鉴权头名，例如 `Authorization`。留空表示不加头。 */
+    /** 自定义请求的鉴权头名，例如 `Authorization`。留空表示不加头。 */
     val headerName: String = "",
+    /** 自定义请求的 HTTP 方法。GET 没有请求体。 */
+    val method: String = "POST",
+    /** 自定义请求的 Content-Type。 */
+    val contentType: String = "application/json; charset=utf-8",
+    /**
+     * 自定义请求的**请求体模板**。
+     *
+     * 空表示用内置的默认 JSON（老配置就是这种情况）。
+     * 可用变量见 `PushVariables.requestAll`：消息变量 + `{标题}` + `{正文}`。
+     */
+    val bodyTemplate: String = "",
     val enabled: Boolean = true,
 ) {
     /** 必填项是否齐了。没齐的通道不会出现在发送面板里。 */

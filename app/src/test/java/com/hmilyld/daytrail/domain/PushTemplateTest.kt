@@ -81,6 +81,28 @@ class PushTemplateTest {
     }
 
     @Test
+    fun `unknown variable check respects the allowed list`() {
+        // {标题} 只在自定义请求的请求体里合法，消息模板里不该出现
+        assertTrue(PushTemplate.unknownVariables("{标题}", PushVariables.requestAll).isEmpty())
+        assertEquals(listOf("标题"), PushTemplate.unknownVariables("{标题}", PushVariables.all))
+    }
+
+    @Test
+    fun `url values are encoded`() {
+        val url = PushTemplate.renderEncoded("https://x.com/hook?p={地点}", mapOf("地点" to "公司"))
+
+        assertEquals("https://x.com/hook?p=%E5%85%AC%E5%8F%B8", url)
+    }
+
+    @Test
+    fun `url template without placeholders is untouched`() {
+        assertEquals(
+            "https://x.com/hook?a=1&b=2",
+            PushTemplate.renderEncoded("https://x.com/hook?a=1&b=2", emptyMap()),
+        )
+    }
+
+    @Test
     fun `known variables are not reported`() {
         assertTrue(PushTemplate.unknownVariables("{时间}{行程}{地图链接}").isEmpty())
     }

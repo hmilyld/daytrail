@@ -2,6 +2,7 @@ package com.hmilyld.daytrail.ui.screens.push
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.push.PushChannel
 import com.hmilyld.daytrail.data.push.PushChannelKind
+import com.hmilyld.daytrail.data.push.PushChannelSender
+import com.hmilyld.daytrail.domain.PushVariables
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -61,6 +64,9 @@ internal fun PushChannelDialog(
     var secret by rememberSaveable(initial.id) { mutableStateOf(initial.secret) }
     var topic by rememberSaveable(initial.id) { mutableStateOf(initial.topic) }
     var headerName by rememberSaveable(initial.id) { mutableStateOf(initial.headerName) }
+    var method by rememberSaveable(initial.id) { mutableStateOf(initial.method) }
+    var contentType by rememberSaveable(initial.id) { mutableStateOf(initial.contentType) }
+    var bodyTemplate by rememberSaveable(initial.id) { mutableStateOf(initial.bodyTemplate) }
     var secretVisible by remember { mutableStateOf(false) }
 
     val selectedKind =
@@ -77,6 +83,9 @@ internal fun PushChannelDialog(
             secret = secret.trim(),
             topic = topic.trim(),
             headerName = headerName.trim(),
+            method = method,
+            contentType = contentType.trim(),
+            bodyTemplate = bodyTemplate,
         )
     val httpsOk = draft.endpoint.startsWith("https://", ignoreCase = true)
     val canSave = draft.name.isNotBlank() && httpsOk && draft.complete
@@ -95,7 +104,7 @@ internal fun PushChannelDialog(
             Column(
                 modifier =
                     Modifier
-                        .heightIn(max = 460.dp)
+                        .heightIn(max = 520.dp)
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
             ) {
@@ -104,7 +113,19 @@ internal fun PushChannelDialog(
                     kinds.forEachIndexed { index, item ->
                         SegmentedButton(
                             selected = item == selectedKind,
-                            onClick = { kind = item.name },
+                            onClick = {
+                                val previous = selectedKind
+                                kind = item.name
+                                // 切到自定义请求时给一份能直接用的请求体，
+                                // 而不是一个空框让用户自己猜格式
+                                if (item == PushChannelKind.WEBHOOK && bodyTemplate.isBlank()) {
+                                    bodyTemplate = PushChannelSender.DEFAULT_WEBHOOK_BODY
+                                }
+                                // 别把上一类的默认地址带过去：自定义请求填 api.day.app 很误导
+                                if (item != previous && endpoint.trim() in DEFAULT_ENDPOINTS) {
+                                    endpoint = ""
+                                }
+                            },
                             shape = SegmentedButtonDefaults.itemShape(index, kinds.size),
                             colors = trailSegmentedColors(),
                         ) {
@@ -151,6 +172,54 @@ internal fun PushChannelDialog(
                 }
 
                 if (selectedKind == PushChannelKind.WEBHOOK) {
+                    Text(
+                        text = stringResource(R.string.push_channel_method),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        HTTP_METHODS.forEachIndexed { index, item ->
+                            SegmentedButton(
+                                selected = method == item,
+                                onClick = { method = item },
+                                shape = SegmentedButtonDefaults.itemShape(index, HTTP_METHODS.size),
+                                colors = trailSegmentedColors(),
+                            ) {
+                                Text(text = item)
+                            }
+                        }
+                    }
+                    // 请求体是最想改的东西，排在 Content-Type 和鉴权头前面
+                    if (method != "GET") {
+                        OutlinedTextField(
+                            value = bodyTemplate,
+                            onValueChange = { bodyTemplate = it },
+                            label = { Text(stringResource(R.string.push_channel_body)) },
+                            minLines = 4,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        VariableChips(variables = PushVariables.requestAll) { variable ->
+                            bodyTemplate = bodyTemplate + "{$variable}"
+                        }
+                        Text(
+                            text = stringResource(R.string.push_channel_body_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(
+                            onClick = { bodyTemplate = PushChannelSender.DEFAULT_WEBHOOK_BODY },
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                        ) {
+                            Text(text = stringResource(R.string.push_channel_body_reset))
+                        }
+                        OutlinedTextField(
+                            value = contentType,
+                            onValueChange = { contentType = it },
+                            label = { Text(stringResource(R.string.push_channel_content_type)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     OutlinedTextField(
                         value = headerName,
                         onValueChange = { headerName = it },
@@ -164,7 +233,17 @@ internal fun PushChannelDialog(
                 OutlinedTextField(
                     value = secret,
                     onValueChange = { secret = it },
-                    label = { Text(stringResource(R.string.push_channel_secret)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (selectedKind == PushChannelKind.WEBHOOK) {
+                                    R.string.push_channel_secret_header
+                                } else {
+                                    R.string.push_channel_secret
+                                },
+                            ),
+                        )
+                    },
                     singleLine = true,
                     visualTransformation =
                         if (secretVisible) {
@@ -233,3 +312,9 @@ private fun PushChannelKind.endpointHintRes(): Int =
         PushChannelKind.NTFY -> R.string.push_channel_ntfy_endpoint_hint
         PushChannelKind.WEBHOOK -> R.string.push_channel_webhook_endpoint_hint
     }
+
+/** 自定义请求支持的 HTTP 方法。GET 不发请求体。 */
+private val HTTP_METHODS = listOf("POST", "GET", "PUT")
+
+/** 切换类型时要清掉的默认地址：它们只属于 Bark / ntfy。 */
+private val DEFAULT_ENDPOINTS = setOf("https://api.day.app", "https://ntfy.sh")

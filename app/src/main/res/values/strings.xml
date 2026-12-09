@@ -507,7 +507,7 @@
     <string name="push_channels_title">接收方</string>
     <string name="push_channel_kind_bark">Bark</string>
     <string name="push_channel_kind_ntfy">ntfy</string>
-    <string name="push_channel_kind_webhook">Webhook</string>
+    <string name="push_channel_kind_webhook">自定义</string>
     <string name="push_channels_empty">还没有接收方，添加一个才能发送</string>
     <string name="push_channel_add">添加接收方</string>
     <string name="push_channel_edit">编辑接收方</string>
@@ -519,6 +519,12 @@
     <string name="push_channel_topic_hint">一长串随机字符</string>
     <string name="push_channel_header">鉴权头名称</string>
     <string name="push_channel_header_hint">Authorization</string>
+    <string name="push_channel_secret_header">鉴权头的值</string>
+    <string name="push_channel_method">请求方式</string>
+    <string name="push_channel_content_type">Content-Type</string>
+    <string name="push_channel_body">请求体</string>
+    <string name="push_channel_body_hint">{标题} {正文} 是面板上的那条消息；{纬度} {经度} 是六位小数，没有位置时为空。地址里也能用变量，值会自动做 URL 编码。</string>
+    <string name="push_channel_body_reset">恢复默认请求体</string>
     <string name="push_channel_endpoint_hint">https://</string>
     <string name="push_channel_bark_endpoint_hint">https://api.day.app</string>
     <string name="push_channel_ntfy_endpoint_hint">https://ntfy.sh</string>
