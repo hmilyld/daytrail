@@ -20,6 +20,13 @@
 # 隐藏源文件名，减少包内的路径指纹
 -renamesourcefileattribute SourceFile
 
+# WorkManager 通过反射按类名实例化 Worker。
+# 类被裁掉或构造器被删时，任务会「入队成功但永远不执行」，而且没有报错——
+# 这是 release 包才暴露的问题，必须显式保构造器。
+-keep class com.hmilyld.daytrail.data.backup.AutoBackupWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
 # kotlinx.serialization
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Code
@@ -68,6 +69,7 @@ import com.hmilyld.daytrail.data.export.ExportResult
 import com.hmilyld.daytrail.data.import.ConflictStrategy
 import com.hmilyld.daytrail.data.import.ImportPreview
 import com.hmilyld.daytrail.data.import.PreviewResult
+import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.ThemeMode
@@ -100,6 +102,7 @@ fun SettingsScreen(
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenPush: () -> Unit,
+    onOpenAutoBackup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SettingsViewModel = viewModel(factory = appViewModelFactory(container))
@@ -187,6 +190,31 @@ fun SettingsScreen(
 
     val autoUpdateCheck by
         container.settingsStore.autoUpdateCheck.collectAsStateWithLifecycle(initialValue = true)
+
+    // 自动备份：副标题在设置页就要能看出「授权失效 / 上次失败」，
+    // 否则用户永远要再点一层才知道备份没在跑。
+    val autoBackupConfig by
+        container.settingsStore.autoBackupConfig.collectAsStateWithLifecycle(
+            initialValue = AutoBackupConfig(),
+        )
+    val lastAutoBackupAt by
+        container.settingsStore.lastAutoBackupAt.collectAsStateWithLifecycle(initialValue = 0L)
+    val lastAutoBackupStatus by
+        container.settingsStore.lastAutoBackupStatus.collectAsStateWithLifecycle(
+            initialValue = null,
+        )
+    var autoBackupHasPermission by remember { mutableStateOf(true) }
+    LaunchedEffect(autoBackupConfig.treeUri) {
+        autoBackupHasPermission =
+            container.autoBackupRunner.destination(autoBackupConfig.treeUri)?.hasPermission ?: true
+    }
+    val autoBackup =
+        autoBackupSummary(
+            config = autoBackupConfig,
+            lastSuccessAtMs = lastAutoBackupAt,
+            status = lastAutoBackupStatus,
+            hasPermission = autoBackupHasPermission,
+        )
 
     // 在组合期解析文案：LocalContext.getString 不是配置感知的，
     // 语言或字体缩放变化时可能返回过期值（lint 会报错）。
@@ -294,6 +322,9 @@ fun SettingsScreen(
         backupSubtitle = backupSubtitle,
         backupOld = backupOld,
         onBackupClick = { showBackupNotice = true },
+        autoBackupSubtitle = autoBackup.text,
+        autoBackupWarning = autoBackup.warning,
+        onOpenAutoBackup = onOpenAutoBackup,
         onRestoreClick = {
             if (container.recordingState.state.value != RecordingState.IDLE) {
                 scope.launch {
@@ -375,6 +406,10 @@ fun SettingsScreen(
                         // 「已撤回但仍在采集」。
                         RecordingService.stop(context)
                         scope.launch {
+                            // 自动备份写的是行踪数据，撤回同意后连周期任务也不该留：
+                            // runner 会跳过，但作业仍会每 N 天把应用叫醒一次空转。
+                            // 重新同意后打开应用时 heal() 会把它排回去。
+                            container.autoBackupScheduler.cancel()
                             container.settingsStore.setPrivacyAccepted(false)
                             container.settingsStore.setOnboardingCompleted(false)
                         }
@@ -579,6 +614,9 @@ private fun SettingsContent(
     backupSubtitle: String = "",
     backupOld: Boolean = false,
     onBackupClick: () -> Unit = {},
+    autoBackupSubtitle: String = "",
+    autoBackupWarning: Boolean = false,
+    onOpenAutoBackup: () -> Unit = {},
     onRestoreClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     autoUpdateCheck: Boolean = true,
@@ -732,6 +770,13 @@ private fun SettingsContent(
                             subtitle = backupSubtitle,
                             onClick = onBackupClick,
                             subtitleWarning = backupOld,
+                        )
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Autorenew,
+                            title = stringResource(R.string.settings_auto_backup),
+                            subtitle = autoBackupSubtitle,
+                            onClick = onOpenAutoBackup,
+                            subtitleWarning = autoBackupWarning,
                         )
                         SettingsNavRow(
                             icon = Icons.Outlined.Restore,

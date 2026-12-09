@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -50,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +71,7 @@ import com.amap.api.maps.AMap
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DayKey
+import com.hmilyld.daytrail.data.backup.AutoBackupStatus
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.push.PushCoordinator
@@ -94,8 +97,11 @@ import com.hmilyld.daytrail.ui.components.map.TrackOverlay
 import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.resolveJoined
+import com.hmilyld.daytrail.ui.screens.settings.autoBackupLocale
+import com.hmilyld.daytrail.ui.screens.settings.autoBackupStatusLabel
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -115,6 +121,7 @@ fun TodayScreen(
     container: AppContainer,
     onOpenDay: (String) -> Unit,
     onOpenPushSettings: () -> Unit,
+    onOpenAutoBackup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: TodayViewModel = viewModel(factory = appViewModelFactory(container))
@@ -122,6 +129,30 @@ fun TodayScreen(
     val context = LocalContext.current
     val pushState by container.pushCoordinator.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    // 连续失败 ≥ 2 次才提示：一次失败可能只是偶发的空间/挂载问题，
+    // 静默失败比发不出去更伤人（同 AGENTS 4.58 的推送教训）。
+    val autoBackupFailureStreak by
+        container.settingsStore.autoBackupFailureStreak.collectAsStateWithLifecycle(
+            initialValue = 0,
+        )
+    val autoBackupDismissed by
+        container.settingsStore.autoBackupDismissedFailures.collectAsStateWithLifecycle(
+            initialValue = 0,
+        )
+    val autoBackupStatus by
+        container.settingsStore.lastAutoBackupStatus.collectAsStateWithLifecycle(
+            initialValue = null,
+        )
+    val showAutoBackupBanner =
+        autoBackupFailureStreak >= 2 && autoBackupFailureStreak > autoBackupDismissed
+    val autoBackupBannerTitle = stringResource(R.string.today_auto_backup_failed_title)
+    val autoBackupBannerBody = stringResource(R.string.today_auto_backup_failed_body)
+    val autoBackupBannerAction = stringResource(R.string.today_auto_backup_open)
+    val autoBackupBannerReason =
+        autoBackupStatusLabel(autoBackupStatus ?: AutoBackupStatus.FAILED)
+    val closeLabel = stringResource(R.string.action_close)
 
     // 文案在组合期解析：LaunchedEffect 里读不到 Locale 的变化，lint 会直接判 error
     val separator = stringResource(R.string.list_separator)
@@ -188,9 +219,43 @@ fun TodayScreen(
         onManagePush = onOpenPushSettings,
         snackbarHostState = snackbarHostState,
         onImmersiveChange = container.chrome::setImmersive,
+        autoBackupBanner =
+            if (showAutoBackupBanner) {
+                AutoBackupBannerInfo(
+                    text =
+                        autoBackupBannerTitle +
+                            "\n" +
+                            String.format(
+                                autoBackupLocale(),
+                                autoBackupBannerBody,
+                                autoBackupBannerReason,
+                            ),
+                    actionLabel = autoBackupBannerAction,
+                    closeLabel = closeLabel,
+                    onOpen = onOpenAutoBackup,
+                    onDismiss = {
+                        scope.launch {
+                            container.settingsStore.dismissAutoBackupBanner(
+                                autoBackupFailureStreak,
+                            )
+                        }
+                    },
+                )
+            } else {
+                null
+            },
         modifier = modifier,
     )
 }
+
+/** 今日页顶部的自动备份失败提示。文案与回调都由调用方算好，渲染层保持无状态。 */
+private data class AutoBackupBannerInfo(
+    val text: String,
+    val actionLabel: String,
+    val closeLabel: String,
+    val onOpen: () -> Unit,
+    val onDismiss: () -> Unit,
+)
 
 @Composable
 private fun TodayContent(
@@ -210,6 +275,7 @@ private fun TodayContent(
     onDismissPush: () -> Unit = {},
     onManagePush: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    autoBackupBanner: AutoBackupBannerInfo? = null,
 ) {
     val mapAvailable = rememberAmapAvailable()
     var amap by remember { mutableStateOf<AMap?>(null) }
@@ -411,6 +477,20 @@ private fun TodayContent(
                                 ),
                         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
                     ) {
+                        // 自动备份连续失败：不点进设置的用户否则永远不知道备份已经停下
+                        // （静默失败最伤人，同 AGENTS 4.58 的推送教训）。
+                        autoBackupBanner?.let { banner ->
+                            CalloutBanner(
+                                text = banner.text,
+                                tone = CalloutTone.WARNING,
+                                icon = Icons.Outlined.Autorenew,
+                                actionLabel = banner.actionLabel,
+                                onAction = banner.onOpen,
+                                onDismiss = banner.onDismiss,
+                                dismissLabel = banner.closeLabel,
+                            )
+                        }
+
                         // 快捷通知放在可滚动区第一位：它在折叠线上方，
                         // 打开应用就能点到，不用先滚一下。
                         if (state.pushEnabled) {
