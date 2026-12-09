@@ -133,7 +133,14 @@ fun TodayScreen(
     LaunchedEffect(Unit) {
         container.pushCoordinator.events.collect { summary ->
             val failures =
-                summary.failures.joinToString(separator) { "${it.channel} · ${it.reason}" }
+                summary.failures.joinToString(separator) { failure ->
+                    // 「没有可用接收方」这类整体失败没有通道名，别渲染成「 · 原因」
+                    if (failure.channel.isBlank()) {
+                        failure.reason
+                    } else {
+                        "${failure.channel} · ${failure.reason}"
+                    }
+                }
             val message =
                 when {
                     summary.failures.isEmpty() ->

@@ -170,7 +170,7 @@ fun PlaceDetailScreen(
                     suspect = targets.firstOrNull()?.takeIf { it.isSuspect() },
                     canMerge = targets.isNotEmpty(),
                     onMergeClick = { pickingTarget = true },
-                    onRoleChange = { role -> scope.launch { viewModel.setRole(placeId, role) } },
+                    onRoleChange = { role -> viewModel.setRole(placeId, role) },
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)

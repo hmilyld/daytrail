@@ -80,4 +80,18 @@ object PushVariables {
      * `{标题}` / `{正文}` 不能出现在消息模板里——那时消息还没渲染出来。
      */
     val requestAll: List<String> = all + listOf(TITLE, BODY)
+
+    /** 需要路网计算的变量。模板里一个都没用到时，就不必为这次发送调路径规划。 */
+    private val tripVariables: List<String> = listOf(DISTANCE, MINUTES, ARRIVE, TRIP)
+
+    /**
+     * 这些模板里是否引用了距离 / 分钟 / 到达 / 行程。
+     *
+     * 用来决定要不要为这次发送调一次「驾车路径规划」：点「我到了」时模板里
+     * 没有这些变量，白调一次既费配额又拖慢发送。
+     */
+    fun needsTrip(templates: List<String?>): Boolean =
+        templates.any { template ->
+            !template.isNullOrBlank() && tripVariables.any { template.contains("{$it}") }
+        }
 }

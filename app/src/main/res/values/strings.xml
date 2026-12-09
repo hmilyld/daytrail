@@ -491,6 +491,10 @@
     <string name="push_error_network">网络不可用</string>
     <string name="push_error_http">HTTP %1$d</string>
     <string name="push_error_config">配置不完整</string>
+    <string name="push_no_channel">没有可用的接收方</string>
+    <string name="push_template_missing">这条快捷消息已被删除</string>
+    <string name="push_prepare_failed">准备发送时出错</string>
+    <string name="push_send_failed">发送失败</string>
 
     <string name="push_trip_near">就在家附近</string>
     <string name="push_trip_with_eta">距离%1$s%2$s，约 %3$d 分钟到</string>

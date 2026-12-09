@@ -25,8 +25,12 @@ import com.hmilyld.daytrail.location.LocationSource
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.location.toGcj02
 import com.hmilyld.daytrail.permission.Permissions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.coroutineContext
 
 /**
  * 手动推送的编排器。
@@ -146,7 +151,18 @@ class PushCoordinator(
     ) {
         if (_state.value is State.Locating || _state.value is State.Sending) return
         prepareJob?.cancel()
-        prepareJob = scope.launch { prepare(templateId, review) }
+        prepareJob =
+            scope.launch {
+                try {
+                    prepare(templateId, review)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // 读配置、取位置、查地名都可能抛。兜住：不能因为一次推送把进程带走，
+                    // 也不能让状态卡在 Locating。
+                    reportFailure(context.getString(R.string.push_prepare_failed))
+                }
+            }
     }
 
     /** 用户在面板里改了正文。 */
@@ -213,9 +229,17 @@ class PushCoordinator(
         review: Boolean,
     ) {
         val config = store.current()
-        val template = config.templates.firstOrNull { it.id == templateId } ?: return
+        val template = config.templates.firstOrNull { it.id == templateId }
+        if (template == null) {
+            // 快捷消息被删掉了但卡片还在：不能点了没反应
+            reportFailure(context.getString(R.string.push_template_missing))
+            return
+        }
         val channels = config.channels.filter { it.enabled && it.complete }
-        if (channels.isEmpty()) return
+        if (channels.isEmpty()) {
+            reportFailure(context.getString(R.string.push_no_channel))
+            return
+        }
 
         _state.value = State.Locating(templateId)
 
@@ -229,10 +253,32 @@ class PushCoordinator(
                 ?.place
                 ?.id
         val fix = resolveFix(now)
-        val label = resolveLabel(fix?.point, places)
         val day = repository.observeDay(DayKeys.of(now)).first()
+
+        // 模板里没有距离/分钟/到达/行程时不必调路径规划：省一次配额，也省几秒
+        val needsTrip =
+            PushVariables.needsTrip(
+                listOf(template.title, template.body) + channels.map { it.bodyTemplate },
+            )
+        // 地名与路线互不依赖，并发取：最坏情况少等一截（两者各自还有超时）
+        val (label, route) =
+            coroutineScope {
+                val routeJob =
+                    if (needsTrip) {
+                        async {
+                            resolveRoute(
+                                fix?.point,
+                                PushPlaces.byId(places, homePlaceId)?.point,
+                            )
+                        }
+                    } else {
+                        null
+                    }
+                val resolvedLabel = resolveLabel(fix?.point, places)
+                resolvedLabel to routeJob?.await()
+            }
         val mapUrl = fix?.point?.let { AmapLink.marker(it, label) }
-        val route = resolveRoute(fix?.point, PushPlaces.byId(places, homePlaceId)?.point)
+
         val resolved =
             PushMessageBuilder.context(
                 point = fix?.point,
@@ -250,23 +296,28 @@ class PushCoordinator(
         val composed =
             PushComposer.compose(template.title, template.body, contextWithName, texts())
 
-        _state.value =
-            State.Ready(
-                Draft(
-                    templateId = template.id,
-                    title = composed.title,
-                    body = composed.body,
-                    locationNote = locationNote(fix, now),
-                    point = fix?.point,
-                    mapUrl = mapUrl,
-                    sentAtMs = now,
-                    channels = channels,
-                    values = PushComposer.values(contextWithName, texts()),
-                ),
+        val draft =
+            Draft(
+                templateId = template.id,
+                title = composed.title,
+                body = composed.body,
+                locationNote = locationNote(fix, now),
+                point = fix?.point,
+                mapUrl = mapUrl,
+                sentAtMs = now,
+                channels = channels,
+                values = PushComposer.values(contextWithName, texts()),
             )
+
+        // 用户可能在上面的网络请求期间点了取消。cancel() 只在挂起点生效，
+        // 尾段没有挂起点，所以这里显式检查一次，别把面板又顶回来。
+        coroutineContext.ensureActive()
+        _state.value = State.Ready(draft)
+
         if (!review) {
             // 「一键」的默认路径：不停在面板上，直接发。
-            dispatch((_state.value as State.Ready).draft)
+            coroutineContext.ensureActive()
+            dispatch(draft)
             lastSentAtMs = clock()
             lastTemplateId = template.id
         }
@@ -367,34 +418,74 @@ class PushCoordinator(
     private fun dispatch(attempt: Attempt) {
         lastAttempt = attempt
         scope.launch {
-            val deliveries = dispatcher.send(attempt.channels, attempt.payload)
-            val sent = mutableListOf<String>()
-            val failures = mutableListOf<Summary.Failure>()
-            deliveries.forEach { delivery ->
-                when (val outcome = delivery.outcome) {
-                    PushOutcome.Sent -> {
-                        sent += delivery.channel.name
-                        store.appendRecord(recordOf(delivery, attempt.payload, true, ""))
-                    }
+            try {
+                val deliveries = dispatcher.send(attempt.channels, attempt.payload)
+                val sent = mutableListOf<String>()
+                val failures = mutableListOf<Summary.Failure>()
+                deliveries.forEach { delivery ->
+                    when (val outcome = delivery.outcome) {
+                        PushOutcome.Sent -> {
+                            sent += delivery.channel.name
+                            recordSafely(delivery, attempt.payload, true, "")
+                        }
 
-                    is PushOutcome.Failed -> {
-                        val reason = describe(outcome.kind, outcome.code)
-                        failures += Summary.Failure(delivery.channel.name, reason)
-                        store.appendRecord(recordOf(delivery, attempt.payload, false, reason))
+                        is PushOutcome.Failed -> {
+                            val reason = describe(outcome.kind, outcome.code)
+                            failures += Summary.Failure(delivery.channel.name, reason)
+                            recordSafely(delivery, attempt.payload, false, reason)
+                        }
                     }
                 }
+                // 只记通道名、host 与结果：正文里有坐标，日志里不再存一份
+                log.record(
+                    "push",
+                    buildString {
+                        append("${attempt.channels.size} 个通道，成功 ${sent.size}")
+                        failures.forEach { append("；${it.channel} 失败：${it.reason}") }
+                    },
+                )
+                _state.value = State.Idle
+                _events.emit(Summary(sent, failures))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // 传输层抛了没接住的异常时也要有结果：不能把状态卡在 Sending
+                // （那样 start()/send() 全被挡住），更不能让进程崩在「报平安」这一刻。
+                reportFailure(context.getString(R.string.push_send_failed))
             }
-            // 只记通道名、host 与结果：正文里有坐标，日志里不再存一份
-            log.record(
-                "push",
-                buildString {
-                    append("${attempt.channels.size} 个通道，成功 ${sent.size}")
-                    failures.forEach { append("；${it.channel} 失败：${it.reason}") }
-                },
-            )
-            _state.value = State.Idle
-            _events.emit(Summary(sent, failures))
         }
+    }
+
+    /**
+     * 记一条发送结果。
+     *
+     * 写盘失败不能影响这次发送本身——消息可能已经发出去了，
+     * 只是「最近发送」里少一条。
+     */
+    private suspend fun recordSafely(
+        delivery: PushDelivery,
+        payload: PushPayload,
+        ok: Boolean,
+        detail: String,
+    ) {
+        try {
+            store.appendRecord(recordOf(delivery, payload, ok, detail))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // 忽略：发送结果以本次会话的 Snackbar 为准
+        }
+    }
+
+    /** 一次失败的结果，走和正常发送相同的 Snackbar 通道。 */
+    private fun reportFailure(reason: String) {
+        _state.value = State.Idle
+        _events.tryEmit(
+            Summary(
+                sent = emptyList(),
+                failures = listOf(Summary.Failure(channel = "", reason = reason)),
+            ),
+        )
     }
 
     private fun recordOf(

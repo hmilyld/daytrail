@@ -7,11 +7,13 @@ import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 合并候选：另一个地点，以及它离当前地点多远。 */
 data class PlaceMergeTarget(
@@ -95,14 +97,17 @@ class PlaceDetailViewModel(
     /**
      * 标记这个地点是家 / 公司。
      *
-     * 不放进 `launch`：写库失败要能被察觉，而 UI 只是把分段按钮点亮——
-     * 真正的状态来自 `observePlace`，写成功后界面自己会变。
+     * 用 `NonCancellable` 包住写库：用户点完「家」立刻按返回时，页面的 scope 会被取消，
+     * 事务跟着回滚——界面看起来标好了，其实没存。角色是一次明确的用户意图，必须落库。
+     * 真正的状态来自 `observePlace`，写成功后分段按钮自己会变，不需要本地副本。
      */
-    suspend fun setRole(
+    fun setRole(
         id: Long,
         role: String,
     ) {
-        repository.setPlaceRole(id, role)
+        viewModelScope.launch {
+            withContext(NonCancellable) { repository.setPlaceRole(id, role) }
+        }
     }
 
     /**
