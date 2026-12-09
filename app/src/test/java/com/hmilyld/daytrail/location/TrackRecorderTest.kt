@@ -93,6 +93,13 @@ private class FakeTrackRepository : TrackRepository {
 
     override fun observePlace(id: Long): Flow<PlaceSummary?> = flowOf(null)
 
+    override fun observePlaceByRole(role: String): Flow<PlaceSummary?> = flowOf(null)
+
+    override suspend fun setPlaceRole(
+        id: Long,
+        role: String,
+    ) = Unit
+
     override suspend fun addPlace(
         point: GeoPoint,
         label: String,

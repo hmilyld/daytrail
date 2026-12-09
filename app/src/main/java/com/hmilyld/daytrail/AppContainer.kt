@@ -12,13 +12,22 @@ import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.data.geocode.ReverseGeocodeClient
 import com.hmilyld.daytrail.data.import.ImportManager
 import com.hmilyld.daytrail.data.prefs.SettingsStore
+import com.hmilyld.daytrail.data.push.BuiltinTemplates
+import com.hmilyld.daytrail.data.push.PushChannelSender
+import com.hmilyld.daytrail.data.push.PushCoordinator
+import com.hmilyld.daytrail.data.push.PushDispatcher
+import com.hmilyld.daytrail.data.push.PushStore
+import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.data.repo.LocalTrackRepository
 import com.hmilyld.daytrail.data.repo.NoOpSyncGateway
+import com.hmilyld.daytrail.data.repo.PlaceRoleLabels
 import com.hmilyld.daytrail.data.repo.SyncGateway
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.data.route.DrivingRouteClient
 import com.hmilyld.daytrail.data.route.GrasproadClient
 import com.hmilyld.daytrail.data.update.UpdateChecker
 import com.hmilyld.daytrail.location.RecordingStateHolder
+import com.hmilyld.daytrail.location.SystemLocationSource
 import com.hmilyld.daytrail.ui.update.UpdateCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +65,19 @@ class AppContainer(
 
     /** 云端接缝 ①：上层只依赖接口。 */
     val trackRepository: TrackRepository by lazy {
-        LocalTrackRepository(database, autoNamer = placeAutoNamer)
+        LocalTrackRepository(
+            database,
+            autoNamer = placeAutoNamer,
+            roleLabels = placeRoleLabels,
+        )
+    }
+
+    /** 地点角色的默认名。文案在 strings.xml，数据层不写界面中文。 */
+    private val placeRoleLabels: PlaceRoleLabels by lazy {
+        PlaceRoleLabels(
+            home = appContext.getString(R.string.place_role_home),
+            work = appContext.getString(R.string.place_role_work),
+        )
     }
 
     /** 完整备份 / 恢复。与导出不同：它是整个数据库的无损快照。 */
@@ -76,6 +97,9 @@ class AppContainer(
 
     /** 轨迹纠偏客户端。只在用户点「补全路线」时发请求。 */
     val grasproadClient: GrasproadClient by lazy { GrasproadClient() }
+
+    /** 驾车路径规划。推送里的距离与预计到达用它，避免直线距离偏短。 */
+    val drivingRouteClient: DrivingRouteClient by lazy { DrivingRouteClient() }
 
     /** 诊断日志。只记决策，不记坐标。 */
     val diagnosticLog: DiagnosticLog by lazy { DiagnosticLog(database.diagnosticDao()) }
@@ -111,5 +135,52 @@ class AppContainer(
     /** 备份 / 恢复动作。用应用级 scope，旋转屏幕不会取消正在进行的备份。 */
     val backupCoordinator: BackupCoordinator by lazy {
         BackupCoordinator(appContext, backupManager, appScope)
+    }
+
+    // ---- 消息推送 ----
+
+    /**
+     * 推送配置。
+     *
+     * 放 DataStore 而不是 Room：备份模块是把 `daytrail.db` 整个文件拷进 zip 的，
+     * 配置里含 Bark device key / ntfy token，进库就等于跟着备份出门。
+     */
+    val pushStore: PushStore by lazy { PushStore(appContext) }
+
+    private val pushDispatcher: PushDispatcher by lazy { PushDispatcher(PushChannelSender()) }
+
+    /**
+     * 内置的三条快捷消息文案。
+     *
+     * 文案在 `strings.xml` 里，取它需要 `Context`，所以由容器算好交给 ViewModel——
+     * ViewModel 保持无 Context（与项目里其他 ViewModel 一致）。
+     */
+    val builtinPushTemplates: List<PushTemplate> by lazy { BuiltinTemplates.defaults(appContext) }
+
+    /** 只服务「主动发一条」的即时定位请求，与记录服务互不干扰。 */
+    private val pushLocationSource: SystemLocationSource by lazy {
+        SystemLocationSource(
+            appContext,
+        )
+    }
+
+    /**
+     * 手动推送的编排器。
+     *
+     * 用应用级 scope：发送不能绑在页面生命周期上，旋转屏幕不该把请求丢掉。
+     */
+    val pushCoordinator: PushCoordinator by lazy {
+        PushCoordinator(
+            context = appContext,
+            store = pushStore,
+            dispatcher = pushDispatcher,
+            location = pushLocationSource,
+            recordingState = recordingState,
+            repository = trackRepository,
+            geocoder = reverseGeocodeClient,
+            routeClient = drivingRouteClient,
+            log = diagnosticLog,
+            scope = appScope,
+        )
     }
 }

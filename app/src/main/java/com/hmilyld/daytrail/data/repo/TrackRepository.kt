@@ -141,6 +141,27 @@ interface TrackRepository {
     fun observePlace(id: Long): Flow<PlaceSummary?>
 
     /**
+     * 某个角色（[com.hmilyld.daytrail.data.db.entity.PlaceRole.HOME] /
+     * [com.hmilyld.daytrail.data.db.entity.PlaceRole.WORK]）对应的地点。
+     *
+     * 「家」以后只从这里取：推送的距离与预计到达、二期的离开公司提醒，
+     * 都读同一个字段，不再各存一份 place id（存 id 的会在合并/删除后悬空）。
+     */
+    fun observePlaceByRole(role: String): Flow<PlaceSummary?>
+
+    /**
+     * 标记地点的角色。
+     *
+     * 同一个角色只会有一个地点：标记新的会把旧的清回 `NONE`。
+     * 名字不是用户手动起的时候顺手改成「家 / 公司」，并写成 `MANUAL`，
+     * 免得之后被「补全名称」再覆盖一次。
+     */
+    suspend fun setPlaceRole(
+        id: Long,
+        role: String,
+    )
+
+    /**
      * 手动新增地点。
      *
      * 和自动聚出来的地点一样参与停留归并：以后在附近停留会自动挂到它下面。

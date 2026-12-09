@@ -161,6 +161,14 @@ data class PlaceEntity(
     val lastSeenMs: Long,
     /** 用户删除过的地点。保留参与匹配，避免被重算重新创建。 */
     val suppressed: Boolean = false,
+    /**
+     * 这个地点在生活里是什么：[PlaceRole.HOME] / [PlaceRole.WORK] / [PlaceRole.NONE]。
+     *
+     * 由用户在详情页标，不属于派生数据，重算不会动它。
+     * 是「家」以后所有需要家的功能都从这里取，不再各存一份 id。
+     */
+    @ColumnInfo(name = "place_role")
+    val role: String = PlaceRole.NONE,
 )
 
 /**

@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -61,6 +62,7 @@ import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
+import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.data.export.ExportFormat
 import com.hmilyld.daytrail.data.export.PlaceExportResult
 import com.hmilyld.daytrail.data.geocode.NamingFailure
@@ -405,11 +407,21 @@ private fun PlaceCard(
                         .weight(1f)
                         .padding(start = 14.dp),
             ) {
-                Text(
-                    text = summary.place.label ?: stringResource(R.string.places_unnamed),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = summary.place.label ?: stringResource(R.string.places_unnamed),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // 名字可能是用户自己起的（「香樟公寓」），徽标才说明它是家
+                    if (PlaceRole.isAssigned(summary.place.role)) {
+                        PlaceRoleBadge(
+                            role = summary.place.role,
+                            modifier = Modifier.padding(start = TrailSpacing.sm),
+                        )
+                    }
+                }
                 if (suspect) {
                     // 只做提示，不自动合并：相距 400 米也可能是两家相邻的店
                     Text(
@@ -432,6 +444,30 @@ private fun PlaceCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** 「家 / 公司」徽标。纯展示，改角色在地点详情里。 */
+@Composable
+private fun PlaceRoleBadge(
+    role: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier,
+    ) {
+        Text(
+            text = stringResource(placeRoleLabelRes(role)),
+            style = MaterialTheme.typography.labelSmall,
+            modifier =
+                Modifier.padding(
+                    horizontal = TrailSpacing.sm,
+                    vertical = TrailSpacing.xs,
+                ),
+        )
     }
 }
 

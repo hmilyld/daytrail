@@ -501,7 +501,7 @@ class RecordingService : Service() {
         syncSleepState()
 
         // 地图上的位置圆点跟着这条路走，不再自己轮询定位
-        appContainer.recordingState.setLastFix(point)
+        appContainer.recordingState.setLastFix(point, fix.timestampMs)
         appContainer.recordingState.setFixStale(false)
 
         // 休眠中不要用「已记录 N 分钟」覆盖休眠文案，否则用户看不出它在省电
@@ -615,7 +615,11 @@ class RecordingService : Service() {
             PendingIntent.getActivity(
                 this,
                 0,
-                Intent(this, MainActivity::class.java),
+                // singleTask 已经保证只有一个实例，这两个 flag 是第二道保险：
+                // 即使有人把 launchMode 改回去，也不会再压出一个新实例来抢地图。
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 

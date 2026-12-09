@@ -55,6 +55,16 @@ class RecordingStateHolder {
      */
     val lastFix: StateFlow<GeoPoint?> = _lastFix.asStateFlow()
 
+    private val _lastFixAtMs = MutableStateFlow(0L)
+
+    /**
+     * [lastFix] 是什么时候取的。
+     *
+     * 推送文案要说清「这个位置是 08:12 的」：省电档下一个点可能是十分钟前的，
+     * 不能拿它假装是此刻的位置。
+     */
+    val lastFixAtMs: StateFlow<Long> = _lastFixAtMs.asStateFlow()
+
     private val _fixStale = MutableStateFlow(false)
 
     /**
@@ -84,8 +94,12 @@ class RecordingStateHolder {
         _locationIssue.value = reason
     }
 
-    fun setLastFix(point: GeoPoint?) {
+    fun setLastFix(
+        point: GeoPoint?,
+        timestampMs: Long = 0L,
+    ) {
         _lastFix.value = point
+        _lastFixAtMs.value = if (point == null) 0L else timestampMs
     }
 
     fun setFixStale(stale: Boolean) {

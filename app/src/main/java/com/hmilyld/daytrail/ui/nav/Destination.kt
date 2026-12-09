@@ -46,6 +46,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data object Diagnostics : Destination
 
+    /** 消息推送：接收方、家、快捷消息、最近发送。 */
+    @Serializable
+    data object PushSettings : Destination
+
     /** 行程详情 */
     @Serializable
     data class TripDetail(

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -37,6 +38,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +71,7 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
+import com.hmilyld.daytrail.data.push.PushCoordinator
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingService
 import com.hmilyld.daytrail.ui.appViewModelFactory
@@ -90,6 +96,7 @@ import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import java.util.Locale
 
 /**
  * 今日页。
@@ -107,20 +114,79 @@ import com.hmilyld.daytrail.ui.theme.TrailSpacing
 fun TodayScreen(
     container: AppContainer,
     onOpenDay: (String) -> Unit,
+    onOpenPushSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: TodayViewModel = viewModel(factory = appViewModelFactory(container))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val pushState by container.pushCoordinator.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // 文案在组合期解析：LaunchedEffect 里读不到 Locale 的变化，lint 会直接判 error
+    val separator = stringResource(R.string.list_separator)
+    val sentTemplate = stringResource(R.string.push_sent)
+    val partialTemplate = stringResource(R.string.push_sent_partial)
+    val noneTemplate = stringResource(R.string.push_sent_none)
+    val retryLabel = stringResource(R.string.action_retry)
+
+    LaunchedEffect(Unit) {
+        container.pushCoordinator.events.collect { summary ->
+            val failures =
+                summary.failures.joinToString(separator) { failure ->
+                    // 「没有可用接收方」这类整体失败没有通道名，别渲染成「 · 原因」
+                    if (failure.channel.isBlank()) {
+                        failure.reason
+                    } else {
+                        "${failure.channel} · ${failure.reason}"
+                    }
+                }
+            val message =
+                when {
+                    summary.failures.isEmpty() ->
+                        String.format(
+                            Locale.getDefault(),
+                            sentTemplate,
+                            summary.sent.joinToString(separator),
+                        )
+                    summary.sent.isEmpty() ->
+                        String.format(Locale.getDefault(), noneTemplate, failures)
+                    else ->
+                        String.format(
+                            Locale.getDefault(),
+                            partialTemplate,
+                            summary.sent.size,
+                            failures,
+                        )
+                }
+            // 失败必须当场可见，并且给一条自己会走的重试路径
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = if (summary.failures.isEmpty()) null else retryLabel,
+                    duration = SnackbarDuration.Long,
+                )
+            if (result == SnackbarResult.ActionPerformed) container.pushCoordinator.retry()
+        }
+    }
 
     TodayContent(
         state = state,
+        pushState = pushState,
         onStart = { RecordingService.start(context) },
         onPause = { RecordingService.pause(context) },
         onStop = { RecordingService.stop(context) },
         onRetry = { RecordingService.retry(context) },
         onOpenDay = { onOpenDay(state.dayKey.value) },
         onSamplingTier = viewModel::setSamplingTier,
+        onPickTemplate = { templateId ->
+            container.pushCoordinator.start(templateId, review = state.pushConfirm)
+        },
+        onSendPush = container.pushCoordinator::send,
+        onPushBodyChange = container.pushCoordinator::updateBody,
+        onDismissPush = container.pushCoordinator::dismiss,
+        onManagePush = onOpenPushSettings,
+        snackbarHostState = snackbarHostState,
         onImmersiveChange = container.chrome::setImmersive,
         modifier = modifier,
     )
@@ -137,14 +203,23 @@ private fun TodayContent(
     onSamplingTier: (SamplingTier) -> Unit,
     modifier: Modifier = Modifier,
     onImmersiveChange: (Boolean) -> Unit = {},
+    pushState: PushCoordinator.State = PushCoordinator.State.Idle,
+    onPickTemplate: (String) -> Unit = {},
+    onSendPush: () -> Unit = {},
+    onPushBodyChange: (String) -> Unit = {},
+    onDismissPush: () -> Unit = {},
+    onManagePush: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val mapAvailable = rememberAmapAvailable()
     var amap by remember { mutableStateOf<AMap?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var tierExpanded by rememberSaveable { mutableStateOf(false) }
+    var pickerVisible by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val polylineColor = MaterialTheme.colorScheme.primary.toArgb()
     val recording = state.recordingState == RecordingState.RECORDING
+    val locating = pushState is PushCoordinator.State.Locating
 
     // 档位卡在指标下面，展开不会把自己顶出视野，所以不需要额外滚动。
 
@@ -207,7 +282,7 @@ private fun TodayContent(
                     MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
                 }
 
-                // 右上角：全屏 / 回到当前位置。两个都是 48dp 触达目标。
+                // 右上角：发送位置通知 / 全屏 / 回到当前位置。都是 48dp 触达目标。
                 Column(
                     modifier =
                         Modifier
@@ -216,6 +291,14 @@ private fun TodayContent(
                             .padding(TrailSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
                 ) {
+                    // 没有配好接收方时整条入口都不出现
+                    if (state.pushEnabled && !expanded) {
+                        MapControlButton(
+                            icon = Icons.AutoMirrored.Outlined.Send,
+                            contentDescription = stringResource(R.string.push_map_button),
+                            onClick = { pickerVisible = true },
+                        )
+                    }
                     MapControlButton(
                         icon =
                             if (expanded) {
@@ -328,6 +411,17 @@ private fun TodayContent(
                                 ),
                         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
                     ) {
+                        // 快捷通知放在可滚动区第一位：它在折叠线上方，
+                        // 打开应用就能点到，不用先滚一下。
+                        if (state.pushEnabled) {
+                            QuickNotifyCard(
+                                templates = state.pushTemplates,
+                                locating = locating,
+                                onPick = onPickTemplate,
+                                onManage = onManagePush,
+                            )
+                        }
+
                         MetricRow(
                             metrics =
                                 listOf(
@@ -368,6 +462,38 @@ private fun TodayContent(
                 )
             }
         }
+
+        // 结果反馈浮在控制条上方：既不遮地图上的按钮，也不会被底部导航盖住
+        if (!expanded) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = TrailSpacing.gutter)
+                        // 控制条实际高度是 52dp + 上下各 12dp，再留一档间距才不会压住按钮
+                        .padding(bottom = CONTROL_HEIGHT + TrailSpacing.xxl),
+            )
+        }
+    }
+
+    // 两个面板互斥：同一时刻只挂一个 ModalBottomSheet
+    if (pickerVisible) {
+        TemplatePickerSheet(
+            templates = state.pushTemplates,
+            onPick = { templateId ->
+                pickerVisible = false
+                onPickTemplate(templateId)
+            },
+            onDismiss = { pickerVisible = false },
+        )
+    } else if (state.pushConfirm && pushState !is PushCoordinator.State.Idle) {
+        NotifySheet(
+            state = pushState,
+            onBodyChange = onPushBodyChange,
+            onSend = onSendPush,
+            onDismiss = onDismissPush,
+        )
     }
 }
 

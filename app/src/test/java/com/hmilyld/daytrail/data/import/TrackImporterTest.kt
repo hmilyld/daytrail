@@ -329,6 +329,13 @@ class TrackImporterTest {
 
         override fun observePlace(id: Long): Flow<PlaceSummary?> = error("not used")
 
+        override fun observePlaceByRole(role: String): Flow<PlaceSummary?> = error("not used")
+
+        override suspend fun setPlaceRole(
+            id: Long,
+            role: String,
+        ) = error("not used")
+
         override suspend fun addPlace(
             point: GeoPoint,
             label: String,

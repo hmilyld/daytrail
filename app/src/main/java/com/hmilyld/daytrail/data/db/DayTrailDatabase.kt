@@ -38,6 +38,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
  * - v3：新增 route_override（按需纠偏后的路线，派生数据）
  * - v4：新增 diagnostic_event（诊断日志，只记决策不记坐标）
  * - v5：新增 track_edit（手动微调的折线，只影响显示）
+ * - v6：place 新增 place_role（家 / 公司 / 无，用户自己标，重算不动它）
  */
 @Database(
     entities = [
@@ -51,7 +52,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
         TrackEditEntity::class,
     ],
     // 必须与 companion 里的 DB_VERSION 保持一致（KSP 不认类内 const 作为注解实参）。
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class DayTrailDatabase : RoomDatabase() {
@@ -83,7 +84,7 @@ abstract class DayTrailDatabase : RoomDatabase() {
     companion object {
         /** 备份模块要知道库文件名与版本才能校验/替换，但这里不能改 schema。 */
         internal const val NAME = "daytrail.db"
-        internal const val DB_VERSION = 5
+        internal const val DB_VERSION = 6
 
         /** v1 → v2：只加一张表，不动已有数据。 */
         private val MIGRATION_1_2 =
@@ -154,10 +155,26 @@ abstract class DayTrailDatabase : RoomDatabase() {
                 }
             }
 
+        /** v5 → v6：地点加一个「家 / 公司 / 无」的固定角色。只加列，不动已有数据。 */
+        private val MIGRATION_5_6 =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    // SQLite 的 ADD COLUMN 在 NOT NULL 时必须带默认值
+                    db.execSQL(
+                        "ALTER TABLE `place` ADD COLUMN `place_role` TEXT NOT NULL DEFAULT 'NONE'",
+                    )
+                }
+            }
+
         fun create(context: Context): DayTrailDatabase =
             Room
                 .databaseBuilder(context.applicationContext, DayTrailDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-                .build()
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                ).build()
     }
 }
