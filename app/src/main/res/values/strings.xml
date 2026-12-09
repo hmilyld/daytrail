@@ -226,6 +226,7 @@
     <string name="place_visits_empty">还没有到访记录</string>
     <string name="place_visits_empty_body">在一个地方停留 8 分钟以上，才会记成一次到访。</string>
     <string name="place_visits_more">显示更多</string>
+    <string name="place_visits_loading">正在读取到访记录…</string>
     <string name="place_visits_time">%1$s – %2$s</string>
     <string name="place_visits_row_desc">%1$s，%2$s，停留 %3$s</string>
     <string name="place_visits_open">打开单日详情</string>
@@ -243,6 +244,7 @@
     <string name="stats_compare_less">比上一个 %1$d 天少 %2$d%%</string>
     <string name="stats_compare_same">与上一个 %1$d 天基本持平</string>
     <string name="stats_compare_none">上一个 %1$d 天没有记录</string>
+    <string name="stats_compare_no_distance">上一个 %1$d 天没有里程</string>
     <string name="stats_trend_title">里程趋势</string>
     <string name="stats_trend_note_week">按周合计</string>
     <string name="stats_trend_missing_day">灰柱 = 当天没有记录</string>

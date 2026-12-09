@@ -18,6 +18,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackEditEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
 import com.hmilyld.daytrail.domain.GapDetector
 import com.hmilyld.daytrail.domain.PlaceMerge
@@ -195,12 +196,16 @@ class LocalTrackRepository(
     override suspend fun pointSamples(
         from: DayKey,
         to: DayKey,
-    ): List<TrackPointSample> =
+    ): List<DatedTrackPointSample> =
         pointDao.samplesInRange(from.value, to.value).map { row ->
-            TrackPointSample(
-                timestampMs = row.timestampMs,
-                point = GeoPoint(row.latitude, row.longitude),
-                accuracyMeters = row.accuracyMeters,
+            DatedTrackPointSample(
+                dayKey = DayKey(row.dayKey),
+                sample =
+                    TrackPointSample(
+                        timestampMs = row.timestampMs,
+                        point = GeoPoint(row.latitude, row.longitude),
+                        accuracyMeters = row.accuracyMeters,
+                    ),
             )
         }
 

@@ -77,6 +77,20 @@ class StatsTrendTest {
             )
 
         assertNull(summary.comparisonPercent)
+        assertEquals(0, summary.previousActiveDays)
+    }
+
+    @Test
+    fun `previous records without distance are not labelled as no record`() {
+        val summary =
+            StatsTrend.build(
+                range = range,
+                days = listOf(day("2026-12-09", 5000.0)),
+                previous = listOf(day("2026-12-02", 0.0, points = 1)),
+            )
+
+        assertNull(summary.comparisonPercent)
+        assertEquals(1, summary.previousActiveDays)
     }
 
     @Test

@@ -219,11 +219,18 @@ private fun OverviewCard(
         }
     val comparison = summary.comparisonPercent
     val comparisonText =
-        when {
-            comparison == null -> stringResource(R.string.stats_compare_none, period.days)
-            abs(comparison) <= 3 -> stringResource(R.string.stats_compare_same, period.days)
-            comparison > 0 -> stringResource(R.string.stats_compare_more, period.days, comparison)
-            else -> stringResource(R.string.stats_compare_less, period.days, -comparison)
+        if (comparison == null) {
+            if (summary.previousActiveDays == 0) {
+                stringResource(R.string.stats_compare_none, period.days)
+            } else {
+                stringResource(R.string.stats_compare_no_distance, period.days)
+            }
+        } else if (abs(comparison) <= 3) {
+            stringResource(R.string.stats_compare_same, period.days)
+        } else if (comparison > 0) {
+            stringResource(R.string.stats_compare_more, period.days, comparison)
+        } else {
+            stringResource(R.string.stats_compare_less, period.days, -comparison)
         }
     val bars =
         summary.points.mapIndexed { index, point ->

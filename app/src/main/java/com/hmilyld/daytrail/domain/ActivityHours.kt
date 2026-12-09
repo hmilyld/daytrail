@@ -1,13 +1,24 @@
 package com.hmilyld.daytrail.domain
 
+import com.hmilyld.daytrail.core.DayKey
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 /** 一个小时内处于移动中的毫秒数。 */
 data class HourBucket(
     val hour: Int,
     val movingMillis: Long,
+)
+
+/**
+ * 带「记录时日期键」的采样点。
+ *
+ * 统计页不能用当前时区重新推算日期：跨时区查看时，它会和 `track_day`、
+ * 单日详情的日边界不一致。这里保留采样时写入的 `day_key`，分组和日汇总完全同源。
+ */
+data class DatedTrackPointSample(
+    val dayKey: DayKey,
+    val sample: TrackPointSample,
 )
 
 /**
@@ -18,44 +29,31 @@ data class HourBucket(
  * - 移动时长与日汇总里的 `movingMillis` 用的是同一套阈值（[TrackSegments]），
  *   两处加起来对得上，用户不会看到「统计页说 3 小时、日汇总只有 2 小时」。
  *
- * 跨午夜的一段不算：调用方按天切开，23:58 → 00:02 会被拆成两段，
- * 每段都不足一条移动记录，和日汇总的口径一致。
+ * **按 [DatedTrackPointSample.dayKey] 分组**：调用方必须传 `track_point` 里
+ * 记录时写入的 `day_key`，不要用当前时区重新推算。小时按 [zone]（当前时区）
+ * 显示，但日边界仍然是记录时的日边界。同一组内的点必须按时间升序
+ * （DAO 的 `ORDER BY ts ASC` 保证）。
+ *
+ * 跨午夜的一段不算：两个点属于不同的 `day_key` 时会被分到两组，
+ * 各自不足一条移动记录，和日汇总的口径一致。
  */
 object ActivityHours {
     private const val HOURS = 24
 
-    /**
-     * [points] 必须按时间升序（DAO 的 `ORDER BY ts ASC` 已经保证）。
-     * 乱序输入会被按「相邻日期变化」切分，结果是错的。
-     */
     fun buckets(
-        points: List<TrackPointSample>,
+        samples: List<DatedTrackPointSample>,
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<HourBucket> {
         val moving = LongArray(HOURS)
-        if (points.isNotEmpty()) {
-            var index = 0
-            while (index < points.size) {
-                val date = localDate(points[index], zone)
-                var end = index + 1
-                while (end < points.size && localDate(points[end], zone) == date) {
-                    end++
+        samples.groupBy { it.dayKey }.values.forEach { daySamples ->
+            for (segment in TrackSegments.of(daySamples.map { it.sample })) {
+                if (!segment.countsAsMoving) continue
+                val hour = Instant.ofEpochMilli(segment.startMs).atZone(zone).hour
+                if (hour in 0 until HOURS) {
+                    moving[hour] += segment.elapsedMs
                 }
-                for (segment in TrackSegments.of(points.subList(index, end))) {
-                    if (!segment.countsAsMoving) continue
-                    val hour = Instant.ofEpochMilli(segment.startMs).atZone(zone).hour
-                    if (hour in 0 until HOURS) {
-                        moving[hour] += segment.elapsedMs
-                    }
-                }
-                index = end
             }
         }
         return List(HOURS) { hour -> HourBucket(hour = hour, movingMillis = moving[hour]) }
     }
-
-    private fun localDate(
-        sample: TrackPointSample,
-        zone: ZoneId,
-    ): LocalDate = Instant.ofEpochMilli(sample.timestampMs).atZone(zone).toLocalDate()
 }

@@ -8,6 +8,7 @@ import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.ActivityHours
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.HourBucket
 import com.hmilyld.daytrail.domain.PlaceRanking
 import com.hmilyld.daytrail.domain.PlaceRef
@@ -18,7 +19,6 @@ import com.hmilyld.daytrail.domain.StatsPeriod
 import com.hmilyld.daytrail.domain.StatsRange
 import com.hmilyld.daytrail.domain.StatsRanges
 import com.hmilyld.daytrail.domain.StatsTrend
-import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TrendSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,7 +94,7 @@ class StatsViewModel(
 
     private fun buildState(
         inputs: StatsInputs,
-        samples: List<TrackPointSample>,
+        samples: List<DatedTrackPointSample>,
     ): StatsUiState {
         val days = inputs.days.mapNotNull { it.toStatsDay() }
         val previousDays = inputs.previousDays.mapNotNull { it.toStatsDay() }

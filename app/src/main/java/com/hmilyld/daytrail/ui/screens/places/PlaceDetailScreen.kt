@@ -419,31 +419,44 @@ private fun PlaceVisitsCard(
     onShowMore: () -> Unit,
 ) {
     SectionCard(title = stringResource(R.string.place_visits_title)) {
-        if (visits.visits.isEmpty()) {
-            Text(
-                text = stringResource(R.string.place_visits_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.place_visits_empty_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = TrailSpacing.xs),
-            )
-        } else {
-            visits.visits.forEachIndexed { index, visit ->
-                if (index > 0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-                PlaceVisitRow(visit = visit, onOpenDay = onOpenDay)
+        when {
+            visits.loading -> {
+                Text(
+                    text = stringResource(R.string.place_visits_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = TrailSpacing.xs),
+                )
             }
-            if (visits.canLoadMore) {
-                TextButton(
-                    onClick = onShowMore,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.place_visits_more))
+
+            visits.visits.isEmpty() -> {
+                Text(
+                    text = stringResource(R.string.place_visits_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.place_visits_empty_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = TrailSpacing.xs),
+                )
+            }
+
+            else -> {
+                visits.visits.forEachIndexed { index, visit ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    PlaceVisitRow(visit = visit, onOpenDay = onOpenDay)
+                }
+                if (visits.canLoadMore) {
+                    TextButton(
+                        onClick = onShowMore,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(text = stringResource(R.string.place_visits_more))
+                    }
                 }
             }
         }
@@ -661,6 +674,7 @@ private fun PlaceVisitsPreview() {
                                 ),
                             ),
                         canLoadMore = true,
+                        loading = false,
                     ),
                 onOpenDay = {},
                 onShowMore = {},

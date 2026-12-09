@@ -11,9 +11,9 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
-import com.hmilyld.daytrail.domain.TrackPointSample
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -305,7 +305,7 @@ class TrackImporterTest {
         override suspend fun pointSamples(
             from: DayKey,
             to: DayKey,
-        ): List<TrackPointSample> = error("not used")
+        ): List<DatedTrackPointSample> = error("not used")
 
         override fun observePlaceVisits(
             placeId: Long,

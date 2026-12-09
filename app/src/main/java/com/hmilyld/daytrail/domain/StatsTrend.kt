@@ -34,6 +34,8 @@ data class TrendSummary(
     val averageMeters: Double,
     val peak: TrendPoint?,
     val previousTotalMeters: Double,
+    /** 上期有记录的天数。用来区分「没有记录」和「有记录但没有里程」。 */
+    val previousActiveDays: Int,
     /** 与上一个同长度区间的差异百分比；上期没有记录时为 null。 */
     val comparisonPercent: Int?,
 )
@@ -70,6 +72,7 @@ object StatsTrend {
         val total = points.sumOf { it.distanceMeters }
         val activeDays = StatsRanges.days(range).count { (byKey[it]?.pointCount ?: 0) > 0 }
         val previousTotal = previous.sumOf { it.distanceMeters }
+        val previousActiveDays = previous.count { it.pointCount > 0 }
 
         return TrendSummary(
             points = points,
@@ -78,6 +81,7 @@ object StatsTrend {
             averageMeters = if (activeDays > 0) total / activeDays else 0.0,
             peak = points.filter { it.distanceMeters > 0.0 }.maxByOrNull { it.distanceMeters },
             previousTotalMeters = previousTotal,
+            previousActiveDays = previousActiveDays,
             comparisonPercent =
                 if (previousTotal > 0.0) {
                     ((total - previousTotal) / previousTotal * 100.0).roundToInt()

@@ -27,13 +27,14 @@ interface TrackPointDao {
     suspend fun pointsOfDay(dayKey: String): List<TrackPointEntity>
 
     /**
-     * 统计页的时段分布：只取需要的四列。
+     * 统计页的时段分布：只取需要的列。
      *
      * 90 天可能有几万个点，把整行（含 speed / bearing / sync 字段）拉进内存没有必要。
-     * 调用方依赖 `ORDER BY ts ASC` 做按天切分，顺序不能去掉。
+     * 必须带上 `day_key`：统计页按记录时的日边界分组，不能用当前时区重新推算。
+     * 调用方依赖 `ORDER BY ts ASC` 做段切分，顺序不能去掉。
      */
     @Query(
-        "SELECT ts, latitude, longitude, accuracy_m FROM track_point " +
+        "SELECT day_key, ts, latitude, longitude, accuracy_m FROM track_point " +
             "WHERE day_key BETWEEN :from AND :to ORDER BY ts ASC",
     )
     suspend fun samplesInRange(
@@ -199,6 +200,8 @@ interface DayGapDao {
 
 /** 统计页的轻量点：只包含时段分布需要的字段。 */
 data class PointSampleRow(
+    @ColumnInfo(name = "day_key")
+    val dayKey: String,
     @ColumnInfo(name = "ts")
     val timestampMs: Long,
     val latitude: Double,

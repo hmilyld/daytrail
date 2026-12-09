@@ -34,10 +34,13 @@ data class PlaceMergeTarget(
  *
  * `canLoadMore` 用「多取一条」判断，不能只看条数：
  * 刚好 20 条和还有第 21 条，用 `size == limit` 是分不出来的。
+ *
+ * `loading` 用来避免第一次查询返回前把「还没有到访记录」闪给用户看。
  */
 data class PlaceVisitsUiState(
     val visits: List<StaySegmentEntity> = emptyList(),
     val canLoadMore: Boolean = false,
+    val loading: Boolean = true,
 )
 
 /** 单个地点的详情。 */
@@ -74,6 +77,7 @@ class PlaceDetailViewModel(
                         PlaceVisitsUiState(
                             visits = rows.take(limit),
                             canLoadMore = rows.size > limit,
+                            loading = false,
                         )
                     }
                 }

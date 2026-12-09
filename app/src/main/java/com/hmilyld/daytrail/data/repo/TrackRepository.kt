@@ -8,9 +8,9 @@ import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
-import com.hmilyld.daytrail.domain.TrackPointSample
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -89,14 +89,15 @@ interface TrackRepository {
     ): Flow<List<StaySegmentEntity>>
 
     /**
-     * 日期区间内的原始点，只包含时段分布需要的四列。
+     * 日期区间内的原始点，只包含时段分布需要的列，并带上记录时写入的 `day_key`。
      *
-     * 结果按时间升序，调用方依赖这个顺序按天切分（见 `ActivityHours`）。
+     * 结果按时间升序。统计页必须按这个 `day_key` 分组，不能用当前时区重新推算日期：
+     * 跨时区查看时，重新推算会和 `track_day`、单日详情的日边界不一致。
      */
     suspend fun pointSamples(
         from: DayKey,
         to: DayKey,
-    ): List<TrackPointSample>
+    ): List<DatedTrackPointSample>
 
     /**
      * 某个地点的到访记录，按时间倒序，最多 [limit] 条。

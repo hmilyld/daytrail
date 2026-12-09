@@ -10,9 +10,9 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
-import com.hmilyld.daytrail.domain.TrackPointSample
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -69,7 +69,7 @@ private class FakeTrackRepository : TrackRepository {
     override suspend fun pointSamples(
         from: DayKey,
         to: DayKey,
-    ): List<TrackPointSample> = emptyList()
+    ): List<DatedTrackPointSample> = emptyList()
 
     override fun observePlaceVisits(
         placeId: Long,

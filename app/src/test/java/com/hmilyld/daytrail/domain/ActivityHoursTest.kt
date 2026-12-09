@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.domain
 
+import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,6 +33,15 @@ class ActivityHoursTest {
             accuracyMeters = accuracy,
         )
 
+    private fun dated(
+        sample: TrackPointSample,
+        day: Int = 9,
+    ): DatedTrackPointSample =
+        DatedTrackPointSample(
+            dayKey = DayKey("2026-12-%02d".format(day)),
+            sample = sample,
+        )
+
     @Test
     fun `always returns 24 buckets`() {
         val buckets = ActivityHours.buckets(emptyList(), zone)
@@ -46,8 +56,8 @@ class ActivityHoursTest {
         val buckets =
             ActivityHours.buckets(
                 listOf(
-                    sample(timestamp(9, 8, 0), 0.0),
-                    sample(timestamp(9, 8, 5), 600.0),
+                    dated(sample(timestamp(9, 8, 0), 0.0)),
+                    dated(sample(timestamp(9, 8, 5), 600.0)),
                 ),
                 zone,
             )
@@ -61,8 +71,8 @@ class ActivityHoursTest {
         val buckets =
             ActivityHours.buckets(
                 listOf(
-                    sample(timestamp(9, 8, 0), 0.0),
-                    sample(timestamp(9, 8, 5), 1.0),
+                    dated(sample(timestamp(9, 8, 0), 0.0)),
+                    dated(sample(timestamp(9, 8, 5), 1.0)),
                 ),
                 zone,
             )
@@ -75,8 +85,8 @@ class ActivityHoursTest {
         val buckets =
             ActivityHours.buckets(
                 listOf(
-                    sample(timestamp(9, 8, 0), 0.0),
-                    sample(timestamp(9, 8, 20), 5000.0),
+                    dated(sample(timestamp(9, 8, 0), 0.0)),
+                    dated(sample(timestamp(9, 8, 20), 5000.0)),
                 ),
                 zone,
             )
@@ -86,11 +96,12 @@ class ActivityHoursTest {
 
     @Test
     fun `cross midnight segment is split and not counted`() {
+        // 两个点属于不同的 day_key，不能连成一段。
         val buckets =
             ActivityHours.buckets(
                 listOf(
-                    sample(timestamp(9, 23, 58), 0.0),
-                    sample(timestamp(10, 0, 2), 300.0),
+                    dated(sample(timestamp(9, 23, 58), 0.0), day = 9),
+                    dated(sample(timestamp(10, 0, 2), 300.0), day = 10),
                 ),
                 zone,
             )
@@ -106,8 +117,8 @@ class ActivityHoursTest {
         val buckets =
             ActivityHours.buckets(
                 listOf(
-                    sample(timestamp(9, 10, 0), 0.0, accuracy = 300f),
-                    sample(timestamp(9, 10, 5), 200.0, accuracy = 300f),
+                    dated(sample(timestamp(9, 10, 0), 0.0, accuracy = 300f)),
+                    dated(sample(timestamp(9, 10, 5), 200.0, accuracy = 300f)),
                 ),
                 zone,
             )
@@ -120,9 +131,9 @@ class ActivityHoursTest {
         val buckets =
             ActivityHours.buckets(
                 listOf(
-                    sample(timestamp(9, 8, 0), 0.0),
-                    sample(timestamp(9, 8, 5), 600.0),
-                    sample(timestamp(9, 8, 10), 1200.0),
+                    dated(sample(timestamp(9, 8, 0), 0.0)),
+                    dated(sample(timestamp(9, 8, 5), 600.0)),
+                    dated(sample(timestamp(9, 8, 10), 1200.0)),
                 ),
                 zone,
             )
