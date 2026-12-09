@@ -11,6 +11,7 @@ import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -123,6 +124,15 @@ interface TrackRepository {
 
     /** 有记录的全部日期，倒序。 */
     fun observeDaysWithData(): Flow<List<TrackDayEntity>>
+
+    /**
+     * 观察自动归并出的多日行程，按起始日倒序。
+     *
+     * 行程是**派生数据**：由 `track_day`、`stay_segment`、`place` 实时归并，不落库。
+     * 基准优先取用户标成「家」的地点，没有就取访问天数最多的地点。
+     * 规则见 `TripPlanner`。
+     */
+    fun observeTrips(): Flow<List<TripSummary>>
 
     /** 今日页实时点数。 */
     fun observePointCount(dayKey: DayKey): Flow<Int>

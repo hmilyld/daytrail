@@ -13,6 +13,7 @@ import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -86,6 +87,8 @@ private class FakeTrackRepository : TrackRepository {
     ): Flow<List<TrackDayEntity>> = flowOf(emptyList())
 
     override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = flowOf(emptyList())
+
+    override fun observeTrips(): Flow<List<TripSummary>> = flowOf(emptyList())
 
     override fun observePointCount(dayKey: DayKey): Flow<Int> = flowOf(0)
 

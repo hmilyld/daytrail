@@ -8,6 +8,7 @@ import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,6 +70,22 @@ class HistoryViewModel(
      * 错误（见 `TodayViewModel` / AGENTS.md 4.56）。
      */
     private val pickedMonth = MutableStateFlow<YearMonth?>(null)
+
+    /**
+     * 最近几次行程，供历史页顶部的「行程」卡片。
+     *
+     * 行程是全时段派生的，不跟着月份翻页；放在单独的流里，
+     * 避免翻月时重算、也避免把整段行程塞进月历状态。
+     */
+    val recentTrips: StateFlow<List<TripSummary>> =
+        repository
+            .observeTrips()
+            .map { it.take(RECENT_TRIPS) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyList(),
+            )
 
     /** 当前展示的月份：用户手动翻过就用他的，否则用墙钟的当月。 */
     private fun shownMonth(): YearMonth = pickedMonth.value ?: YearMonth.now()
@@ -156,5 +173,10 @@ class HistoryViewModel(
                     ""
                 },
         )
+    }
+
+    private companion object {
+        /** 历史页顶部只展示最近几次，全部行程在「行程」页。 */
+        const val RECENT_TRIPS = 3
     }
 }

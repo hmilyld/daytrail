@@ -14,6 +14,7 @@ import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -322,6 +323,8 @@ class TrackImporterTest {
         ): Flow<List<TrackDayEntity>> = error("not used")
 
         override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = error("not used")
+
+        override fun observeTrips(): Flow<List<TripSummary>> = error("not used")
 
         override fun observePointCount(dayKey: DayKey): Flow<Int> = error("not used")
 

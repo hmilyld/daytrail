@@ -136,6 +136,10 @@ interface StaySegmentDao {
     @Query("SELECT * FROM stay_segment WHERE day_key = :dayKey ORDER BY start_ts ASC")
     fun observeOfDay(dayKey: String): Flow<List<StaySegmentEntity>>
 
+    /** 全部停留段，按天与开始时间升序。行程归并用。 */
+    @Query("SELECT * FROM stay_segment ORDER BY day_key ASC, start_ts ASC")
+    fun observeAll(): Flow<List<StaySegmentEntity>>
+
     /** 统计页的地点排行：区间内的全部停留。 */
     @Query(
         "SELECT * FROM stay_segment WHERE day_key BETWEEN :from AND :to ORDER BY start_ts ASC",

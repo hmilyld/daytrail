@@ -51,6 +51,7 @@ import com.hmilyld.daytrail.ui.screens.settings.SettingsScreen
 import com.hmilyld.daytrail.ui.screens.stats.StatsScreen
 import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
+import com.hmilyld.daytrail.ui.screens.trip.TripsScreen
 import com.hmilyld.daytrail.ui.update.UpdateDialogs
 import kotlinx.coroutines.flow.first
 
@@ -261,6 +262,19 @@ private fun NavHost(
                     HistoryScreen(
                         container = container,
                         onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
+                        onOpenTrip = { startDay ->
+                            backStack.add(Destination.TripDetail(startDay))
+                        },
+                        onOpenTrips = { backStack.add(Destination.Trips) },
+                    )
+                }
+                entry<Destination.Trips> {
+                    TripsScreen(
+                        container = container,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenTrip = { startDay ->
+                            backStack.add(Destination.TripDetail(startDay))
+                        },
                     )
                 }
                 entry<Destination.Stats> {
@@ -338,9 +352,10 @@ private fun NavHost(
                 }
                 entry<Destination.TripDetail> { key ->
                     TripDetailScreen(
-                        tripId = key.tripId,
+                        startDay = key.startDay,
                         container = container,
                         onBack = { backStack.removeLastOrNull() },
+                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
                     )
                 }
             },

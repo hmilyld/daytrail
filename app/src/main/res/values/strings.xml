@@ -39,6 +39,24 @@
 
     <!-- 行程 -->
     <string name="trip_title">行程</string>
+    <string name="trip_route_separator">" → "</string>
+    <string name="trip_date_separator">" – "</string>
+    <string name="trip_untitled">%1$d 天行程</string>
+    <string name="trip_row_meta">%1$s · %2$d 天 · %3$s km</string>
+    <string name="trip_row_desc">%1$s，%2$s</string>
+    <string name="trip_open">打开行程</string>
+    <string name="trip_metric_days">天</string>
+    <string name="trip_metric_distance">里程</string>
+    <string name="trip_metric_stays">停留</string>
+    <string name="trip_day_meta">%1$s · 停留 %2$d 次</string>
+    <string name="trip_day_stays">停留 %1$d 次</string>
+    <string name="trip_day_distance">%1$s km</string>
+    <string name="trip_day_desc">%1$s，%2$s，%3$s</string>
+    <string name="trip_day_open">打开单日详情</string>
+    <string name="trips_empty_title">还没有行程</string>
+    <string name="trips_empty_body">离开常驻地 30 公里以上、连续多天的记录会自动归成一次行程。把最常去的地方标成「家」，识别会更准。</string>
+    <string name="trip_not_found">找不到这次行程</string>
+    <string name="trip_not_found_body">数据可能已经变化，回到行程列表重新选择。</string>
 
     <!-- 设置 -->
     <string name="settings_section_appearance">外观</string>
