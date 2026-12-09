@@ -1,6 +1,9 @@
 package com.hmilyld.daytrail
 
 import android.content.Context
+import com.hmilyld.daytrail.data.backup.AutoBackupRunner
+import com.hmilyld.daytrail.data.backup.AutoBackupScheduler
+import com.hmilyld.daytrail.data.backup.AutoBackupTree
 import com.hmilyld.daytrail.data.backup.BackupCoordinator
 import com.hmilyld.daytrail.data.backup.BackupManager
 import com.hmilyld.daytrail.data.backup.BackupRestore
@@ -84,6 +87,23 @@ class AppContainer(
     val backupManager: BackupManager by lazy {
         BackupManager(appContext, database, settingsStore, recordingState)
     }
+
+    /** 自动备份的目标文件夹（SAF）。 */
+    private val autoBackupTree: AutoBackupTree by lazy { AutoBackupTree(appContext) }
+
+    /** 自动备份编排。判断与写入都在这里，Worker 与界面共用同一份语义。 */
+    val autoBackupRunner: AutoBackupRunner by lazy {
+        AutoBackupRunner(
+            context = appContext,
+            manager = backupManager,
+            settingsStore = settingsStore,
+            tree = autoBackupTree,
+            log = diagnosticLog,
+        )
+    }
+
+    /** 自动备份的周期排期。开关与频率变化后要调用 sync。 */
+    val autoBackupScheduler: AutoBackupScheduler by lazy { AutoBackupScheduler(appContext) }
 
     /**
      * 启动期数据库替换的结果，供设置页提示一次。

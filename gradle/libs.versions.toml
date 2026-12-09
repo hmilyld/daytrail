@@ -14,6 +14,10 @@ datastore = "1.3.0"
 coroutines = "1.10.2"
 serialization = "1.9.0"
 
+# 自动备份的周期调度。2.10 起 Kotlin API（CoroutineWorker 等）已并入 work-runtime，
+# **不要**再加 work-runtime-ktx：那是一个依赖 work-runtime 的空壳模块。
+work = "2.12.0"
+
 # 高德 3dmap 10.0.x 起已内置定位 SDK，**不要**再引入 com.amap.api:location，
 # 否则会出现大量 duplicate class 编译错误。定位统一走系统 LocationManager。
 amapMap = "10.0.600"
@@ -45,6 +49,7 @@ androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

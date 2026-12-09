@@ -32,6 +32,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.hmilyld.daytrail.AppContainer
+import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
 import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailScreen
@@ -43,10 +44,12 @@ import com.hmilyld.daytrail.ui.screens.places.PlaceDetailScreen
 import com.hmilyld.daytrail.ui.screens.places.PlacePickerScreen
 import com.hmilyld.daytrail.ui.screens.places.PlacesScreen
 import com.hmilyld.daytrail.ui.screens.push.PushSettingsScreen
+import com.hmilyld.daytrail.ui.screens.settings.AutoBackupScreen
 import com.hmilyld.daytrail.ui.screens.settings.SettingsScreen
 import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
 import com.hmilyld.daytrail.ui.update.UpdateDialogs
+import kotlinx.coroutines.flow.first
 
 /**
  * 应用根组件。
@@ -90,6 +93,19 @@ fun DayTrailApp(
     if (ready) {
         LaunchedEffect(Unit) { container.updateCoordinator.autoCheck() }
         UpdateDialogs(container.updateCoordinator)
+
+        // 自动备份的「打开应用补跑」。
+        //
+        // WorkManager 会被 Doze 与 OEM 省电策略推迟，这一条让用户回到应用时
+        // 能立刻补上；两者共用同一个 runner，到期判断只有一份。
+        LaunchedEffect(Unit) {
+            val config = container.settingsStore.autoBackupConfig.first()
+            // 作业被系统清掉时自愈；KEEP 不会推迟已经排好的时间。
+            container.autoBackupScheduler.heal(config)
+            if (config.ready) {
+                container.autoBackupRunner.run(AutoBackupTrigger.APP_OPEN)
+            }
+        }
     }
 }
 
@@ -230,6 +246,7 @@ private fun NavHost(
                         container = container,
                         onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
                         onOpenPushSettings = { backStack.add(Destination.PushSettings) },
+                        onOpenAutoBackup = { backStack.add(Destination.AutoBackup) },
                     )
                 }
                 entry<Destination.History> {
@@ -250,6 +267,9 @@ private fun NavHost(
                         onOpenPush = {
                             backStack.add(Destination.PushSettings)
                         },
+                        onOpenAutoBackup = {
+                            backStack.add(Destination.AutoBackup)
+                        },
                     )
                 }
                 entry<Destination.Diagnostics> {
@@ -263,6 +283,12 @@ private fun NavHost(
                         container = container,
                         onBack = { backStack.removeLastOrNull() },
                         onOpenPlaces = { backStack.add(Destination.Places) },
+                    )
+                }
+                entry<Destination.AutoBackup> {
+                    AutoBackupScreen(
+                        container = container,
+                        onBack = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<Destination.Places> {

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hmilyld.daytrail.data.backup.AutoBackupStatus
 import com.hmilyld.daytrail.data.backup.BackupSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -135,6 +136,129 @@ class SettingsStore(
     val lastBackupAt: Flow<Long> =
         context.dataStore.data.map { prefs -> prefs[KEY_LAST_BACKUP_AT] ?: 0L }
 
+    /**
+     * 自动备份配置。
+     *
+     * 与 [lastBackupAt] 分开：那是「结果」，这里是「用户的选择」。
+     * 也不进 [BackupSettings] 白名单——目录 URI 是设备相关的。
+     */
+    val autoBackupConfig: Flow<AutoBackupConfig> =
+        context.dataStore.data.map { prefs -> autoBackupConfigOf(prefs) }
+
+    /** 上次成功时间（毫秒），0 表示还没成功过一次。 */
+    val lastAutoBackupAt: Flow<Long> =
+        context.dataStore.data.map { prefs -> prefs[KEY_LAST_AUTO_BACKUP_AT] ?: 0L }
+
+    /** 上次文件大小，用于界面估算「保留 N 份约占多少」。 */
+    val lastAutoBackupSize: Flow<Long> =
+        context.dataStore.data.map { prefs -> prefs[KEY_LAST_AUTO_BACKUP_SIZE] ?: 0L }
+
+    /** 上次结果。null 表示还没跑过。 */
+    val lastAutoBackupStatus: Flow<AutoBackupStatus?> =
+        context.dataStore.data.map { prefs ->
+            AutoBackupStatus.parse(prefs[KEY_LAST_AUTO_BACKUP_STATUS])
+        }
+
+    /** 连续失败次数。今日页的提示条据此决定要不要出现。 */
+    val autoBackupFailureStreak: Flow<Int> =
+        context.dataStore.data.map { prefs -> prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] ?: 0 }
+
+    /** 用户关闭提示条时的失败次数，避免同一次失败反复打扰。 */
+    val autoBackupDismissedFailures: Flow<Int> =
+        context.dataStore.data.map { prefs -> prefs[KEY_AUTO_BACKUP_DISMISSED_FAILURES] ?: 0 }
+
+    /**
+     * 一次读齐 runner 需要的字段。
+     *
+     * 分成几次 `first()` 会读到不同快照：例如刚判定「到期」、还没开始写，
+     * 另一个入口已经写了尝试时间。一次读完省掉这类竞态。
+     */
+    suspend fun autoBackupState(): AutoBackupState {
+        val prefs = context.dataStore.data.first()
+        return AutoBackupState(
+            config = autoBackupConfigOf(prefs),
+            lastSuccessAtMs = prefs[KEY_LAST_AUTO_BACKUP_AT] ?: 0L,
+            lastAttemptAtMs = prefs[KEY_LAST_AUTO_BACKUP_ATTEMPT_AT] ?: 0L,
+        )
+    }
+
+    suspend fun setAutoBackupEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_AUTO_BACKUP_ENABLED] = enabled
+            // 关掉就把失败计数清干净：下次再打开时不该立刻弹「连续失败」，
+            // 那是上一段配置留下的事。
+            if (!enabled) {
+                prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] = 0
+                prefs[KEY_AUTO_BACKUP_DISMISSED_FAILURES] = 0
+            }
+        }
+    }
+
+    suspend fun setAutoBackupIntervalDays(days: Int) {
+        context.dataStore.edit { prefs -> prefs[KEY_AUTO_BACKUP_INTERVAL_DAYS] = days }
+    }
+
+    suspend fun setAutoBackupTreeUri(uri: String?) {
+        context.dataStore.edit { prefs ->
+            if (uri == null) {
+                prefs.remove(KEY_AUTO_BACKUP_TREE_URI)
+            } else {
+                prefs[KEY_AUTO_BACKUP_TREE_URI] = uri
+            }
+        }
+    }
+
+    suspend fun setAutoBackupKeepCount(count: Int) {
+        context.dataStore.edit { prefs -> prefs[KEY_AUTO_BACKUP_KEEP_COUNT] = count }
+    }
+
+    /**
+     * 记录一次成功。
+     *
+     * 顺带更新 [KEY_LAST_BACKUP_AT]：自动备份也是备份，否则设置页会一边每天
+     * 生成备份，一边挂着「很久没备份」的警告。
+     */
+    suspend fun markAutoBackupSuccess(
+        timestampMs: Long,
+        sizeBytes: Long,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_LAST_AUTO_BACKUP_AT] = timestampMs
+            prefs[KEY_LAST_AUTO_BACKUP_ATTEMPT_AT] = timestampMs
+            prefs[KEY_LAST_AUTO_BACKUP_SIZE] = sizeBytes
+            prefs[KEY_LAST_AUTO_BACKUP_STATUS] = AutoBackupStatus.OK.name
+            prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] = 0
+            prefs[KEY_LAST_BACKUP_AT] = timestampMs
+        }
+    }
+
+    /** 记录一次失败：只写尝试时间与原因，成功时间保持不变。 */
+    suspend fun markAutoBackupFailure(
+        timestampMs: Long,
+        status: AutoBackupStatus,
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_LAST_AUTO_BACKUP_ATTEMPT_AT] = timestampMs
+            prefs[KEY_LAST_AUTO_BACKUP_STATUS] = status.name
+            prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] =
+                (prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] ?: 0) + 1
+        }
+    }
+
+    suspend fun dismissAutoBackupBanner(streak: Int) {
+        context.dataStore.edit { prefs -> prefs[KEY_AUTO_BACKUP_DISMISSED_FAILURES] = streak }
+    }
+
+    private fun autoBackupConfigOf(prefs: Preferences): AutoBackupConfig {
+        val defaults = AutoBackupConfig()
+        return AutoBackupConfig(
+            enabled = prefs[KEY_AUTO_BACKUP_ENABLED] ?: defaults.enabled,
+            intervalDays = prefs[KEY_AUTO_BACKUP_INTERVAL_DAYS] ?: defaults.intervalDays,
+            treeUri = prefs[KEY_AUTO_BACKUP_TREE_URI],
+            keepCount = prefs[KEY_AUTO_BACKUP_KEEP_COUNT] ?: defaults.keepCount,
+        )
+    }
+
     suspend fun setSamplingTier(tier: SamplingTier) {
         context.dataStore.edit { prefs -> prefs[KEY_SAMPLING_TIER] = tier.ordinal }
     }
@@ -228,5 +352,16 @@ class SettingsStore(
         val KEY_SKIPPED_UPDATE = stringPreferencesKey("skipped_update_version")
         val KEY_THEME_MODE = intPreferencesKey("theme_mode")
         val KEY_LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
+        val KEY_AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
+        val KEY_AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")
+        val KEY_AUTO_BACKUP_TREE_URI = stringPreferencesKey("auto_backup_tree_uri")
+        val KEY_AUTO_BACKUP_KEEP_COUNT = intPreferencesKey("auto_backup_keep_count")
+        val KEY_LAST_AUTO_BACKUP_AT = longPreferencesKey("last_auto_backup_at")
+        val KEY_LAST_AUTO_BACKUP_ATTEMPT_AT = longPreferencesKey("last_auto_backup_attempt_at")
+        val KEY_LAST_AUTO_BACKUP_SIZE = longPreferencesKey("last_auto_backup_size")
+        val KEY_LAST_AUTO_BACKUP_STATUS = stringPreferencesKey("last_auto_backup_status")
+        val KEY_AUTO_BACKUP_FAILURE_STREAK = intPreferencesKey("auto_backup_failure_streak")
+        val KEY_AUTO_BACKUP_DISMISSED_FAILURES =
+            intPreferencesKey("auto_backup_dismissed_failures")
     }
 }

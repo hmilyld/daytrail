@@ -10,6 +10,8 @@ import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SettingsStore
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -86,47 +88,99 @@ class BackupManager(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * 备份互斥锁。
+     *
+     * 手动备份、恢复前的安全备份、自动备份三者都会跑 `VACUUM INTO`：
+     * 两个同时进行会在 cache 里抢同一个目录，也白白消耗两倍 IO。
+     * 自动备份用 [tryWithBackupLock]（撞上就跳过本轮），手动备份阻塞等待——
+     * 用户主动点的那次不能被静默丢弃。
+     */
+    private val backupMutex = Mutex()
+
     fun suggestedName(): String = BackupNaming.suggestedFileName(System.currentTimeMillis())
 
     suspend fun backup(uri: Uri): BackupResult =
         withContext(Dispatchers.IO) {
-            try {
-                val createdAt = System.currentTimeMillis()
-                var size = 0L
-                val manifest =
-                    context.contentResolver.openOutputStream(uri)?.use { raw ->
-                        val counting = CountingOutputStream(raw)
-                        val written = writeArchive(counting, createdAt)
-                        size = counting.count
-                        written
-                    } ?: return@withContext BackupResult.Failure(
-                        context.getString(R.string.backup_write_failed),
-                    )
-                settingsStore.setLastBackupAt(createdAt)
-                BackupResult.Success(manifest.tableRowCounts, size)
-            } catch (error: Exception) {
-                BackupResult.Failure(
-                    error.message ?: context.getString(R.string.backup_write_failed),
+            backupMutex.withLock { backupLocked(uri) }
+        }
+
+    private suspend fun backupLocked(uri: Uri): BackupResult =
+        try {
+            val createdAt = System.currentTimeMillis()
+            var size = 0L
+            val manifest =
+                context.contentResolver.openOutputStream(uri)?.use { raw ->
+                    val counting = CountingOutputStream(raw)
+                    val written = writeArchive(counting, createdAt)
+                    size = counting.count
+                    written
+                } ?: return BackupResult.Failure(
+                    context.getString(R.string.backup_write_failed),
                 )
-            }
+            settingsStore.setLastBackupAt(createdAt)
+            BackupResult.Success(manifest.tableRowCounts, size)
+        } catch (error: Exception) {
+            BackupResult.Failure(
+                error.message ?: context.getString(R.string.backup_write_failed),
+            )
         }
 
     /** 恢复前自动备份当前数据用。写到应用私有 cache，不需要 SAF。 */
     suspend fun backupTo(file: File): BackupResult =
         withContext(Dispatchers.IO) {
-            try {
-                file.parentFile?.mkdirs()
-                val manifest =
-                    file.outputStream().use { raw ->
-                        writeArchive(raw, System.currentTimeMillis())
-                    }
-                BackupResult.Success(manifest.tableRowCounts, file.length())
-            } catch (error: Exception) {
-                BackupResult.Failure(
-                    error.message ?: context.getString(R.string.backup_write_failed),
-                )
-            }
+            backupMutex.withLock { backupToLocked(file) }
         }
+
+    private suspend fun backupToLocked(file: File): BackupResult =
+        try {
+            file.parentFile?.mkdirs()
+            val manifest =
+                file.outputStream().use { raw ->
+                    writeArchive(raw, System.currentTimeMillis())
+                }
+            BackupResult.Success(manifest.tableRowCounts, file.length())
+        } catch (error: Exception) {
+            BackupResult.Failure(
+                error.message ?: context.getString(R.string.backup_write_failed),
+            )
+        }
+
+    /**
+     * 自动备份的入口：拿不到锁就返回 null。
+     *
+     * 用 `tryLock` 而不是排队：自动备份迟到几个小时没有损失，
+     * 但让它在用户手动备份后面排队，会让「备份中」的状态看起来卡住。
+     */
+    internal suspend fun <T> tryWithBackupLock(block: suspend () -> T): T? {
+        if (!backupMutex.tryLock()) return null
+        return try {
+            block()
+        } finally {
+            backupMutex.unlock()
+        }
+    }
+
+    /**
+     * 自动备份用：把归档流式写到已打开的 [output]。
+     *
+     * 调用方负责拿锁与目标文件的生命周期；这里只做快照与组装。
+     */
+    internal suspend fun writeArchiveTo(
+        output: OutputStream,
+        createdAtMs: Long,
+    ): BackupManifest = writeArchive(output, createdAtMs)
+
+    /**
+     * 清掉上次被中断留下的快照。
+     *
+     * 手动备份几个月才一次，残留可以忽略；自动备份每天一次，杀进程一次就多一份
+     * 和数据库等大的文件。调用方必须已经持有备份锁，否则可能删掉正在写的快照。
+     */
+    internal fun clearStaleSnapshots() {
+        val dir = File(context.cacheDir, SNAPSHOT_DIR)
+        dir.listFiles()?.forEach { file -> file.delete() }
+    }
 
     /** 只读校验，不改任何数据。 */
     suspend fun inspect(uri: Uri): InspectionResult =
@@ -156,61 +210,68 @@ class BackupManager(
         allowDifferentApplicationId: Boolean,
     ): RestorePrepareResult =
         withContext(Dispatchers.IO) {
-            if (recordingState.state.value != RecordingState.IDLE) {
-                return@withContext RestorePrepareResult.Failure(
-                    context.getString(R.string.backup_recording_blocked),
-                )
-            }
+            backupMutex.withLock { prepareRestoreLocked(uri, allowDifferentApplicationId) }
+        }
 
-            val paths = BackupRestore.paths(context)
-            val temp = File(paths.db.parentFile, BackupRestore.TEMP_NAME)
-            temp.parentFile?.mkdirs()
-            temp.delete()
-
-            val staged = stageArchive(uri, temp, allowDifferentApplicationId)
-            if (staged is StageResult.Failure) {
-                temp.delete()
-                return@withContext RestorePrepareResult.Failure(staged.reason)
-            }
-            val ready = staged as StageResult.Ready
-
-            // 当前数据必须能成功备份，否则中止恢复——这是最后一道保险。
-            val safety =
-                backupTo(File(context.cacheDir, "restore-backup/daytrail-before-restore.zip"))
-            if (safety is BackupResult.Failure) {
-                temp.delete()
-                return@withContext RestorePrepareResult.Failure(
-                    context.getString(R.string.backup_restore_safety_failed, safety.message),
-                )
-            }
-
-            val committed =
-                runCatching {
-                    if (paths.restore.exists()) paths.restore.delete()
-                    if (!temp.renameTo(paths.restore)) error("无法写入恢复文件")
-                    BackupRestore.writePending(paths, ready.manifest.createdAt)
-                }
-            if (committed.isFailure) {
-                temp.delete()
-                return@withContext RestorePrepareResult.Failure(
-                    committed.exceptionOrNull()?.message
-                        ?: context.getString(R.string.backup_write_failed),
-                )
-            }
-
-            // 设置写失败不回滚数据库：备份文件本身是完好的，用户可以再试一次。
-            // settings 为 null 表示设置文件读不出来，直接跳过；写入失败也要如实上报，
-            // 否则完成页会告诉用户「设置已恢复」，而实际上档位和外观都没变。
-            val settingsRestored =
-                ready.settings?.let { settings ->
-                    runCatching { settingsStore.applyBackupSettings(settings) }.isSuccess
-                } ?: false
-            RestorePrepareResult.Success(
-                manifest = ready.manifest,
-                rowCounts = ready.manifest.tableRowCounts,
-                settingsRestored = settingsRestored,
+    private suspend fun prepareRestoreLocked(
+        uri: Uri,
+        allowDifferentApplicationId: Boolean,
+    ): RestorePrepareResult {
+        if (recordingState.state.value != RecordingState.IDLE) {
+            return RestorePrepareResult.Failure(
+                context.getString(R.string.backup_recording_blocked),
             )
         }
+
+        val paths = BackupRestore.paths(context)
+        val temp = File(paths.db.parentFile, BackupRestore.TEMP_NAME)
+        temp.parentFile?.mkdirs()
+        temp.delete()
+
+        val staged = stageArchive(uri, temp, allowDifferentApplicationId)
+        if (staged is StageResult.Failure) {
+            temp.delete()
+            return RestorePrepareResult.Failure(staged.reason)
+        }
+        val ready = staged as StageResult.Ready
+
+        // 当前数据必须能成功备份，否则中止恢复——这是最后一道保险。
+        val safety =
+            backupToLocked(File(context.cacheDir, "restore-backup/daytrail-before-restore.zip"))
+        if (safety is BackupResult.Failure) {
+            temp.delete()
+            return RestorePrepareResult.Failure(
+                context.getString(R.string.backup_restore_safety_failed, safety.message),
+            )
+        }
+
+        val committed =
+            runCatching {
+                if (paths.restore.exists()) paths.restore.delete()
+                if (!temp.renameTo(paths.restore)) error("无法写入恢复文件")
+                BackupRestore.writePending(paths, ready.manifest.createdAt)
+            }
+        if (committed.isFailure) {
+            temp.delete()
+            return RestorePrepareResult.Failure(
+                committed.exceptionOrNull()?.message
+                    ?: context.getString(R.string.backup_write_failed),
+            )
+        }
+
+        // 设置写失败不回滚数据库：备份文件本身是完好的，用户可以再试一次。
+        // settings 为 null 表示设置文件读不出来，直接跳过；写入失败也要如实上报，
+        // 否则完成页会告诉用户「设置已恢复」，而实际上档位和外观都没变。
+        val settingsRestored =
+            ready.settings?.let { settings ->
+                runCatching { settingsStore.applyBackupSettings(settings) }.isSuccess
+            } ?: false
+        return RestorePrepareResult.Success(
+            manifest = ready.manifest,
+            rowCounts = ready.manifest.tableRowCounts,
+            settingsRestored = settingsRestored,
+        )
+    }
 
     // ---- 读取与校验 ----
 
@@ -395,7 +456,7 @@ class BackupManager(
 
     /** 一致性快照：VACUUM INTO 不关闭数据库，也不影响正在进行的录制。 */
     private fun snapshotDatabase(): File {
-        val dir = File(context.cacheDir, "backup")
+        val dir = File(context.cacheDir, SNAPSHOT_DIR)
         dir.mkdirs()
         val target = File(dir, "snapshot-${System.currentTimeMillis()}.db")
         if (target.exists()) target.delete()
@@ -413,7 +474,7 @@ class BackupManager(
     }
 
     private fun ensureSpace(needed: Long) {
-        val dir = File(context.cacheDir, "backup")
+        val dir = File(context.cacheDir, SNAPSHOT_DIR)
         val available = StatFs(dir.absolutePath).availableBytes
         // 快照 + zip 各占一份，留 2 倍余量。
         if (available < needed * 2) {
@@ -460,10 +521,15 @@ class BackupManager(
                 ManifestReject.TABLES_INCOMPLETE -> R.string.backup_reject_tables
             },
         )
+
+    private companion object {
+        /** 一致性快照与磁盘余量检查都落在这个目录（`cacheDir/backup`）。 */
+        const val SNAPSHOT_DIR = "backup"
+    }
 }
 
 /** 计数字节数，用于报告备份文件大小。 */
-private class CountingOutputStream(
+internal class CountingOutputStream(
     private val delegate: OutputStream,
 ) : OutputStream() {
     var count = 0L

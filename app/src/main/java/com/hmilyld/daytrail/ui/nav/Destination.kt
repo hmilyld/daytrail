@@ -50,6 +50,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data object PushSettings : Destination
 
+    /** 自动备份：频率、保留份数、目标文件夹。 */
+    @Serializable
+    data object AutoBackup : Destination
+
     /** 行程详情 */
     @Serializable
     data class TripDetail(

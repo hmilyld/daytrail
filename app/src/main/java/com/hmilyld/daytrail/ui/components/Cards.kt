@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -157,6 +159,8 @@ fun CalloutBanner(
     icon: ImageVector? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null,
+    dismissLabel: String? = null,
 ) {
     val container: Color
     val content: Color
@@ -215,6 +219,15 @@ fun CalloutBanner(
             if (actionLabel != null && onAction != null) {
                 TextButton(onClick = onAction) {
                     Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            if (onDismiss != null) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = dismissLabel,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
