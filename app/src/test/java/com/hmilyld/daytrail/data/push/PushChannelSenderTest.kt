@@ -29,6 +29,7 @@ class PushChannelSenderTest {
         headerName: String = "",
         method: String = "POST",
         bodyTemplate: String = "",
+        contentType: String = "application/json; charset=utf-8",
     ): PushChannel =
         PushChannel(
             id = "1",
@@ -40,6 +41,7 @@ class PushChannelSenderTest {
             headerName = headerName,
             method = method,
             bodyTemplate = bodyTemplate,
+            contentType = contentType,
         )
 
     private fun body(request: PushRequest): Map<String, String> =
@@ -220,6 +222,40 @@ class PushChannelSenderTest {
 
         // 空格编码成 +，中文按 UTF-8 百分号编码
         assertEquals("https://x.com/hook?p=%E5%85%AC%E5%8F%B8+%E5%A4%A7%E6%A5%BC", request.url)
+    }
+
+    @Test
+    fun `json body escapes quotes and newlines`() {
+        // 正文是多行的：不转义就会把 JSON 撑破，服务端只能回 400
+        val sender = PushChannelSender(FakeTransport(), "1.0")
+        val request =
+            sender.requestFor(
+                channel(
+                    PushChannelKind.WEBHOOK,
+                    "https://example.com/hook",
+                    bodyTemplate = """{"c":"{正文}"}""",
+                ),
+                payload.copy(values = mapOf("正文" to "第一行\n第二行 \"引号\"")),
+            )!!
+
+        assertEquals("""{"c":"第一行\n第二行 \"引号\""}""", request.body)
+    }
+
+    @Test
+    fun `form body url encodes values`() {
+        val sender = PushChannelSender(FakeTransport(), "1.0")
+        val request =
+            sender.requestFor(
+                channel(
+                    PushChannelKind.WEBHOOK,
+                    "https://example.com/hook",
+                    bodyTemplate = "c={正文}&t=1",
+                    contentType = "application/x-www-form-urlencoded",
+                ),
+                payload.copy(values = mapOf("正文" to "公司 大楼")),
+            )!!
+
+        assertEquals("c=%E5%85%AC%E5%8F%B8+%E5%A4%A7%E6%A5%BC&t=1", request.body)
     }
 
     @Test

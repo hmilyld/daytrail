@@ -523,7 +523,7 @@
     <string name="push_channel_method">请求方式</string>
     <string name="push_channel_content_type">Content-Type</string>
     <string name="push_channel_body">请求体</string>
-    <string name="push_channel_body_hint">{标题} {正文} 是面板上的那条消息；{纬度} {经度} 是六位小数，没有位置时为空。地址里也能用变量，值会自动做 URL 编码。</string>
+    <string name="push_channel_body_hint">{标题} {正文} 是面板上的那条消息；{纬度} {经度} 是六位小数，没有位置时为空。地址里也能用变量。变量会按 Content-Type 自动转义（JSON 转义引号与换行），所以多行的正文不会把 JSON 撑破。</string>
     <string name="push_channel_body_reset">恢复默认请求体</string>
     <string name="push_channel_endpoint_hint">https://</string>
     <string name="push_channel_bark_endpoint_hint">https://api.day.app</string>

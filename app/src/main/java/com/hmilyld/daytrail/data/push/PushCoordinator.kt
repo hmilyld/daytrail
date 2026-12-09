@@ -5,18 +5,22 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.GeoPoint
+import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.data.diagnostics.DiagnosticLog
 import com.hmilyld.daytrail.data.geocode.ReverseGeocodeClient
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.data.route.DrivingRouteClient
+import com.hmilyld.daytrail.domain.EtaEstimator
 import com.hmilyld.daytrail.domain.PushComposer
 import com.hmilyld.daytrail.domain.PushMessageBuilder
 import com.hmilyld.daytrail.domain.PushPlaceRef
 import com.hmilyld.daytrail.domain.PushPlaces
 import com.hmilyld.daytrail.domain.PushTexts
 import com.hmilyld.daytrail.domain.PushVariables
+import com.hmilyld.daytrail.domain.RouteEstimate
 import com.hmilyld.daytrail.location.LocationSource
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.location.toGcj02
@@ -55,6 +59,7 @@ class PushCoordinator(
     private val recordingState: RecordingStateHolder,
     private val repository: TrackRepository,
     private val geocoder: ReverseGeocodeClient,
+    private val routeClient: DrivingRouteClient,
     private val log: DiagnosticLog,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -227,6 +232,7 @@ class PushCoordinator(
         val label = resolveLabel(fix?.point, places)
         val day = repository.observeDay(DayKeys.of(now)).first()
         val mapUrl = fix?.point?.let { AmapLink.marker(it, label) }
+        val route = resolveRoute(fix?.point, PushPlaces.byId(places, homePlaceId)?.point)
         val resolved =
             PushMessageBuilder.context(
                 point = fix?.point,
@@ -237,6 +243,7 @@ class PushCoordinator(
                 todayMovingMillis = day?.movingMillis ?: 0L,
                 nowMs = now,
                 mapUrl = mapUrl,
+                route = route,
             )
         // 逆地理编码出来的名字不在地点表里，要单独盖回去
         val contextWithName = if (label != null) resolved.copy(placeLabel = label) else resolved
@@ -287,6 +294,25 @@ class PushCoordinator(
         val fresh = location.requestOnce(highAccuracy = false, timeoutMs = LOCATE_TIMEOUT_MS)
         if (fresh != null) return ResolvedFix(fresh.toGcj02(), fresh.timestampMs)
         return remembered
+    }
+
+    /**
+     * 取一次驾车路线。
+     *
+     * 只在用户点快捷通知时调用；失败、没配 Key、或者本来就很近时返回 null，
+     * 由调用方退回直线估算。**不能因为这一次请求失败就不发消息。**
+     */
+    private suspend fun resolveRoute(
+        origin: GeoPoint?,
+        destination: GeoPoint?,
+    ): RouteEstimate? {
+        if (origin == null || destination == null) return null
+        if (!routeClient.configured) return null
+        // 太近就不查了：文案本来就是「就在家附近」，查一次路网纯属浪费配额
+        if (distanceMeters(origin, destination) < EtaEstimator.NEAR_METERS) return null
+        return withTimeoutOrNull(ROUTE_TIMEOUT_MS) {
+            routeClient.route(origin, destination)
+        }?.getOrNull()
     }
 
     /** 先在已知地点里找名字（零网络），找不到才查一次高德。 */
@@ -412,6 +438,9 @@ class PushCoordinator(
 
         /** 逆地理编码的超时。查不到名字不影响发送。 */
         const val GEOCODE_TIMEOUT_MS = 5_000L
+
+        /** 路径规划的超时。超时就退回直线估算，不能让用户干等。 */
+        const val ROUTE_TIMEOUT_MS = 4_000L
 
         /** 超过这个时间的位置要如实标注「是几点几分的位置」。 */
         const val FRESH_FIX_MS = 5L * 60 * 1000

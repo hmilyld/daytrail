@@ -23,6 +23,7 @@ import com.hmilyld.daytrail.data.repo.NoOpSyncGateway
 import com.hmilyld.daytrail.data.repo.PlaceRoleLabels
 import com.hmilyld.daytrail.data.repo.SyncGateway
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.data.route.DrivingRouteClient
 import com.hmilyld.daytrail.data.route.GrasproadClient
 import com.hmilyld.daytrail.data.update.UpdateChecker
 import com.hmilyld.daytrail.location.RecordingStateHolder
@@ -96,6 +97,9 @@ class AppContainer(
 
     /** 轨迹纠偏客户端。只在用户点「补全路线」时发请求。 */
     val grasproadClient: GrasproadClient by lazy { GrasproadClient() }
+
+    /** 驾车路径规划。推送里的距离与预计到达用它，避免直线距离偏短。 */
+    val drivingRouteClient: DrivingRouteClient by lazy { DrivingRouteClient() }
 
     /** 诊断日志。只记决策，不记坐标。 */
     val diagnosticLog: DiagnosticLog by lazy { DiagnosticLog(database.diagnosticDao()) }
@@ -174,6 +178,7 @@ class AppContainer(
             recordingState = recordingState,
             repository = trackRepository,
             geocoder = reverseGeocodeClient,
+            routeClient = drivingRouteClient,
             log = diagnosticLog,
             scope = appScope,
         )

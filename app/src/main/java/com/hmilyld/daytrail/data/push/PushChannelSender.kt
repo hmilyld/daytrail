@@ -2,6 +2,7 @@ package com.hmilyld.daytrail.data.push
 
 import com.hmilyld.daytrail.BuildConfig
 import com.hmilyld.daytrail.domain.PushTemplate
+import com.hmilyld.daytrail.domain.PushValueEncoding
 import com.hmilyld.daytrail.domain.PushVariables
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -135,7 +136,11 @@ class PushChannelSender(
             when {
                 method == "GET" || method == "HEAD" -> null
                 channel.bodyTemplate.isNotBlank() ->
-                    PushTemplate.render(channel.bodyTemplate, payload.values)
+                    PushTemplate.renderBody(
+                        channel.bodyTemplate,
+                        payload.values,
+                        encodingFor(channel.contentType),
+                    )
                 else -> defaultWebhookBody(payload)
             }
         val headers =
@@ -177,6 +182,20 @@ class PushChannelSender(
             }
         return json.toString()
     }
+
+    /**
+     * 按 Content-Type 决定替换值怎么转义。
+     *
+     * JSON 必须转义：正文是多行的，原样插进字符串字面量会让整段 JSON 非法，
+     * 服务端只会回一个 400。
+     */
+    private fun encodingFor(contentType: String): PushValueEncoding =
+        when {
+            contentType.contains("json", ignoreCase = true) -> PushValueEncoding.JSON_STRING
+            contentType.contains("x-www-form-urlencoded", ignoreCase = true) ->
+                PushValueEncoding.URL
+            else -> PushValueEncoding.RAW
+        }
 
     companion object {
         private const val JSON = "application/json; charset=utf-8"

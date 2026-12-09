@@ -63,9 +63,54 @@ object PushTemplate {
     fun renderEncoded(
         template: String,
         values: Map<String, String>,
+    ): String = renderBody(template, values, PushValueEncoding.URL)
+
+    /**
+     * 渲染**请求体**模板。
+     *
+     * 与 [render] 的区别有两条，都是给「塞进 JSON」用的：
+     * - 按 [encoding] 转义替换值（正文里的换行必须变成 `\n`）
+     * - 不做行级清理：请求体的格式是用户写的，不能因为某个变量为空就删掉一整行
+     */
+    fun renderBody(
+        template: String,
+        values: Map<String, String>,
+        encoding: PushValueEncoding,
     ): String =
-        PLACEHOLDER.replace(template) { match ->
-            val raw = values[match.groupValues[1]].orEmpty()
-            if (raw.isEmpty()) "" else URLEncoder.encode(raw, Charsets.UTF_8.name())
+        PLACEHOLDER
+            .replace(template) { match ->
+                encode(values[match.groupValues[1]].orEmpty(), encoding)
+            }.trim()
+
+    private fun encode(
+        value: String,
+        encoding: PushValueEncoding,
+    ): String =
+        when (encoding) {
+            PushValueEncoding.RAW -> value
+            PushValueEncoding.URL -> URLEncoder.encode(value, Charsets.UTF_8.name())
+            PushValueEncoding.JSON_STRING -> escapeJson(value)
+        }
+
+    /** JSON 字符串字面量转义。与 `DiagnosticLog.escape` 同一套规则。 */
+    private fun escapeJson(value: String): String =
+        buildString(value.length) {
+            for (ch in value) {
+                when (ch) {
+                    '\\' -> append("\\\\")
+                    '"' -> append("\\\"")
+                    '\n' -> append("\\n")
+                    '\r' -> append("\\r")
+                    '\t' -> append("\\t")
+                    '\b' -> append("\\b")
+                    '\u000C' -> append("\\f")
+                    else ->
+                        if (ch < ' ') {
+                            append("\\u").append(ch.code.toString(16).padStart(4, '0'))
+                        } else {
+                            append(ch)
+                        }
+                }
+            }
         }
 }

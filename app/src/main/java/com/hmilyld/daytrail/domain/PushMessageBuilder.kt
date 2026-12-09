@@ -5,6 +5,7 @@ import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.distanceMeters
 import java.util.Locale
+import kotlin.math.ceil
 
 /**
  * 把「当前位置 + 今天的数据」翻译成模板变量。
@@ -26,25 +27,31 @@ object PushMessageBuilder {
         todayMovingMillis: Long,
         nowMs: Long,
         mapUrl: String?,
+        /**
+         * 高德给的路网距离与耗时。
+         *
+         * 为空时（没配 Key、请求失败、或者本来就很近）退回直线距离 + 当天均速：
+         * 直线永远偏短，但总比不发好，而且文案里的「约」已经说明了它是估算。
+         */
+        route: RouteEstimate? = null,
     ): PushContext {
         val place = point?.let { PushPlaces.nearest(it, places) }
         val home = PushPlaces.byId(places, homePlaceId)
-        val distance =
-            if (point != null &&
-                home != null
-            ) {
-                distanceMeters(point, home.point)
-            } else {
-                null
-            }
+        val straight =
+            if (point != null && home != null) distanceMeters(point, home.point) else null
         val speed = EtaEstimator.averageSpeed(todayDistanceMeters, todayMovingMillis)
+        // 有路网结果就以它为准：直线距离在城市里通常只有实际路程的一半到七成
+        val distance = route?.distanceMeters ?: straight
         val eta =
-            distance?.let { meters ->
-                if (speed != null) {
-                    EtaEstimator.minutes(meters, speed)
-                } else {
-                    EtaEstimator.minutes(meters)
-                }
+            when {
+                route != null -> ceil(route.durationSeconds / 60.0).toInt().coerceAtLeast(1)
+                straight != null ->
+                    if (speed != null) {
+                        EtaEstimator.minutes(straight, speed)
+                    } else {
+                        EtaEstimator.minutes(straight)
+                    }
+                else -> null
             }
         return PushContext(
             placeLabel = place?.label?.takeIf { it.isNotBlank() },
@@ -53,9 +60,11 @@ object PushMessageBuilder {
             etaMinutes = eta,
             // 「马上到」不报时刻，否则会出现「08:12 到」这种比现在还早的荒谬结果。
             arriveLabel =
-                eta
-                    ?.takeIf { it > 0 }
-                    ?.let { minutes -> DateLabels.time(nowMs + minutes * 60_000L) },
+                when {
+                    route != null -> DateLabels.time(nowMs + route.durationSeconds * 1000L)
+                    eta != null && eta > 0 -> DateLabels.time(nowMs + eta * 60_000L)
+                    else -> null
+                },
             nowLabel = DateLabels.time(nowMs),
             fixTimeLabel = fixTimeMs?.let(DateLabels::time),
             mapUrl = mapUrl,
