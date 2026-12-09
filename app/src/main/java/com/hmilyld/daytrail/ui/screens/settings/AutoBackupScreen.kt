@@ -55,7 +55,6 @@ import com.hmilyld.daytrail.data.backup.AutoBackupOutcome
 import com.hmilyld.daytrail.data.backup.AutoBackupPlan
 import com.hmilyld.daytrail.data.backup.AutoBackupSkip
 import com.hmilyld.daytrail.data.backup.AutoBackupStatus
-import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
 import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
 import com.hmilyld.daytrail.ui.components.CalloutBanner
 import com.hmilyld.daytrail.ui.components.CalloutTone
@@ -93,7 +92,13 @@ fun AutoBackupScreen(
         container.settingsStore.lastAutoBackupStatus.collectAsStateWithLifecycle(
             initialValue = null,
         )
-    val running by container.autoBackupRunner.running.collectAsStateWithLifecycle()
+    val lastAttemptAt by
+        container.settingsStore.lastAutoBackupAttemptAt.collectAsStateWithLifecycle(
+            initialValue = 0L,
+        )
+    val coordinator = container.autoBackupCoordinator
+    val running by coordinator.running.collectAsStateWithLifecycle()
+    val event by coordinator.event.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -170,10 +175,16 @@ fun AutoBackupScreen(
         message?.let(::show)
     }
 
+    // 手动执行走应用级 scope：离开页面、旋转屏幕都不会把备份取消掉。
+    // 结果通过一次性事件回来，展示后立即消费；事件带 id，两次结果相同也能再次提示。
+    LaunchedEffect(event) {
+        val current = event ?: return@LaunchedEffect
+        report(current.outcome)
+        coordinator.consumeEvent()
+    }
+
     fun runNow() {
-        scope.launch {
-            report(container.autoBackupRunner.run(AutoBackupTrigger.MANUAL, ignoreSchedule = true))
-        }
+        coordinator.runNow()
     }
 
     /** 开关、频率变化都要同步 WorkManager：否则排期还停在旧参数上。 */
@@ -192,7 +203,7 @@ fun AutoBackupScreen(
             applyConfig(current.copy(enabled = enabled))
             // 打开就立刻备份一次：WorkManager 的首轮在周期之后，否则用户当天什么都看不到。
             if (enabled) {
-                report(container.autoBackupRunner.run(AutoBackupTrigger.MANUAL))
+                coordinator.runNow()
             }
         }
     }
@@ -239,12 +250,12 @@ fun AutoBackupScreen(
             }
     val folderSubtitle =
         when {
-            destination == null ->
-                stringResource(R.string.auto_backup_folder_none)
-            permissionLost ->
-                stringResource(R.string.auto_backup_folder_lost)
-            else ->
-                stringResource(R.string.auto_backup_folder_granted)
+            // 还没选过：明确说「没有」。
+            config.treeUri == null -> stringResource(R.string.auto_backup_folder_none)
+            // 刚进页面、授权检查还没回来：不猜，先不显示状态。
+            destination == null -> ""
+            permissionLost -> stringResource(R.string.auto_backup_folder_lost)
+            else -> stringResource(R.string.auto_backup_folder_granted)
         }
 
     val failureStatus = lastStatus?.takeIf { it.isFailure }
@@ -254,12 +265,21 @@ fun AutoBackupScreen(
         } else {
             formatAutoBackupDate(lastSuccessAt)
         }
-    val nextRunAt = AutoBackupPlan.nextRunAtMs(lastSuccessAt, config.intervalDays)
-    val nextRunText =
-        if (nextRunAt == 0L) {
-            stringResource(R.string.auto_backup_next_run_soon)
+    val nowMs = System.currentTimeMillis()
+    val scheduledAt = AutoBackupPlan.nextRunAtMs(lastSuccessAt, config.intervalDays)
+    // 上次是失败：下一次尝试是「尝试时间 + 6 小时重试」，不是按成功时间算的排期。
+    // 只看排期会把一个已经过去的日期当成「下次」。
+    val nextAttemptAt =
+        if (failureStatus != null && lastAttemptAt > 0L) {
+            lastAttemptAt + AutoBackupPlan.RETRY_DELAY_MS
         } else {
-            formatAutoBackupDate(nextRunAt)
+            scheduledAt
+        }
+    val nextRunText =
+        when {
+            nextAttemptAt <= 0L -> stringResource(R.string.auto_backup_next_run_soon)
+            nextAttemptAt <= nowMs -> stringResource(R.string.auto_backup_next_run_overdue)
+            else -> formatAutoBackupDate(nextAttemptAt)
         }
     val keepEstimate =
         if (lastSize > 0L) {
@@ -361,17 +381,15 @@ fun AutoBackupScreen(
                     SettingsInfoRow(
                         icon = Icons.Outlined.Autorenew,
                         title = stringResource(R.string.auto_backup_last_success),
-                        subtitle =
-                            if (failureStatus != null) {
-                                String.format(
-                                    locale,
-                                    stringResource(R.string.settings_auto_backup_failed),
-                                    statusLabel(failureStatus),
-                                )
-                            } else {
-                                lastSuccessText
-                            },
+                        subtitle = lastSuccessText,
                     )
+                    if (failureStatus != null) {
+                        SettingsInfoRow(
+                            icon = Icons.Outlined.Autorenew,
+                            title = stringResource(R.string.auto_backup_last_failure),
+                            subtitle = statusLabel(failureStatus),
+                        )
+                    }
                     SettingsInfoRow(
                         icon = Icons.Outlined.Autorenew,
                         title = stringResource(R.string.auto_backup_next_run),

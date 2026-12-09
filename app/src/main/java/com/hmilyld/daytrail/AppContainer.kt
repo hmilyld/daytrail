@@ -1,6 +1,7 @@
 package com.hmilyld.daytrail
 
 import android.content.Context
+import com.hmilyld.daytrail.data.backup.AutoBackupCoordinator
 import com.hmilyld.daytrail.data.backup.AutoBackupRunner
 import com.hmilyld.daytrail.data.backup.AutoBackupScheduler
 import com.hmilyld.daytrail.data.backup.AutoBackupTree
@@ -155,6 +156,15 @@ class AppContainer(
     /** 备份 / 恢复动作。用应用级 scope，旋转屏幕不会取消正在进行的备份。 */
     val backupCoordinator: BackupCoordinator by lazy {
         BackupCoordinator(appContext, backupManager, appScope)
+    }
+
+    /**
+     * 「立即执行一次」。
+     *
+     * 同样用应用级 scope：手动备份可能跑几十秒，离开设置页不该把它取消掉。
+     */
+    val autoBackupCoordinator: AutoBackupCoordinator by lazy {
+        AutoBackupCoordinator(autoBackupRunner, appScope)
     }
 
     // ---- 消息推送 ----

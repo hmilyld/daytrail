@@ -406,6 +406,10 @@ fun SettingsScreen(
                         // 「已撤回但仍在采集」。
                         RecordingService.stop(context)
                         scope.launch {
+                            // 自动备份写的是行踪数据，撤回同意后连周期任务也不该留：
+                            // runner 会跳过，但作业仍会每 N 天把应用叫醒一次空转。
+                            // 重新同意后打开应用时 heal() 会把它排回去。
+                            container.autoBackupScheduler.cancel()
                             container.settingsStore.setPrivacyAccepted(false)
                             container.settingsStore.setOnboardingCompleted(false)
                         }

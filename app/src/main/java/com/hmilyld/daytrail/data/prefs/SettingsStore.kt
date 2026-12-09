@@ -153,6 +153,10 @@ class SettingsStore(
     val lastAutoBackupSize: Flow<Long> =
         context.dataStore.data.map { prefs -> prefs[KEY_LAST_AUTO_BACKUP_SIZE] ?: 0L }
 
+    /** 上次尝试时间（成功或失败），界面用它算出真实的下次重试时间。 */
+    val lastAutoBackupAttemptAt: Flow<Long> =
+        context.dataStore.data.map { prefs -> prefs[KEY_LAST_AUTO_BACKUP_ATTEMPT_AT] ?: 0L }
+
     /** 上次结果。null 表示还没跑过。 */
     val lastAutoBackupStatus: Flow<AutoBackupStatus?> =
         context.dataStore.data.map { prefs ->
@@ -185,11 +189,12 @@ class SettingsStore(
     suspend fun setAutoBackupEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_AUTO_BACKUP_ENABLED] = enabled
-            // 关掉就把失败计数清干净：下次再打开时不该立刻弹「连续失败」，
+            // 关掉就把失败计数与上次结果清干净：下次再打开时不该立刻弹「连续失败」，
             // 那是上一段配置留下的事。
             if (!enabled) {
                 prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] = 0
                 prefs[KEY_AUTO_BACKUP_DISMISSED_FAILURES] = 0
+                prefs.remove(KEY_LAST_AUTO_BACKUP_STATUS)
             }
         }
     }
@@ -228,6 +233,9 @@ class SettingsStore(
             prefs[KEY_LAST_AUTO_BACKUP_SIZE] = sizeBytes
             prefs[KEY_LAST_AUTO_BACKUP_STATUS] = AutoBackupStatus.OK.name
             prefs[KEY_AUTO_BACKUP_FAILURE_STREAK] = 0
+            // 「已关闭的失败次数」也要归零：否则成功一次之后，新的失败序列
+            // 要攒到比上次关闭时更多次才会重新出现提示条。
+            prefs[KEY_AUTO_BACKUP_DISMISSED_FAILURES] = 0
             prefs[KEY_LAST_BACKUP_AT] = timestampMs
         }
     }

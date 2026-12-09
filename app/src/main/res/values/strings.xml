@@ -135,10 +135,12 @@
     <string name="auto_backup_folder_unwritable">这个文件夹不可写，请换一个</string>
     <string name="auto_backup_folder_hint">建议选本机文件夹（如下载）。网盘文件夹离线时可能写入失败，文件也会被同步到云端。</string>
     <string name="auto_backup_last_success">上次成功</string>
+    <string name="auto_backup_last_failure">上次失败</string>
     <string name="auto_backup_next_run">下次预计</string>
     <string name="auto_backup_next_run_hint">系统省电策略可能推迟；打开应用时会补一次。</string>
     <string name="auto_backup_never">还没成功过</string>
     <string name="auto_backup_next_run_soon">首次执行时会立即备份</string>
+    <string name="auto_backup_next_run_overdue">已到期，下次检查时执行</string>
     <string name="auto_backup_run_now">立即执行一次</string>
     <string name="auto_backup_running">正在备份…</string>
     <string name="auto_backup_done">已备份 %1$s，清理了 %2$d 份旧备份</string>

@@ -32,6 +32,15 @@ object AutoBackupPlan {
     const val DEFAULT_INTERVAL_DAYS = 1
     const val DEFAULT_KEEP_COUNT = 7
 
+    /**
+     * 周期任务与「最近一次成功/尝试」之间的最小间隔。
+     *
+     * WorkManager 的周期起点是**首次入队时刻**，而 [isDue] 的基准是上次成功时间。
+     * 两个起点不一致时，刚备份完就触发的周期任务会把整轮跳过去（见 [isWorkerRunUseful]）。
+     * 周期任务不再看 [isDue]，只挡「刚刚已经备份/尝试过」这一种重复。
+     */
+    const val DUPLICATE_WINDOW_MS = 60L * 60 * 1000
+
     /** 判断结果。`NotYet` 带上下次可尝试的时间，界面可以直接显示「下次预计」。 */
     sealed interface Verdict {
         data object Due : Verdict
@@ -74,5 +83,25 @@ object AutoBackupPlan {
             // 刚刚失败过：等节流窗口结束。
             else -> Verdict.NotYet(lastAttemptAtMs + retryDelay)
         }
+    }
+
+    /**
+     * 周期任务这一轮值不值得真的跑。
+     *
+     * WorkManager 的周期按**入队时刻**推进，而 [isDue] 按**上次成功时间**推进。
+     * 两者不一致时会出现「周期到了，但距上次成功还差 18 小时」的情况：旧实现直接跳过，
+     * 于是「每天」变成隔天（最坏能拖到接近 2× 间隔）。周期任务由系统保证不早跑，
+     * 这里只挡一种重复：**刚刚**已经备份或尝试过（同一轮里 APP_OPEN 与 WORKER 撞车）。
+     */
+    fun isWorkerRunUseful(
+        nowMs: Long,
+        lastSuccessAtMs: Long,
+        lastAttemptAtMs: Long,
+    ): Boolean {
+        val lastTouch = maxOf(lastSuccessAtMs, lastAttemptAtMs)
+        if (lastTouch <= 0L) return true
+        val elapsed = nowMs - lastTouch
+        // 时钟回拨时按「值得跑」处理，避免永远等一个已经过去的时间点。
+        return elapsed < 0L || elapsed >= DUPLICATE_WINDOW_MS
     }
 }

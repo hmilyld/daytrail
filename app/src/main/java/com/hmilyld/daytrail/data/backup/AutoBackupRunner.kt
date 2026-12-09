@@ -92,20 +92,31 @@ class AutoBackupRunner(
         val state = settingsStore.autoBackupState()
         val config = state.config
 
-        if (!config.enabled) return AutoBackupOutcome.Skipped(AutoBackupSkip.DISABLED)
+        // 手动执行不受开关限制：用户已经明确点了按钮，静默什么都不做是最糟的反馈。
+        val manual = ignoreSchedule
+        if (!config.enabled && !manual) return AutoBackupOutcome.Skipped(AutoBackupSkip.DISABLED)
 
         val now = clock()
-        if (!ignoreSchedule) {
-            val verdict =
-                AutoBackupPlan.isDue(
-                    nowMs = now,
-                    lastSuccessAtMs = state.lastSuccessAtMs,
-                    lastAttemptAtMs = state.lastAttemptAtMs,
-                    intervalDays = config.intervalDays,
-                )
-            if (verdict is AutoBackupPlan.Verdict.NotYet) {
-                return AutoBackupOutcome.Skipped(AutoBackupSkip.NOT_DUE)
-            }
+        if (!manual) {
+            val skip =
+                when (trigger) {
+                    // 周期任务：WorkManager 保证不早跑，只挡同一轮里的重复。
+                    AutoBackupTrigger.WORKER ->
+                        !AutoBackupPlan.isWorkerRunUseful(
+                            nowMs = now,
+                            lastSuccessAtMs = state.lastSuccessAtMs,
+                            lastAttemptAtMs = state.lastAttemptAtMs,
+                        )
+                    // 打开应用补跑：按「距上次成功多久」判断，并用尝试时间做失败节流。
+                    AutoBackupTrigger.APP_OPEN, AutoBackupTrigger.MANUAL ->
+                        AutoBackupPlan.isDue(
+                            nowMs = now,
+                            lastSuccessAtMs = state.lastSuccessAtMs,
+                            lastAttemptAtMs = state.lastAttemptAtMs,
+                            intervalDays = config.intervalDays,
+                        ) is AutoBackupPlan.Verdict.NotYet
+                }
+            if (skip) return AutoBackupOutcome.Skipped(AutoBackupSkip.NOT_DUE)
         }
 
         // 行踪数据写进用户文件夹（可能被网盘同步），撤回同意后必须停手。
