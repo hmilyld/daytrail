@@ -21,6 +21,7 @@ import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.domain.CityLookup
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
+import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.GapDetector
 import com.hmilyld.daytrail.domain.PlaceMerge
@@ -29,6 +30,7 @@ import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StayDetector
 import com.hmilyld.daytrail.domain.StayMarkers
 import com.hmilyld.daytrail.domain.StaySegment
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripDay
@@ -217,16 +219,17 @@ class LocalTrackRepository(
     override fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>> =
         pointDao.observePointsOfDay(dayKey.value).map { rows -> rows.map { it.toSample() } }
 
-    override suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity> =
-        stayDao.ofDay(dayKey.value)
+    override suspend fun staysOfDay(dayKey: DayKey): List<StaySpan> =
+        stayDao.ofDay(dayKey.value).map { it.toSpan() }
 
-    override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> =
-        stayDao.observeOfDay(dayKey.value)
+    override fun observeStays(dayKey: DayKey): Flow<List<StaySpan>> =
+        stayDao.observeOfDay(dayKey.value).map { rows -> rows.map { it.toSpan() } }
 
     override fun observeStaysRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<StaySegmentEntity>> = stayDao.observeRange(from.value, to.value)
+    ): Flow<List<StaySpan>> =
+        stayDao.observeRange(from.value, to.value).map { rows -> rows.map { it.toSpan() } }
 
     override suspend fun pointSamples(
         from: DayKey,
@@ -247,12 +250,14 @@ class LocalTrackRepository(
     override fun observePlaceVisits(
         placeId: Long,
         limit: Int,
-    ): Flow<List<StaySegmentEntity>> = stayDao.observePlaceVisits(placeId, limit)
+    ): Flow<List<StaySpan>> =
+        stayDao.observePlaceVisits(placeId, limit).map { rows -> rows.map { it.toSpan() } }
 
-    override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = gapDao.ofDay(dayKey.value)
+    override suspend fun gapsOfDay(dayKey: DayKey): List<DayGap> =
+        gapDao.ofDay(dayKey.value).map { it.toDayGap() }
 
-    override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> =
-        gapDao.observeOfDay(dayKey.value)
+    override fun observeGaps(dayKey: DayKey): Flow<List<DayGap>> =
+        gapDao.observeOfDay(dayKey.value).map { rows -> rows.map { it.toDayGap() } }
 
     override fun observeRange(
         from: DayKey,
@@ -266,7 +271,7 @@ class LocalTrackRepository(
     override fun observeTrips(): Flow<List<TripSummary>> =
         combine(
             observeDaysWithData(),
-            stayDao.observeAll(),
+            stayDao.observeAll().map { rows -> rows.map { it.toSpan() } },
             placeDao.observeSummaries(),
             placeDao.observeByRole(PlaceRole.HOME),
             placeDao.observeByRole(PlaceRole.WORK),
@@ -471,7 +476,7 @@ class LocalTrackRepository(
      */
     private fun buildTrips(
         days: List<DaySummary>,
-        stays: List<StaySegmentEntity>,
+        stays: List<StaySpan>,
         places: List<PlaceSummary>,
         home: PlaceSummary?,
         work: PlaceSummary?,
@@ -481,7 +486,7 @@ class LocalTrackRepository(
         val baseName = CityLookup.nearest(base) ?: basePlace.label
         val labels = places.associate { it.place.id to it.place.label }
         val excludedPlaceIds = setOfNotNull(work?.place?.id)
-        val staysByDay = stays.groupBy { it.dayKey }
+        val staysByDay = stays.groupBy { it.dayKey.value }
 
         val tripDays =
             days.mapNotNull { day ->
@@ -496,7 +501,7 @@ class LocalTrackRepository(
                                 dayKey = key,
                                 startMs = stay.startMs,
                                 endMs = stay.endMs,
-                                point = GeoPoint(stay.latitude, stay.longitude),
+                                point = stay.point,
                                 label = stay.placeId?.let { id -> labels[id] },
                                 placeId = stay.placeId,
                             )
@@ -634,15 +639,30 @@ private fun TrackEditEntity.toTrackEdit(): TrackEdit =
         updatedAtMs = updatedAtMs,
     )
 
-/** 停留段实体到领域模型的转换。渲染吸附与地图标记共用同一份锚点。 */
-internal fun StaySegmentEntity.toStaySegment() =
-    com.hmilyld.daytrail.domain.StaySegment(
+/**
+ * 停留行 → 界面模型。
+ *
+ * `label_source` 不进 [StaySpan]：它是「这个名字谁起的」，属于展示策略，
+ * 需要时从 `place` 上取。把列全塞进界面模型，等于把 schema 的负担搬到界面。
+ */
+internal fun StaySegmentEntity.toSpan() =
+    StaySpan(
+        dayKey = DayKey(dayKey),
         startMs = startMs,
         endMs = endMs,
         point =
             com.hmilyld.daytrail.core
                 .GeoPoint(latitude = latitude, longitude = longitude),
         radiusMeters = radiusMeters,
+        placeId = placeId,
+    )
+
+/** 断点行 → 领域模型（`GapDetector` 产出的就是同一种形状）。 */
+internal fun DayGapEntity.toDayGap() =
+    com.hmilyld.daytrail.domain.DayGap(
+        startMs = startMs,
+        endMs = endMs,
+        reason = reason,
     )
 
 /**
@@ -651,7 +671,7 @@ internal fun StaySegmentEntity.toStaySegment() =
  * 锚点取**地点坐标**而不是当天质心：同一天里出门前、回来后是两段停留，
  * 但落在同一个地点上，标记必须落在同一个像素（见 `StayMarkers`）。
  */
-internal fun StaySegmentEntity.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay {
+internal fun StaySpan.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay {
     val anchor =
         placeId?.let { id ->
             places.firstOrNull { it.place.id == id }?.place?.let {
@@ -661,10 +681,8 @@ internal fun StaySegmentEntity.toMarkerStay(places: List<PlaceSummary>): StayMar
         }
     return StayMarkers.Stay(
         placeId = placeId,
-        point =
-            com.hmilyld.daytrail.core
-                .GeoPoint(latitude = latitude, longitude = longitude),
-        durationMs = endMs - startMs,
+        point = point,
+        durationMs = durationMs,
         anchor = anchor,
     )
 }

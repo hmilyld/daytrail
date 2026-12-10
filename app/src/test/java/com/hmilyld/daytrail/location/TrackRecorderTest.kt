@@ -3,15 +3,15 @@ package com.hmilyld.daytrail.location
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.DayGapEntity
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripSummary
@@ -69,14 +69,14 @@ internal class FakeTrackRepository : TrackRepository {
 
     override fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>> = flowOf(emptyList())
 
-    override suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity> = emptyList()
+    override suspend fun staysOfDay(dayKey: DayKey): List<StaySpan> = emptyList()
 
-    override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+    override fun observeStays(dayKey: DayKey): Flow<List<StaySpan>> = flowOf(emptyList())
 
     override fun observeStaysRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+    ): Flow<List<StaySpan>> = flowOf(emptyList())
 
     override suspend fun pointSamples(
         from: DayKey,
@@ -86,11 +86,11 @@ internal class FakeTrackRepository : TrackRepository {
     override fun observePlaceVisits(
         placeId: Long,
         limit: Int,
-    ): Flow<List<StaySegmentEntity>> = flowOf(emptyList())
+    ): Flow<List<StaySpan>> = flowOf(emptyList())
 
-    override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = emptyList()
+    override suspend fun gapsOfDay(dayKey: DayKey): List<DayGap> = emptyList()
 
-    override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> = flowOf(emptyList())
+    override fun observeGaps(dayKey: DayKey): Flow<List<DayGap>> = flowOf(emptyList())
 
     override fun observeRange(
         from: DayKey,

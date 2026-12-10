@@ -10,19 +10,18 @@ import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.DayGapEntity
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
-import com.hmilyld.daytrail.data.repo.toStaySegment
 import com.hmilyld.daytrail.data.route.GrasproadClient
+import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.PlaybackGap
 import com.hmilyld.daytrail.domain.PlaybackSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StayMarkers
 import com.hmilyld.daytrail.domain.StaySegment
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackCorrection
 import com.hmilyld.daytrail.domain.TrackDisplay
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -508,8 +507,8 @@ class DayDetailViewModel(
 
     private data class DaySource(
         val points: List<TrackPointSample>,
-        val stays: List<StaySegmentEntity>,
-        val gaps: List<DayGapEntity>,
+        val stays: List<StaySpan>,
+        val gaps: List<DayGap>,
         val day: DaySummary?,
         val places: List<PlaceSummary>,
     )
@@ -603,7 +602,7 @@ class DayDetailViewModel(
         val playbackGaps = gaps.map { PlaybackGap(it.startMs, it.endMs) }
         // 与地图折线共用同一份停留锚点。回放时这些点会吸附到锚点，
         // 否则人明明坐在办公室没动，指针会跟着 GPS 漂移在楼里来回窜。
-        val playbackStays = stays.map { it.toStaySegment() }
+        val playbackStays = stays.map { it.toSegment() }
         // 精度筛、毛刺修复、停留吸附、切段都在 TrackDisplay 里做，
         // 与今日页共用同一套，避免两处画出来的线不一样。
         // 有手动微调时它优先级最高；否则有纠偏结果时只替换驾车时间窗，
@@ -611,7 +610,7 @@ class DayDetailViewModel(
         val segments =
             TrackDisplay.segments(
                 samples,
-                stays.map { it.toStaySegment() },
+                stays.map { it.toSegment() },
                 route,
                 edit,
             )
@@ -667,7 +666,7 @@ class DayDetailViewModel(
      * 名字来自 place 表，跨天复用：同一天里两段停留只要落在同一个地点，
      * 标题就一样。
      */
-    private fun StaySegmentEntity.displayTitle(places: List<PlaceSummary>): UiText {
+    private fun StaySpan.displayTitle(places: List<PlaceSummary>): UiText {
         val label =
             placeId?.let { id -> places.firstOrNull { it.place.id == id }?.place?.label }
         return if (label.isNullOrBlank()) UiText.Res(R.string.timeline_stay) else UiText.Raw(label)
@@ -680,7 +679,7 @@ class DayDetailViewModel(
      */
     private fun buildAccessibilitySummary(
         points: List<GeoPoint>,
-        stays: List<StaySegmentEntity>,
+        stays: List<StaySpan>,
         segmentCount: Int,
         edited: Boolean = false,
     ): List<UiText> {

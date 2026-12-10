@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.ActivityHours
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
@@ -13,13 +12,13 @@ import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.HourBucket
 import com.hmilyld.daytrail.domain.PlaceRanking
 import com.hmilyld.daytrail.domain.PlaceRef
-import com.hmilyld.daytrail.domain.PlaceStay
 import com.hmilyld.daytrail.domain.PlaceUsage
 import com.hmilyld.daytrail.domain.StatsDay
 import com.hmilyld.daytrail.domain.StatsPeriod
 import com.hmilyld.daytrail.domain.StatsRange
 import com.hmilyld.daytrail.domain.StatsRanges
 import com.hmilyld.daytrail.domain.StatsTrend
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrendSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -120,7 +119,7 @@ class StatsViewModel(
         val range: StatsRange,
         val days: List<DaySummary>,
         val previousDays: List<DaySummary>,
-        val stays: List<StaySegmentEntity>,
+        val stays: List<StaySpan>,
         val places: List<PlaceSummary>,
     )
 
@@ -130,17 +129,6 @@ class StatsViewModel(
             dateKey = key,
             distanceMeters = distanceMeters,
             pointCount = pointCount,
-        )
-    }
-
-    private fun StaySegmentEntity.toPlaceStay(): PlaceStay? {
-        val id = placeId ?: return null
-        val key = DayKeys.parse(dayKey) ?: return null
-        return PlaceStay(
-            placeId = id,
-            dayKey = key,
-            startMs = startMs,
-            endMs = endMs,
         )
     }
 

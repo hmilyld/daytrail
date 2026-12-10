@@ -11,7 +11,6 @@ import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
@@ -19,10 +18,10 @@ import com.hmilyld.daytrail.data.push.PushStore
 import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
-import com.hmilyld.daytrail.data.repo.toStaySegment
 import com.hmilyld.daytrail.data.repo.todayKey
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.StayMarkers
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackDisplay
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
@@ -185,7 +184,7 @@ class TodayViewModel(
         val lastFix: GeoPoint?,
         val day: DaySummary?,
         val points: List<TrackPointSample>,
-        val stays: List<StaySegmentEntity>,
+        val stays: List<StaySpan>,
     )
 
     private fun buildState(
@@ -224,7 +223,7 @@ class TodayViewModel(
             trackSegments =
                 TrackDisplay.segments(
                     points,
-                    stays.map { it.toStaySegment() },
+                    stays.map { it.toSegment() },
                     edit = edit,
                 ),
             stayMarkers = stayPlan.markers,
@@ -268,7 +267,7 @@ class TodayViewModel(
     }
 
     /** 停留的地点名。没命名过就返回 null，由界面显示「停留」。 */
-    private fun StaySegmentEntity.placeLabel(places: List<PlaceSummary>): String? =
+    private fun StaySpan.placeLabel(places: List<PlaceSummary>): String? =
         placeId?.let { id -> places.firstOrNull { it.place.id == id }?.place?.label }
 
     companion object {

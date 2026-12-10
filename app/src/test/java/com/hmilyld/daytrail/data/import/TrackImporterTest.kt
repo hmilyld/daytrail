@@ -4,16 +4,16 @@ import com.hmilyld.daytrail.core.CoordinateTransform
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.DayGapEntity
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toSample
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripSummary
@@ -314,14 +314,14 @@ class TrackImporterTest {
 
         override fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>> = error("not used")
 
-        override suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity> = error("not used")
+        override suspend fun staysOfDay(dayKey: DayKey): List<StaySpan> = error("not used")
 
-        override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> = error("not used")
+        override fun observeStays(dayKey: DayKey): Flow<List<StaySpan>> = error("not used")
 
         override fun observeStaysRange(
             from: DayKey,
             to: DayKey,
-        ): Flow<List<StaySegmentEntity>> = error("not used")
+        ): Flow<List<StaySpan>> = error("not used")
 
         override suspend fun pointSamples(
             from: DayKey,
@@ -331,11 +331,11 @@ class TrackImporterTest {
         override fun observePlaceVisits(
             placeId: Long,
             limit: Int,
-        ): Flow<List<StaySegmentEntity>> = error("not used")
+        ): Flow<List<StaySpan>> = error("not used")
 
-        override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = error("not used")
+        override suspend fun gapsOfDay(dayKey: DayKey): List<DayGap> = error("not used")
 
-        override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> = error("not used")
+        override fun observeGaps(dayKey: DayKey): Flow<List<DayGap>> = error("not used")
 
         override fun observeRange(
             from: DayKey,

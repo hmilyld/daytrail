@@ -3,13 +3,13 @@ package com.hmilyld.daytrail.data.repo
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.DayGapEntity
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripSummary
@@ -98,10 +98,10 @@ interface TrackRepository {
     fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>>
 
     /** 某天的停留段。 */
-    suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity>
+    suspend fun staysOfDay(dayKey: DayKey): List<StaySpan>
 
     /** 某天的停留段，可观察。今日页与单日详情用。 */
-    fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>>
+    fun observeStays(dayKey: DayKey): Flow<List<StaySpan>>
 
     /**
      * 日期区间内的停留段。
@@ -112,7 +112,7 @@ interface TrackRepository {
     fun observeStaysRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<StaySegmentEntity>>
+    ): Flow<List<StaySpan>>
 
     /**
      * 日期区间内的原始点，只包含时段分布需要的列，并带上记录时写入的 `day_key`。
@@ -133,13 +133,13 @@ interface TrackRepository {
     fun observePlaceVisits(
         placeId: Long,
         limit: Int,
-    ): Flow<List<StaySegmentEntity>>
+    ): Flow<List<StaySpan>>
 
     /** 某天的断点。 */
-    suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity>
+    suspend fun gapsOfDay(dayKey: DayKey): List<DayGap>
 
     /** 某天的断点，可观察。详情页实时刷新用。 */
-    fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>>
+    fun observeGaps(dayKey: DayKey): Flow<List<DayGap>>
 
     /** 日期区间内的汇总，月历用。 */
     fun observeRange(
