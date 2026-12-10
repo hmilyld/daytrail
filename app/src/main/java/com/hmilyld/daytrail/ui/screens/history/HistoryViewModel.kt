@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.history
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.DateLabels
@@ -32,6 +33,7 @@ data class DayCard(
 )
 
 /** 历史页状态。 */
+@Immutable
 data class HistoryUiState(
     val year: Int = 0,
     val month: Int = 0,

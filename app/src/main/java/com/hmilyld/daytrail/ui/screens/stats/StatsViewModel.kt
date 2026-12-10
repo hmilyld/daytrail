@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.stats
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.DayKeys
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 /** 统计页状态。 */
+@Immutable
 data class StatsUiState(
     val period: StatsPeriod = StatsPeriod.LAST_30,
     val loading: Boolean = true,

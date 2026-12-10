@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.today
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.R
@@ -29,12 +30,14 @@ import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.ui.UiText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,7 +51,15 @@ data class TodayStay(
     val minutes: Int,
 )
 
-/** 今日页的界面状态。 */
+/**
+ * 今日页的界面状态。
+ *
+ * 标 [Immutable] 是为了让 Compose 用 `equals` 判断能不能跳过重组。
+ * 这个类每次发射都是新实例，若被视为 unstable，强跳过模式退化为**实例相等**比较，
+ * 结果就是每来一个采样点整屏（含 900 行的地图卡与卡片流）重组一次。
+ * 这里所有字段都是 `val` + 不可变集合，标它是如实描述而不是许诺。
+ */
+@Immutable
 data class TodayUiState(
     val dayKey: DayKey,
     /** `11月19日 星期四`。 */
@@ -153,7 +164,12 @@ class TodayViewModel(
                         pushConfirm = config.confirmBeforeSend,
                     )
                 }
-            }.stateIn(
+            }
+            // buildState 跑的是整条画线管线（精度筛 → 毛刺修复 → 停留吸附 → 切段）
+            // 与 StayMarkers 聚合，一天几百个点。viewModelScope 默认是 Main.immediate，
+            // 不切走就会在每次采样点到达时占住主线程做纯计算。
+            .flowOn(Dispatchers.Default)
+            .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
                 // 首帧用墙钟现算，不必等流的第一次发射

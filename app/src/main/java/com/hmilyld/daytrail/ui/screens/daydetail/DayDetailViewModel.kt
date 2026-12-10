@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.daydetail
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.R
@@ -31,12 +32,14 @@ import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TrackVertex
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.ui.UiText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,6 +71,7 @@ data class TimelineEntry(
 )
 
 /** 单日详情状态。 */
+@Immutable
 data class DayDetailUiState(
     val dateKey: String = "",
     val title: String = "",
@@ -127,7 +131,9 @@ data class DayDetailUiState(
  *
  * 和 [DayDetailUiState] 分开：编辑期间数据侧每来一个新点都会重建 uiState，
  * 混在一起就得在每次重建时把编辑草稿抄一遍，很容易漏字段。
+ * 标 [Immutable] 的理由同 [DayDetailUiState]：让 Compose 用 `equals` 跳过重组。
  */
+@Immutable
 data class TrackEditUiState(
     val active: Boolean = false,
     /** 编辑中的折线（按断点分段）。 */
@@ -212,16 +218,21 @@ class DayDetailViewModel(
                     source to route
                 }.combine(repository.observeEdit(key)) { (source, route), edit ->
                     buildState(dateKey, source, route, edit)
-                }.collect { state ->
-                    // 构建出的状态是「数据侧」的，瞬时状态（正在补全、错误文案）要带过来，
-                    // 否则录制中每来一个点就会把「正在补全」刷掉。
-                    val transient = _uiState.value
-                    _uiState.value =
-                        state.copy(
-                            correctingRoute = transient.correctingRoute,
-                            routeError = transient.routeError,
-                        )
                 }
+                    // buildState 里有整条画线管线与时间轴排序，一天几百个点。
+                    // viewModelScope 默认 Main.immediate，不切走就会在每次数据变化时
+                    // 占住主线程做纯计算。
+                    .flowOn(Dispatchers.Default)
+                    .collect { state ->
+                        // 构建出的状态是「数据侧」的，瞬时状态（正在补全、错误文案）要带过来，
+                        // 否则录制中每来一个点就会把「正在补全」刷掉。
+                        val transient = _uiState.value
+                        _uiState.value =
+                            state.copy(
+                                correctingRoute = transient.correctingRoute,
+                                routeError = transient.routeError,
+                            )
+                    }
             }
     }
 

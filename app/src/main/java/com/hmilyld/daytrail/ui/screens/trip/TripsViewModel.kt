@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.trip
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.data.repo.TrackRepository
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.stateIn
  * [loading] 不能省：行程要按全部天与停留归并，数据量大时要跑一会儿；
  * 直接用空列表做初始值，用户会先看到「还没有行程」再看到列表（历史页同理）。
  */
+@Immutable
 data class TripsUiState(
     val trips: List<TripSummary> = emptyList(),
     val loading: Boolean = true,
