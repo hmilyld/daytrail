@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
+import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.HeatLevel
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
@@ -56,8 +57,8 @@ fun DayListRow(
                 .clickable(onClick = onClick)
                 .semantics(mergeDescendants = true) { contentDescription = spoken }
                 .heightIn(min = 64.dp)
-                .padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(vertical = TrailSpacing.snug),
+        verticalArrangement = Arrangement.spacedBy(TrailSpacing.tight),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -85,7 +86,7 @@ fun DayListRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier
-                        .padding(start = 2.dp, bottom = 1.dp)
+                        .padding(start = TrailSpacing.hairline, bottom = 1.dp)
                         .align(Alignment.Bottom),
             )
         }
@@ -125,5 +126,5 @@ fun HeatBar(
     }
 }
 
-/** 里程格式化：10 公里以内保留一位小数，之上取整。 */
-private fun formatKm(km: Double): String = if (km >= 10.0) "%.0f".format(km) else "%.1f".format(km)
+/** 里程格式化：统一走 [DistanceFormat]，避免列表与详情各写一套规则。 */
+private fun formatKm(km: Double): String = DistanceFormat.kilometers(km * 1000.0)

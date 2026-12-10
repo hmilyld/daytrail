@@ -6,7 +6,9 @@
 #   .\scripts\verify.ps1 -Quick     # 只跑 Debug 那组
 #   .\scripts\verify.ps1 -Install   # 校验后安装到已连接设备并启动
 #
-# 注意：AGP 9 起本地单元测试统一走 hostTests 模型，任务名不再带 debug/release 前缀。
+# 注意：AGP 9 默认只给 debug 变体创建 host test（本地单元测试），
+# Release 变体需要在 app/build.gradle.kts 的 androidComponents 里显式开启，
+# 因此下面的任务名仍然带 debug / release 前缀。
 param(
     [switch]$Quick,
     [switch]$Install

@@ -412,7 +412,7 @@ fun AutoBackupScreen(
                         Button(
                             onClick = ::runNow,
                             enabled = !running && config.treeUri != null,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.PlayArrow,

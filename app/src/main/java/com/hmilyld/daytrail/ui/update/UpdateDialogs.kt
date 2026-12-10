@@ -23,6 +23,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.update.UpdateInfo
+import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import java.util.Locale
 
@@ -57,7 +58,7 @@ fun UpdateDialogs(coordinator: UpdateCoordinator) {
         is UpdateUiState.Failed ->
             MessageDialog(
                 title = stringResource(R.string.update_failed_title),
-                body = current.message,
+                body = current.text.resolve(),
                 onDismiss = coordinator::dismiss,
             )
 

@@ -26,12 +26,12 @@ internal object GeoJsonImport {
     fun parse(raw: String): ParsedFile {
         val schema = JsonScan.intValueOf(raw, "schema")
         if (schema != null && schema > SUPPORTED_SCHEMA) {
-            throw ImportException("这个文件来自更新的版本（schema=$schema），请先升级应用")
+            throw ImportException(ImportFailure.NewerSchema(schema))
         }
 
         val features =
             JsonScan.elementsOfArray(raw, "features")
-                ?: throw ImportException("这不是有效的 GeoJSON：找不到 features 数组")
+                ?: throw ImportException(ImportFailure.NoFeatures)
 
         val days = LinkedHashMap<String, MutableList<RawPoint>>()
         var dropped = 0
@@ -40,7 +40,7 @@ internal object GeoJsonImport {
             val feature =
                 runCatching { json.parseToJsonElement(featureText) as? JsonObject }
                     .getOrNull()
-                    ?: throw ImportException("GeoJSON 里有一个 Feature 无法解析")
+                    ?: throw ImportException(ImportFailure.BrokenFeature)
 
             val properties = feature["properties"] as? JsonObject ?: return@forEach
             if (properties.string("kind") != "track") return@forEach
@@ -54,7 +54,7 @@ internal object GeoJsonImport {
                     ?: return@forEach
             val times =
                 properties["times"] as? JsonArray
-                    ?: throw ImportException("$dateKey 缺少 times，无法确定采样时间")
+                    ?: throw ImportException(ImportFailure.MissingTimes(dateKey))
             val accuracies = properties["accuracies"] as? JsonArray
 
             val bucket = days.getOrPut(dateKey) { mutableListOf() }

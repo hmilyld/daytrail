@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.places
+package com.hmilyld.daytrail.ui.screens.places
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -65,13 +65,14 @@ import com.amap.api.maps.model.MarkerOptions
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DateLabels
+import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.PlaceRole
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.domain.PlaceNeighbors
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TrailingChevron
@@ -288,7 +289,7 @@ fun PlaceDetailScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 48.dp),
+                                        .heightIn(min = TrailSpacing.minTouchTarget),
                                 contentPadding =
                                     PaddingValues(
                                         horizontal = TrailSpacing.sm,
@@ -465,11 +466,11 @@ private fun PlaceVisitsCard(
 
 @Composable
 private fun PlaceVisitRow(
-    visit: StaySegmentEntity,
+    visit: StaySpan,
     onOpenDay: (String) -> Unit,
 ) {
-    val date = runCatching { LocalDate.parse(visit.dayKey) }.getOrNull()
-    val dateLabel = date?.let(DateLabels::full) ?: visit.dayKey
+    val date = runCatching { LocalDate.parse(visit.dayKey.value) }.getOrNull()
+    val dateLabel = date?.let(DateLabels::full) ?: visit.dayKey.value
     val start = DateLabels.time(visit.startMs)
     val end = DateLabels.time(visit.endMs)
     val timeRange = stringResource(R.string.place_visits_time, start, end)
@@ -481,12 +482,12 @@ private fun PlaceVisitRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable { onOpenDay(visit.dayKey) }
+                .clickable { onOpenDay(visit.dayKey.value) }
                 .heightIn(min = 56.dp)
                 .clearAndSetSemantics {
                     contentDescription = spoken
                     onClick(label = openLabel) {
-                        onOpenDay(visit.dayKey)
+                        onOpenDay(visit.dayKey.value)
                         true
                     }
                 }.padding(vertical = TrailSpacing.sm),
@@ -656,21 +657,21 @@ private fun PlaceVisitsPreview() {
                     PlaceVisitsUiState(
                         visits =
                             listOf(
-                                StaySegmentEntity(
-                                    dayKey = "2026-12-09",
+                                StaySpan(
+                                    dayKey = DayKey("2026-12-09"),
                                     startMs = 0L,
                                     endMs = 33_840_000L,
-                                    latitude = 31.2304,
-                                    longitude = 121.4737,
+                                    point = GeoPoint(31.2304, 121.4737),
                                     radiusMeters = 80.0,
+                                    placeId = null,
                                 ),
-                                StaySegmentEntity(
-                                    dayKey = "2026-12-08",
+                                StaySpan(
+                                    dayKey = DayKey("2026-12-08"),
                                     startMs = 0L,
                                     endMs = 27_840_000L,
-                                    latitude = 31.2304,
-                                    longitude = 121.4737,
+                                    point = GeoPoint(31.2304, 121.4737),
                                     radiusMeters = 80.0,
+                                    placeId = null,
                                 ),
                             ),
                         canLoadMore = true,

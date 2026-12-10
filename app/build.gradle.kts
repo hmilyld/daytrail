@@ -174,6 +174,11 @@ android {
         // Compose 的 @Preview 与资源相关的单测需要编译后的 Android 资源
         unitTests.isIncludeAndroidResources = true
     }
+    sourceSets {
+        // MigrationTestHelper 从 assets 里读导出的 schema，路径必须与 ksp 的
+        // room.schemaLocation 一致，否则运行时找不到 5.json 这类历史版本。
+        getByName("androidTest").assets.srcDirs(files("$projectDir/schemas"))
+    }
 }
 
 /**
@@ -275,5 +280,6 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))
 }

@@ -39,6 +39,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
  * - v4：新增 diagnostic_event（诊断日志，只记决策不记坐标）
  * - v5：新增 track_edit（手动微调的折线，只影响显示）
  * - v6：place 新增 place_role（家 / 公司 / 无，用户自己标，重算不动它）
+ * - v7：给 track_point(ts) 与 stay_segment(place_id) 补索引，只加索引不动数据
  */
 @Database(
     entities = [
@@ -52,7 +53,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
         TrackEditEntity::class,
     ],
     // 必须与 companion 里的 DB_VERSION 保持一致（KSP 不认类内 const 作为注解实参）。
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class DayTrailDatabase : RoomDatabase() {
@@ -84,7 +85,7 @@ abstract class DayTrailDatabase : RoomDatabase() {
     companion object {
         /** 备份模块要知道库文件名与版本才能校验/替换，但这里不能改 schema。 */
         internal const val NAME = "daytrail.db"
-        internal const val DB_VERSION = 6
+        internal const val DB_VERSION = 7
 
         /** v1 → v2：只加一张表，不动已有数据。 */
         private val MIGRATION_1_2 =
@@ -155,8 +156,24 @@ abstract class DayTrailDatabase : RoomDatabase() {
                 }
             }
 
-        /** v5 → v6：地点加一个「家 / 公司 / 无」的固定角色。只加列，不动已有数据。 */
-        private val MIGRATION_5_6 =
+        /**
+         * v5 → v6：地点加一个「家 / 公司 / 无」的固定角色。只加列，不动已有数据。
+         *
+         * 注意这里的不一致：迁移给 `place_role` 带了 **DEFAULT 'NONE'**，
+         * 而 `PlaceEntity.role` 没有 `@ColumnInfo(defaultValue = ...)`、
+         * 导出的 6.json 里这一列也不带默认值。
+         *
+         * **Room 2.8.5 接受这种不一致**，不需要重建表来抹平：
+         * `MigrationTest` 用 `runMigrationsAndValidate(validate = true)` 跑通（API 35），
+         * 另有探针确认 `PRAGMA table_info` 里 `dflt_value` 确实是 `'NONE'`。
+         * 2026-12 的审计曾据 `TableInfoKt.equalsCommon` 的字节码推断这里会抛
+         * 「Migration didn't properly handle」（见 `docs/audit-2026-12.md` 的 D1），
+         * 该推断已被这两条实测证伪。
+         *
+         * 所以：**保持 ALTER 形式**。为了「列定义完全一致」去重建整张表，
+         * 是在数据路径上承担一次没有收益的风险。
+         */
+        internal val MIGRATION_5_6: Migration =
             object : Migration(5, 6) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     // SQLite 的 ADD COLUMN 在 NOT NULL 时必须带默认值
@@ -166,15 +183,44 @@ abstract class DayTrailDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v6 → v7：补两个索引。**只加索引，不动表结构与数据**。
+         *
+         * - `track_point(ts)`：`lastPoint()` 按 ts 倒序取一条，十万行的库上不建索引就是全表扫
+         * - `stay_segment(place_id)`：地点详情的到访列表、合并时的改判都按它查
+         *
+         * 索引名必须与 Room 按列推导的名字一致（`index_<表>_<列>`），
+         * 否则 `onValidateSchema` 会报「找不到期望的索引」。
+         */
+        internal val MIGRATION_6_7: Migration =
+            object : Migration(6, 7) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_track_point_ts` " +
+                            "ON `track_point` (`ts`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_stay_segment_place_id` " +
+                            "ON `stay_segment` (`place_id`)",
+                    )
+                }
+            }
+
+        /** 迁移清单。迁移测试要单独引用，因此不再写死在 [create] 里。 */
+        internal val MIGRATIONS: Array<Migration> =
+            arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+            )
+
         fun create(context: Context): DayTrailDatabase =
             Room
                 .databaseBuilder(context.applicationContext, DayTrailDatabase::class.java, NAME)
-                .addMigrations(
-                    MIGRATION_1_2,
-                    MIGRATION_2_3,
-                    MIGRATION_3_4,
-                    MIGRATION_4_5,
-                    MIGRATION_5_6,
-                ).build()
+                .addMigrations(*MIGRATIONS)
+                .build()
     }
 }

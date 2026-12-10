@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.daydetail
+package com.hmilyld.daytrail.ui.screens.daydetail
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.amap.api.maps.AMap
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
+import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.domain.PlaybackFrame
 import com.hmilyld.daytrail.domain.TrackPlayback
@@ -88,8 +89,6 @@ import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.isActive
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * 单日详情：地图 + 时间轴。
@@ -192,12 +191,7 @@ private fun DayDetailContent(
     val currentTime =
         remember(frame.value?.tsMs) {
             val ts = frame.value?.tsMs
-            if (ts == null) {
-                ""
-            } else {
-                val time = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalTime()
-                "%02d:%02d".format(time.hour, time.minute)
-            }
+            if (ts == null) "" else DateLabels.time(ts)
         }
 
     // 只有时间轴本身变化时才重置指针。逐帧推进直接写在时钟循环里，
@@ -630,7 +624,11 @@ private fun TrackMapPane(
                     Text(
                         text = state.title,
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = TrailSpacing.md, vertical = 6.dp),
+                        modifier =
+                            Modifier.padding(
+                                horizontal = TrailSpacing.md,
+                                vertical = TrailSpacing.tight,
+                            ),
                     )
                 }
             }
@@ -981,7 +979,7 @@ private fun TrackActionRow(
         TextButton(
             onClick = onAction,
             enabled = enabled,
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
         ) {
             Text(actionLabel)
         }

@@ -142,8 +142,9 @@ class TrackRecorder(
         val days = pendingDayKeys.toSet()
 
         withContext(NonCancellable) {
-            repository.appendPoints(batch)
-            days.forEach { dayKey -> repository.recomputeDay(dayKey) }
+            // 写点与重算在同一个事务里（见 TrackRepository.appendAndRecompute）：
+            // 停留段是「先删后插」，分开做会让观察者看到空时间轴。
+            repository.appendAndRecompute(batch, days)
         }
 
         buffer.clear()

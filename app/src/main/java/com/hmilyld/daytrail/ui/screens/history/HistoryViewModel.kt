@@ -1,13 +1,14 @@
 package com.hmilyld.daytrail.ui.screens.history
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.DistanceFormat
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.ui.screens.trip.TripsUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ data class DayCard(
 )
 
 /** 历史页状态。 */
+@Immutable
 data class HistoryUiState(
     val year: Int = 0,
     val month: Int = 0,
@@ -135,7 +137,7 @@ class HistoryViewModel(
     }
 
     private fun buildState(
-        rows: List<TrackDayEntity>,
+        rows: List<DaySummary>,
         month: YearMonth,
     ): HistoryUiState {
         val byKey = rows.associateBy { it.dateKey }

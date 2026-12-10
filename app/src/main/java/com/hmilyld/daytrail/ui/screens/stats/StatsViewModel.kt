@@ -1,24 +1,24 @@
 package com.hmilyld.daytrail.ui.screens.stats
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.ActivityHours
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.HourBucket
 import com.hmilyld.daytrail.domain.PlaceRanking
 import com.hmilyld.daytrail.domain.PlaceRef
-import com.hmilyld.daytrail.domain.PlaceStay
 import com.hmilyld.daytrail.domain.PlaceUsage
 import com.hmilyld.daytrail.domain.StatsDay
 import com.hmilyld.daytrail.domain.StatsPeriod
 import com.hmilyld.daytrail.domain.StatsRange
 import com.hmilyld.daytrail.domain.StatsRanges
 import com.hmilyld.daytrail.domain.StatsTrend
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrendSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 /** 统计页状态。 */
+@Immutable
 data class StatsUiState(
     val period: StatsPeriod = StatsPeriod.LAST_30,
     val loading: Boolean = true,
@@ -116,29 +117,18 @@ class StatsViewModel(
 
     private data class StatsInputs(
         val range: StatsRange,
-        val days: List<TrackDayEntity>,
-        val previousDays: List<TrackDayEntity>,
-        val stays: List<StaySegmentEntity>,
+        val days: List<DaySummary>,
+        val previousDays: List<DaySummary>,
+        val stays: List<StaySpan>,
         val places: List<PlaceSummary>,
     )
 
-    private fun TrackDayEntity.toStatsDay(): StatsDay? {
+    private fun DaySummary.toStatsDay(): StatsDay? {
         val key = DayKeys.parse(dateKey) ?: return null
         return StatsDay(
             dateKey = key,
             distanceMeters = distanceMeters,
             pointCount = pointCount,
-        )
-    }
-
-    private fun StaySegmentEntity.toPlaceStay(): PlaceStay? {
-        val id = placeId ?: return null
-        val key = DayKeys.parse(dayKey) ?: return null
-        return PlaceStay(
-            placeId = id,
-            dayKey = key,
-            startMs = startMs,
-            endMs = endMs,
         )
     }
 

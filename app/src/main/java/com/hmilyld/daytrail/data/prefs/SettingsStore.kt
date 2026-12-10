@@ -15,15 +15,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** 采样档位。省电档是默认值，符合产品的「省电第一」取向。 */
+/**
+ * 采样档位。省电档是默认值，符合产品的「省电第一」取向。
+ *
+ * 括号里的间隔是给用户看的近似值；**唯一真值是 [com.hmilyld.daytrail.location.SamplingPreset]**，
+ * 改档位请先改那里，再同步这里与 `strings.xml` 的 `settings_tier_*`。
+ */
 enum class SamplingTier {
-    /** 静止 10 分 / 步行 3 分 / 驾车 1 分 */
+    /** 驾车 1 分 / 移动 2 分 / 静止 10 分 */
     POWER_SAVER,
 
-    /** 静止 5 分 / 步行 90 秒 / 驾车 45 秒 */
+    /** 驾车 1 分 / 移动 1 分 / 静止 5 分 */
     BALANCED,
 
-    /** 静止 2 分 / 步行 30 秒 / 驾车 15 秒 */
+    /** 驾车与移动 30 秒 / 静止 2 分 */
     HIGH_ACCURACY,
 }
 

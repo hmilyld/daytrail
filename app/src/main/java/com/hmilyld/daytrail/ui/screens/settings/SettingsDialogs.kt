@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.settings
+package com.hmilyld.daytrail.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -151,7 +151,7 @@ internal fun ExportDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(TrailSpacing.roomy))
                 Text(
                     text = stringResource(R.string.export_range),
                     style = MaterialTheme.typography.labelLarge,
@@ -173,7 +173,7 @@ internal fun ExportDialog(
                 }
 
                 if (option == ExportRangeOption.CUSTOM) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(TrailSpacing.snug))
                     Row(horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm)) {
                         OutlinedButton(
                             onClick = { pickingStart = true },

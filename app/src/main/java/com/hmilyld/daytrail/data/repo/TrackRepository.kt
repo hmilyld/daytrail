@@ -3,14 +3,15 @@ package com.hmilyld.daytrail.data.repo
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.DayGapEntity
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DayGap
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 
@@ -39,6 +40,24 @@ interface TrackRepository {
     suspend fun appendPoints(points: List<TrackPointEntity>): Int
 
     /**
+     * 批量写入原始点，并在**同一个事务**里重算受影响的每一天。
+     *
+     * 为什么不能拆成 `appendPoints` + 逐天 `recomputeDay`：
+     * `recomputeDay` 是「先删停留段与断点、再全量重写」，两步之间若不在同一事务里，
+     * 任何观察者都可能读到一个「停留已清空、尚未写回」的中间态——
+     * 今日页的时间轴会短暂变空，进程此时被杀则当天停留段丢失。
+     *
+     * 返回实际插入条数；为 0（全是重复点）时**跳过重算**：
+     * `recomputeDay` 是纯函数，没有新点就不会产出不同的结果。
+     *
+     * @param dayKeys 这一批点涉及的日期。调用方在入缓冲时算好，见 `TrackRecorder`。
+     */
+    suspend fun appendAndRecompute(
+        points: List<TrackPointEntity>,
+        dayKeys: Set<DayKey>,
+    ): Int
+
+    /**
      * 批量导入若干天。
      *
      * **原子性**：所有批次在同一个事务里写入并重算，任一天失败整体回滚，
@@ -57,11 +76,17 @@ interface TrackRepository {
 
     // ---- 读取 ----
 
-    /** 某天的汇总。 */
-    fun observeDay(dayKey: DayKey): Flow<TrackDayEntity?>
+    /** 某天的汇总。返回的是界面模型，不是 Room 实体。 */
+    fun observeDay(dayKey: DayKey): Flow<DaySummary?>
 
-    /** 某天全部原始点，按时间升序。 */
-    suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity>
+    /**
+     * 某天全部原始点，按时间升序。返回领域采样点，不是 Room 行。
+     *
+     * 只带时间戳、坐标、精度——那是画线、回放、纠偏、导出需要的全部。
+     * `is_mock` / `speed` / `bearing` / 同步字段属于存储细节，
+     * 需要它们的只有记录服务（见 [lastPoint]）。
+     */
+    suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointSample>
 
     /**
      * 观察某天的原始点，录制中实时绘制轨迹用。
@@ -70,13 +95,13 @@ interface TrackRepository {
      * 若不提供这个流，ViewModel 只能拿到一次快照，
      * 录制过程中地图上不会出现新的轨迹。
      */
-    fun observePoints(dayKey: DayKey): Flow<List<TrackPointEntity>>
+    fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>>
 
     /** 某天的停留段。 */
-    suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity>
+    suspend fun staysOfDay(dayKey: DayKey): List<StaySpan>
 
     /** 某天的停留段，可观察。今日页与单日详情用。 */
-    fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>>
+    fun observeStays(dayKey: DayKey): Flow<List<StaySpan>>
 
     /**
      * 日期区间内的停留段。
@@ -87,7 +112,7 @@ interface TrackRepository {
     fun observeStaysRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<StaySegmentEntity>>
+    ): Flow<List<StaySpan>>
 
     /**
      * 日期区间内的原始点，只包含时段分布需要的列，并带上记录时写入的 `day_key`。
@@ -108,22 +133,22 @@ interface TrackRepository {
     fun observePlaceVisits(
         placeId: Long,
         limit: Int,
-    ): Flow<List<StaySegmentEntity>>
+    ): Flow<List<StaySpan>>
 
     /** 某天的断点。 */
-    suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity>
+    suspend fun gapsOfDay(dayKey: DayKey): List<DayGap>
 
     /** 某天的断点，可观察。详情页实时刷新用。 */
-    fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>>
+    fun observeGaps(dayKey: DayKey): Flow<List<DayGap>>
 
     /** 日期区间内的汇总，月历用。 */
     fun observeRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<TrackDayEntity>>
+    ): Flow<List<DaySummary>>
 
     /** 有记录的全部日期，倒序。 */
-    fun observeDaysWithData(): Flow<List<TrackDayEntity>>
+    fun observeDaysWithData(): Flow<List<DaySummary>>
 
     /**
      * 观察自动归并出的多日行程，按起始日倒序。
@@ -137,7 +162,13 @@ interface TrackRepository {
     /** 今日页实时点数。 */
     fun observePointCount(dayKey: DayKey): Flow<Int>
 
-    /** 全局最后一个点，跨天接续用。 */
+    /**
+     * 全局最后一个点，跨天接续用。
+     *
+     * **这一处仍然返回实体**：记录服务要拿 `speed` / `bearing` / `isMock`
+     * 恢复过滤器与节奏判定的上下文，这些字段不属于界面需要的数据。
+     * 换成领域模型会逼着采样链路多一次往返，得不偿失。
+     */
     suspend fun lastPoint(): TrackPointEntity?
 
     // ---- 地点 ----

@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.components
+package com.hmilyld.daytrail.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +51,13 @@ fun SectionCard(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = 14.dp)) {
+        Column(
+            modifier =
+                Modifier.padding(
+                    horizontal = TrailSpacing.lg,
+                    vertical = TrailSpacing.roomy,
+                ),
+        ) {
             if (title != null || actionLabel != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -113,7 +119,7 @@ fun MetricRow(
                 ) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.hairline),
                     ) {
                         Text(
                             text = metric.value,
@@ -134,7 +140,7 @@ fun MetricRow(
                         text = metric.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = TrailSpacing.hairline),
                     )
                 }
             }
@@ -198,8 +204,8 @@ fun CalloutBanner(
                 Modifier.padding(
                     start = TrailSpacing.md,
                     end = TrailSpacing.sm,
-                    top = 10.dp,
-                    bottom = 10.dp,
+                    top = TrailSpacing.snug,
+                    bottom = TrailSpacing.snug,
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm),

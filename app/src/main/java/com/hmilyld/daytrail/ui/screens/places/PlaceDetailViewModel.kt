@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.PlaceNeighbors
+import com.hmilyld.daytrail.domain.StaySpan
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -38,7 +38,7 @@ data class PlaceMergeTarget(
  * `loading` 用来避免第一次查询返回前把「还没有到访记录」闪给用户看。
  */
 data class PlaceVisitsUiState(
-    val visits: List<StaySegmentEntity> = emptyList(),
+    val visits: List<StaySpan> = emptyList(),
     val canLoadMore: Boolean = false,
     val loading: Boolean = true,
 )

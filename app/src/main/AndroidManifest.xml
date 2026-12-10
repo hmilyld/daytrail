@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 网络：高德地图瓦片与定位 -->
+    <!--
+        网络：高德地图瓦片，以及按需的轨迹纠偏 / 地点名反查（都只在用户触发时联网）。
+
+        ACCESS_WIFI_STATE / CHANGE_WIFI_STATE 属于高德地图 SDK：
+        `3dmap-10.0.600.jar` 里有 3 个类引用 WifiManager / WIFI_SERVICE，
+        其中 2 个还引用了 setWifiEnabled / startScan。
+        它们**不是本应用的功能**（见 `NetworkWatcher`：只被动收默认网络回调，从不扫描）。
+        删之前请先确认 SDK 的新版本是否还需要，否则地图可能拿不到网络状态。
+    -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

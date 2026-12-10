@@ -59,8 +59,10 @@ jobs:
             "build-tools;37.0.0" \
             "platform-tools"
 
-      # 与 scripts/verify.ps1 等价：格式化、Debug 构建与单测、两套 lint、
-      # Release 单测（R8 开启后行为是否一致）
+      # 与 scripts/verify.ps1 等价：格式化、Debug/Release 构建、两套单测与 lint。
+      # assembleRelease 不能省：R8 与 proguard-rules（高德 SDK、kotlinx.serialization）
+      # 只在 release 构建里生效，缺了它 CI 全绿也可能发布一个启动即崩的包。
+      # 没有 keystore.properties 时产出的是未签名包，够用来验证 R8。
       - name: Verify
         run: >
           ./gradlew
@@ -68,6 +70,7 @@ jobs:
           :app:assembleDebug
           :app:testDebugUnitTest
           :app:lintDebug
+          :app:assembleRelease
           :app:testReleaseUnitTest
           :app:lintRelease
           --stacktrace

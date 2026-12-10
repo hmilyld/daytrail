@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.today
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.R
@@ -10,9 +11,6 @@ import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
-import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
@@ -20,21 +18,24 @@ import com.hmilyld.daytrail.data.push.PushStore
 import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
-import com.hmilyld.daytrail.data.repo.toStaySegment
 import com.hmilyld.daytrail.data.repo.todayKey
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.StayMarkers
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackDisplay
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.ui.UiText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,7 +49,15 @@ data class TodayStay(
     val minutes: Int,
 )
 
-/** 今日页的界面状态。 */
+/**
+ * 今日页的界面状态。
+ *
+ * 标 [Immutable] 是为了让 Compose 用 `equals` 判断能不能跳过重组。
+ * 这个类每次发射都是新实例，若被视为 unstable，强跳过模式退化为**实例相等**比较，
+ * 结果就是每来一个采样点整屏（含 900 行的地图卡与卡片流）重组一次。
+ * 这里所有字段都是 `val` + 不可变集合，标它是如实描述而不是许诺。
+ */
+@Immutable
 data class TodayUiState(
     val dayKey: DayKey,
     /** `11月19日 星期四`。 */
@@ -153,7 +162,12 @@ class TodayViewModel(
                         pushConfirm = config.confirmBeforeSend,
                     )
                 }
-            }.stateIn(
+            }
+            // buildState 跑的是整条画线管线（精度筛 → 毛刺修复 → 停留吸附 → 切段）
+            // 与 StayMarkers 聚合，一天几百个点。viewModelScope 默认是 Main.immediate，
+            // 不切走就会在每次采样点到达时占住主线程做纯计算。
+            .flowOn(Dispatchers.Default)
+            .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
                 // 首帧用墙钟现算，不必等流的第一次发射
@@ -168,9 +182,9 @@ class TodayViewModel(
     private data class TodaySource(
         val state: RecordingState,
         val lastFix: GeoPoint?,
-        val day: TrackDayEntity?,
-        val points: List<TrackPointEntity>,
-        val stays: List<StaySegmentEntity>,
+        val day: DaySummary?,
+        val points: List<TrackPointSample>,
+        val stays: List<StaySpan>,
     )
 
     private fun buildState(
@@ -208,14 +222,8 @@ class TodayViewModel(
             // 手动微调优先级最高：单日详情里改过的线，回到今日页也得是同一个形状。
             trackSegments =
                 TrackDisplay.segments(
-                    points.map { entity ->
-                        TrackPointSample(
-                            timestampMs = entity.timestampMs,
-                            point = GeoPoint(entity.latitude, entity.longitude),
-                            accuracyMeters = entity.accuracyMeters,
-                        )
-                    },
-                    stays.map { it.toStaySegment() },
+                    points,
+                    stays.map { it.toSegment() },
                     edit = edit,
                 ),
             stayMarkers = stayPlan.markers,
@@ -259,7 +267,7 @@ class TodayViewModel(
     }
 
     /** 停留的地点名。没命名过就返回 null，由界面显示「停留」。 */
-    private fun StaySegmentEntity.placeLabel(places: List<PlaceSummary>): String? =
+    private fun StaySpan.placeLabel(places: List<PlaceSummary>): String? =
         placeId?.let { id -> places.firstOrNull { it.place.id == id }?.place?.label }
 
     companion object {

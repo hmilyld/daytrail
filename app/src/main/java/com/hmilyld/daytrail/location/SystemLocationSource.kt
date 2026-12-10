@@ -27,6 +27,19 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * 系统 `LocationManager` 不依赖高德原生库，任何架构都能工作。
  * 真机上它同样有价值：高德定位异常时兜底，避免整天采不到点。
+ *
+ * ## 权限契约
+ *
+ * 本类**既不申请也不检查**定位权限。缺少 `ACCESS_FINE_LOCATION` 时，
+ * 系统会在 `requestLocationUpdates` / `getLastKnownLocation` 里抛 `SecurityException`，
+ * 因此调用方必须先过 `Permissions.hasAnyLocation`——
+ * `RecordingService.currentIssue()` 与 `PushCoordinator` 都这么做。
+ *
+ * 类内每一次注册都单独包了 `runCatching`，所以权限被中途回收也只是「这一轮拿不到点」，
+ * 不会抛到采集循环、更不会停掉记录。
+ *
+ * 下面六处 `@SuppressLint("MissingPermission")` 都是这个契约的结果：
+ * lint 看不到跨类的约定，只能就地抑制；**改任何一处注册逻辑时请先读这一段**。
  */
 class SystemLocationSource(
     private val context: Context,
@@ -153,12 +166,18 @@ class SystemLocationSource(
                 // 早上在户外开始记录，下午到了公司就再也拿不到点。
                 // 所以这不是「开局判一次」，而是持续盯着——连续两个间隔都没有
                 // 回调，就补注册网络定位；补上之后本次订阅不再重复注册。
+                //
+                // 等待方式必须是「一次睡到够静默为止」，不能每 60 秒轮询一次：
+                // 轮询在整夜休眠期间会每小时醒来 60 次，与「1 小时一次心跳」的设计相悖。
                 launch {
                     val fallbackAfter = maxOf(intervalMs * 2, MIN_FALLBACK_AFTER_MS)
                     while (isActive) {
-                        delay(FALLBACK_CHECK_MS)
                         val silentMs = System.currentTimeMillis() - lastDeliveryAtMs
-                        if (silentMs < fallbackAfter) continue
+                        val remainingMs = fallbackAfter - silentMs
+                        if (remainingMs > 0) {
+                            delay(remainingMs)
+                            continue
+                        }
                         if (LocationManager.NETWORK_PROVIDER in registered) break
                         Log.d(TAG, "GPS 已 ${silentMs / 1000}s 没有回调，补注册网络定位")
                         register(listOf(LocationManager.NETWORK_PROVIDER))
@@ -347,8 +366,5 @@ class SystemLocationSource(
 
         /** 补注册网络定位前的等待下限。驾车档间隔只有 1 分钟，不能等太久。 */
         const val MIN_FALLBACK_AFTER_MS = 4 * 60_000L
-
-        /** 检查「GPS 是否已经不再回调」的频率。 */
-        const val FALLBACK_CHECK_MS = 60_000L
     }
 }

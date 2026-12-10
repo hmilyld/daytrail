@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.location
+package com.hmilyld.daytrail.location
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,26 +15,16 @@ import com.hmilyld.daytrail.DayTrailApplication
 import com.hmilyld.daytrail.MainActivity
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.GeoPoint
-import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.repo.todayKey
-import com.hmilyld.daytrail.domain.PlaceResolver
 import com.hmilyld.daytrail.permission.Permissions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.retryWhen
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -65,19 +55,86 @@ class RecordingService : Service() {
 
     private var loopJob: Job? = null
     private var tierJob: Job? = null
-    private var watchdogJob: Job? = null
     private var placesJob: Job? = null
     private var sleepSettingJob: Job? = null
     private var motionJob: Job? = null
-    private var networkJob: Job? = null
 
     /** 显著运动触发器。设备没有该传感器时只能靠每小时心跳兜底。 */
     private val motionGate by lazy { MotionGate(this) }
 
+    /**
+     * 定位结果的编排（转坐标系、过滤、节奏判定）。
+     *
+     * `recorder` 在 [onCreate] 里才赋值，所以这里必须 lazy：
+     * 第一次使用发生在开始记录之后，那时 [recorder] 一定已经就绪。
+     */
+    private val processor by lazy { FixProcessor(recorder, tempo) { knownPlaces } }
+
+    /**
+     * 采样循环：一条常驻订阅，档位变了才重新注册。
+     *
+     * 循环本体在 [SamplingLoop] 里（可单测）；这里只把 Service 侧的依赖接进去。
+     * 每次开始记录时重建——它的 `isRunning` 同时也是「是否正在记录」的判据。
+     */
+    private var samplingLoop: SamplingLoop? = null
+
+    /**
+     * 看门狗：权限/开关的持续检查，以及「很久没有新点位」的提示。
+     *
+     * 判定与节拍在 [RecordingWatchdog] 里（可单测）；这里只负责把结果落到
+     * 界面状态与通知上。与 [samplingLoop] 同生命周期。
+     */
+    private var watchdog: RecordingWatchdog? = null
+
+    private fun newSamplingLoop(): SamplingLoop =
+        SamplingLoop(
+            source = systemSource,
+            scope = scope,
+            nextIntervalMs = { tempo.intervalMs },
+            onFix = { onFix(it) },
+            onSubscribeFailure = { error ->
+                log("subscribe", "定位订阅中断：${error.message}")
+            },
+        )
+
+    private fun newWatchdog(): RecordingWatchdog =
+        RecordingWatchdog(
+            scope = scope,
+            probeIssue = { currentIssue() },
+            reportedIssue = { appContainer.recordingState.locationIssue.value },
+            silentMs = { System.currentTimeMillis() - lastFixAtMs },
+            sleeping = { tempo.tier == TempoTier.SLEEP },
+            onIssueChanged = { issue ->
+                appContainer.recordingState.setLocationIssue(issue)
+                log("issue", issue?.name ?: "已恢复")
+                if (issue != null) notify(getString(R.string.record_location_failed))
+            },
+            onSilence = { decision ->
+                appContainer.recordingState.setFixStale(decision.markStale)
+                if (decision.switchNotice) {
+                    notify(getString(R.string.record_waiting_location))
+                }
+            },
+        )
+
     /** 默认网络变化（WiFi ↔ 蜂窝）。用作「可能离开某栋楼」的免费线索。 */
     private val networkWatcher by lazy { NetworkWatcher(this) }
 
-    private var lastNetworkProbeAtMs = 0L
+    /**
+     * 网络切换探针。三个护栏与判定在 [NetworkProbe] 里（可单测），
+     * 这里只负责把 Service 侧的依赖接进去。
+     */
+    private var networkProbe: NetworkProbe? = null
+
+    private fun newNetworkProbe(): NetworkProbe =
+        NetworkProbe(
+            source = systemSource,
+            tempo = tempo,
+            knownPlaces = { knownPlaces },
+            onFix = { onFix(it) },
+            onSettled = { finishProbe() },
+            log = ::log,
+        )
 
     /**
      * 已知地点（家、公司）的坐标。
@@ -87,12 +144,6 @@ class RecordingService : Service() {
      */
     @Volatile
     private var knownPlaces: List<GeoPoint> = emptyList()
-
-    /**
-     * 当前订阅用的间隔。值变化时 [flatMapLatest] 会重新注册，
-     * 同值不会重复注册——这是「只注册一次」的关键。
-     */
-    private val sampleInterval = MutableStateFlow(0L)
 
     /** 上一次拿到位置的时间（wall clock）。用于判断是否长时间没有回调。 */
     private var lastFixAtMs = 0L
@@ -133,7 +184,10 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // 从最近任务划掉不应中断记录，保持服务存活
+        // 从最近任务划掉不应中断记录（stopWithTask="false"）。
+        // 但这是进程被系统清理前我们唯一还能拿到的回调：把缓冲落盘，
+        // 缩小「最多 20 个点只在内存里」的窗口。
+        scope.launch { runCatching { recorder.flush() } }
         super.onTaskRemoved(rootIntent)
     }
 
@@ -149,7 +203,9 @@ class RecordingService : Service() {
     // ---- 记录控制 ----
 
     private fun startRecording() {
-        if (loopJob?.isActive == true) return
+        // 判据是「采样循环是否在跑」：loopJob 只负责接线，函数体执行完就结束了，
+        // 拿它判断会把「记录中」误判成「未记录」。
+        if (samplingLoop?.isRunning == true) return
 
         // 新会话：清掉上一次的异常状态
         tempo.reset()
@@ -176,6 +232,14 @@ class RecordingService : Service() {
             return
         }
 
+        // 组件必须在下面被启动之前创建。上一次会话的实例已由 cancelJobs 停掉并置空。
+        // 用局部变量启动而不是 `samplingLoop?.start()`：后者在漏赋值时会静默变成
+        // no-op（整条记录链路不采点），而这一行编译期就不可能为空。
+        val loop = newSamplingLoop()
+        val dog = newWatchdog()
+        samplingLoop = loop
+        watchdog = dog
+
         loopJob =
             scope.launch {
                 // 档位必须在循环开始前读：早期实现写死了 POWER_SAVER，
@@ -183,7 +247,6 @@ class RecordingService : Service() {
                 applyTier(appContainer.settingsStore.samplingTier.first())
                 // 记住「用户想记录」这件事，开机时据此提示恢复（不自动启动）
                 appContainer.settingsStore.setRecordingIntent(true)
-                sampleInterval.value = tempo.intervalMs
                 observeTierChanges()
                 observePlaces()
                 observeAutoSleep()
@@ -192,7 +255,8 @@ class RecordingService : Service() {
 
                 recorder.restoreLastPoint()
                 recorder.startAutoFlush()
-                runSamplingLoop()
+                loop.start()
+                dog.start()
             }
     }
 
@@ -207,9 +271,8 @@ class RecordingService : Service() {
         if (tempo.preset == next) return
         Log.d(TAG, "采样档位切换为 $next")
         tempo.preset = next
-        if (loopJob?.isActive == true) {
-            sampleInterval.value = tempo.intervalMs
-        }
+        // 只换参数、不重建对象：降档计时必须保住（见上）。
+        samplingLoop?.refresh()
     }
 
     /** 录制过程中改档位也要生效，不必等下一次开始记录。 */
@@ -277,11 +340,11 @@ class RecordingService : Service() {
                     val wasSleeping = tier == TempoTier.SLEEP
                     tempo.wake(System.currentTimeMillis())
                     if (wasSleeping) appContainer.recordingState.setSleeping(false)
-                    sampleInterval.value = tempo.intervalMs
+                    samplingLoop?.refresh()
                     systemSource
                         .requestOnce(highAccuracy = true, timeoutMs = WAKE_FIX_TIMEOUT_MS)
                         ?.let { onFix(it) }
-                    sampleInterval.value = tempo.intervalMs
+                    samplingLoop?.refresh()
                 }
             }
     }
@@ -289,77 +352,17 @@ class RecordingService : Service() {
     /**
      * 网络切换探测。
      *
-     * WiFi 掉≠出门（电梯口、楼下都会掉），所以这里只做一次定位：
-     * 人还在原地就开 15 分钟守候窗口（按静止档采、不许睡），真离开了才切 2 分钟档。
-     *
-     * 两个护栏：新网络稳定 60 秒才探（过滤电梯里反复掉线），5 分钟内最多探一次。
+     * 三个护栏（稳定 60 秒才探、5 分钟内最多一次、只在静止/休眠档才探）与
+     * 「还在原地只开守候窗口、真离开了才唤醒」的判定都在 [NetworkProbe] 里；
+     * 这里只把 Service 侧的依赖接进去。
      */
     private fun observeNetwork() {
-        networkJob?.cancel()
-        networkJob =
-            scope.launch {
-                networkWatcher.events().collect { transport ->
-                    delay(NETWORK_SETTLE_MS)
-                    if (networkWatcher.current() != transport) return@collect
-
-                    val now = System.currentTimeMillis()
-                    if (now - lastNetworkProbeAtMs < NETWORK_PROBE_COOLDOWN_MS) return@collect
-                    if (tempo.tier != TempoTier.STILL && tempo.tier != TempoTier.SLEEP) {
-                        return@collect
-                    }
-
-                    lastNetworkProbeAtMs = now
-                    log("network", "网络切换为 $transport")
-                    probeAfterNetworkChange()
-                }
-            }
-    }
-
-    /** 网络切换后取一个点，判断是不是真的离开了。 */
-    private suspend fun probeAfterNetworkChange() {
-        val fix =
-            systemSource.requestOnce(
-                highAccuracy = true,
-                timeoutMs = NETWORK_PROBE_TIMEOUT_MS,
-            )
-
-        if (fix == null) {
-            // 电梯、地库拿不到位置：不确定，先别睡，等下一次采样判断
-            Log.d(TAG, "网络切换探针失败，进入守候窗口")
-            log("probe", "探针失败，进入守候窗口")
-            enterWatchWindow()
-            return
-        }
-
-        onFix(fix)
-
-        val point = fix.toGcj02()
-        val nearest = knownPlaces.minOfOrNull { place -> distanceMeters(place, point) }
-        val distanceText = nearest?.toInt()?.toString() ?: "未知"
-
-        when (PlaceProbe.decide(nearest)) {
-            ProbeAction.WATCH -> {
-                Log.d(TAG, "网络切换后仍在地点内（$distanceText m），进入守候窗口")
-                log("probe", "距地点 $distanceText m，进入守候窗口")
-                enterWatchWindow()
-            }
-
-            ProbeAction.WAKE -> {
-                Log.d(TAG, "网络切换后已离开地点，按出发处理")
-                log(
-                    "probe",
-                    if (nearest == null) "没有已知地点，按出发处理" else "距地点 $distanceText m，按出发处理",
-                )
-                tempo.wake(System.currentTimeMillis())
-                finishProbe()
-            }
-        }
-    }
-
-    /** 守候：不唤醒，只保证 15 分钟内不睡。 */
-    private suspend fun enterWatchWindow() {
-        tempo.watch(System.currentTimeMillis())
-        finishProbe()
+        val probe = networkProbe ?: newNetworkProbe().also { networkProbe = it }
+        probe.start(
+            scope = scope,
+            events = networkWatcher.events(),
+            current = { networkWatcher.current() },
+        )
     }
 
     /**
@@ -370,7 +373,7 @@ class RecordingService : Service() {
      */
     private suspend fun finishProbe() {
         appContainer.recordingState.setSleeping(false)
-        sampleInterval.value = tempo.intervalMs
+        samplingLoop?.refresh()
         updateNotification()
     }
 
@@ -410,102 +413,54 @@ class RecordingService : Service() {
     }
 
     private fun cancelJobs() {
+        // 三个独立组件先停：它们各自持有自己的 job，不在 loopJob 之下。
+        // 漏停 networkProbe 的话，暂停后它仍会在网络切换时请求定位、并刷新通知文案。
+        samplingLoop?.stop()
+        watchdog?.stop()
+        networkProbe?.stop()
+        samplingLoop = null
+        watchdog = null
+        networkProbe = null
         loopJob?.cancel()
         loopJob = null
         tierJob?.cancel()
         tierJob = null
-        watchdogJob?.cancel()
-        watchdogJob = null
         placesJob?.cancel()
         placesJob = null
         sleepSettingJob?.cancel()
         sleepSettingJob = null
         motionJob?.cancel()
         motionJob = null
-        networkJob?.cancel()
-        networkJob = null
     }
 
     // ---- 采样 ----
 
     /**
-     * 采样主体。
-     *
-     * 1. 先主动取一次，让用户点完「开始记录」几秒内就能看到一个点；
-     * 2. 之后完全交给按间隔的订阅，档位变了才重新注册；
-     * 3. 订阅本身失败（provider 被关掉等）时，等 30 秒重试，不退出服务。
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun runSamplingLoop() {
-        systemSource
-            .requestOnce(highAccuracy = true, timeoutMs = INITIAL_FIX_TIMEOUT_MS)
-            ?.let { onFix(it) }
-
-        startWatchdog()
-
-        sampleInterval
-            .filter { it > 0 }
-            .distinctUntilChanged()
-            .flatMapLatest { interval -> systemSource.updates(interval) }
-            .retryWhen { cause, _ ->
-                Log.w(TAG, "定位订阅中断：${cause.message}，${RESUBSCRIBE_DELAY_MS / 1000}s 后重试")
-                delay(RESUBSCRIBE_DELAY_MS)
-                true
-            }.collect { fix ->
-                onFix(fix)
-                // 档位可能在 onFix 里变了。同值不会触发重新注册。
-                sampleInterval.value = tempo.intervalMs
-            }
-    }
-
-    /**
      * 处理一个定位结果。
      *
-     * 两件事必须按顺序做：先用**上一个已接受的点**更新节奏，
-     * 再写入缓冲。反过来的话就是拿新点和自己比，速度永远是 0。
+     * 编排本体在 [FixProcessor]（纯逻辑、有单测）；这里只做 Android 侧的事：
+     * 写诊断日志、刷新休眠状态、把位置交给地图圆点、更新通知。
      */
     private suspend fun onFix(fix: LocationFix) {
-        if (fix.errorCode != 0) return
+        val outcome = processor.onFix(fix) ?: return
         lastFixAtMs = System.currentTimeMillis()
 
-        val point = fix.toGcj02()
-        val previousAccepted =
-            recorder.lastAccepted?.let { TempoSample(it.timestampMs, it.point) }
-
-        val accepted = recorder.offer(fix)
-
-        val insideKnownPlace =
-            knownPlaces.any { place ->
-                distanceMeters(place, point) <= PlaceResolver.MATCH_RADIUS_METERS
-            }
-        val previousTier = tempo.tier
-        tempo.observe(
-            previous = previousAccepted,
-            sample = TempoSample(fix.timestampMs, point),
-            insideKnownPlace = insideKnownPlace,
-        )
-        if (tempo.tier != previousTier) {
-            val elapsedSec =
-                previousAccepted
-                    ?.let { (fix.timestampMs - it.timestampMs) / 1000.0 }
-                    ?.coerceAtLeast(1.0)
-                    ?: 1.0
-            val speed =
-                previousAccepted?.let { distanceMeters(it.point, point) / elapsedSec } ?: 0.0
+        if (outcome.tierChanged) {
             log(
                 "tier",
-                "$previousTier→${tempo.tier} 速度=${String.format(Locale.US, "%.1f", speed)}m/s " +
-                    "在已知地点=$insideKnownPlace",
+                "${outcome.previousTier}→${outcome.tier} " +
+                    "速度=${String.format(Locale.US, "%.1f", outcome.speedMps)}m/s " +
+                    "在已知地点=${outcome.insideKnownPlace}",
             )
         }
         syncSleepState()
 
         // 地图上的位置圆点跟着这条路走，不再自己轮询定位
-        appContainer.recordingState.setLastFix(point, fix.timestampMs)
+        appContainer.recordingState.setLastFix(outcome.point, fix.timestampMs)
         appContainer.recordingState.setFixStale(false)
 
         // 休眠中不要用「已记录 N 分钟」覆盖休眠文案，否则用户看不出它在省电
-        if (accepted && tempo.tier != TempoTier.SLEEP) {
+        if (outcome.accepted && outcome.tier != TempoTier.SLEEP) {
             updateNotification()
         }
     }
@@ -521,46 +476,6 @@ class RecordingService : Service() {
             Log.d(TAG, "进入休眠：采样间隔 ${tempo.intervalMs / 60_000} 分钟")
             notify(getString(R.string.record_sleeping))
         }
-    }
-
-    /**
-     * 长时间没有回调时把通知切回「正在获取定位」。
-     *
-     * 这里只改提示，**不停止采集**：室内、地下连续几分钟拿不到位置是正常的，
-     * 按间隔的订阅会自己等到下一次回调。早期实现把「连续 5 次失败」当成
-     * 错误并停止记录，结果用户明明在走动，应用却显示「定位失败」。
-     */
-    private fun startWatchdog() {
-        watchdogJob?.cancel()
-        watchdogJob =
-            scope.launch {
-                while (isActive) {
-                    delay(WATCHDOG_TICK_MS)
-
-                    // 录制途中关掉定位开关 / 权限被回收：只在启动时检查会一直装作在记录。
-                    // 这里每 60 秒对一次状态，恢复后自动清掉提示。
-                    val issue = currentIssue()
-                    if (issue != appContainer.recordingState.locationIssue.value) {
-                        appContainer.recordingState.setLocationIssue(issue)
-                        log("issue", issue?.name ?: "已恢复")
-                        if (issue != null) notify(getString(R.string.record_location_failed))
-                    }
-
-                    // 休眠时「很久没有新点位」是预期行为，不是异常：
-                    // 采样间隔本来就是 1 小时。既不能给界面打 fixStale，
-                    // 也不能把通知改成「正在获取定位」——那会把「已休眠」的提示顶掉，
-                    // 而且之后不会再刷回来（休眠中不更新通知）。
-                    val decision =
-                        FixSilence.evaluate(
-                            silentMs = System.currentTimeMillis() - lastFixAtMs,
-                            sleeping = tempo.tier == TempoTier.SLEEP,
-                        )
-                    appContainer.recordingState.setFixStale(decision.markStale)
-                    if (decision.switchNotice) {
-                        notify(getString(R.string.record_waiting_location))
-                    }
-                }
-            }
     }
 
     /** 判断采集是否根本无法进行。只有权限与定位开关算，信号差不在此列。 */
@@ -706,9 +621,6 @@ class RecordingService : Service() {
          */
         private const val INITIAL_FIX_TIMEOUT_MS = 45_000L
 
-        /** 订阅中断后的重试间隔。 */
-        private const val RESUBSCRIBE_DELAY_MS = 30_000L
-
         /** 休眠被运动唤醒后，主动补一个点的等待上限。 */
         private const val WAKE_FIX_TIMEOUT_MS = 20_000L
 
@@ -723,6 +635,9 @@ class RecordingService : Service() {
 
         /** 看门狗轮询间隔。 */
         private const val WATCHDOG_TICK_MS = 60_000L
+
+        /** 休眠期间的看门狗间隔。此时没有新点属于预期，不需要分钟级检测。 */
+        private const val WATCHDOG_SLEEP_TICK_MS = 5 * 60_000L
 
         const val ACTION_START = "com.hmilyld.daytrail.action.START"
         const val ACTION_PAUSE = "com.hmilyld.daytrail.action.PAUSE"

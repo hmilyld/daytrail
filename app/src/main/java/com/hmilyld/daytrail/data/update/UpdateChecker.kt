@@ -49,17 +49,17 @@ class UpdateChecker(
         val info =
             try {
                 fetchLatest()
-            } catch (error: UpdateHttpException) {
+            } catch (error: UpdateFailureException) {
                 // GitHub 已经答复了，这次尝试要计入间隔：否则限流期间
                 // 每次启动都会再撞一次。
                 settings.setLastUpdateCheckAt(now())
-                return UpdateCheckResult.Failed(error.message)
+                return UpdateCheckResult.Failed(error.failure, error.httpCode)
             } catch (_: IOException) {
                 // 网络根本没通。记录下来的话，地铁里的一次失败会让用户
                 // 一整天看不到新版本。
-                return UpdateCheckResult.Failed(NETWORK_FAILURE)
-            } catch (error: Exception) {
-                return UpdateCheckResult.Failed(error.message ?: GENERIC_FAILURE)
+                return UpdateCheckResult.Failed(UpdateFailure.NETWORK)
+            } catch (_: Exception) {
+                return UpdateCheckResult.Failed(UpdateFailure.UNKNOWN)
             }
 
         settings.setLastUpdateCheckAt(now())
@@ -113,7 +113,7 @@ class UpdateChecker(
         withContext(Dispatchers.IO) {
             val (code, body) = get(apiUrl, "application/vnd.github+json")
             if (code == 404) return@withContext null
-            if (code !in 200..299) throw UpdateHttpException(githubFailureMessage(code, body))
+            if (code !in 200..299) throw UpdateFailureException(githubFailure(code, body), code)
             ReleaseParser.parse(body)
         }
 
@@ -143,20 +143,17 @@ class UpdateChecker(
     /**
      * 匿名配额耗尽时 GitHub 返回 **403**（不是 429），body 里带 "rate limit"。
      * 把它当成「没有权限」会让用户去找一个根本不需要的 token。
+     *
+     * 这里只判定「属于哪一类失败」；措辞在 `strings.xml`（见 [UpdateFailure]）。
      */
-    private fun githubFailureMessage(
+    private fun githubFailure(
         code: Int,
         body: String,
-    ): String {
+    ): UpdateFailure {
         val limited =
             code == 429 || (code == 403 && body.contains("rate limit", ignoreCase = true))
-        return if (limited) RATE_LIMITED else "检查更新失败（HTTP $code）"
+        return if (limited) UpdateFailure.RATE_LIMITED else UpdateFailure.REJECTED
     }
-
-    /** GitHub 答复了但不是 Release；与「网络不通」区分开。 */
-    class UpdateHttpException(
-        override val message: String,
-    ) : IOException(message)
 
     companion object {
         /** 与 `gradle.properties` 的 `app.updateRepo` 共用同一个格式。 */
@@ -171,10 +168,6 @@ class UpdateChecker(
         private const val USER_AGENT = "daytrail-android"
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 30_000
-
-        const val NETWORK_FAILURE = "无法连接更新服务，请检查网络"
-        const val RATE_LIMITED = "GitHub 暂时限制了检查频率，请稍后再试"
-        const val GENERIC_FAILURE = "检查更新失败，请稍后重试"
     }
 }
 
@@ -191,7 +184,12 @@ sealed interface UpdateCheckResult {
         val info: UpdateInfo,
     ) : UpdateCheckResult
 
+    /**
+     * @param failure 失败类别，文案由界面层翻译
+     * @param httpCode 服务端返回码，仅 [UpdateFailure.REJECTED] / [UpdateFailure.DOWNLOAD] 有值
+     */
     data class Failed(
-        val message: String,
+        val failure: UpdateFailure,
+        val httpCode: Int? = null,
     ) : UpdateCheckResult
 }

@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.components
+package com.hmilyld.daytrail.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,7 +80,7 @@ fun TimelineRow(
                     } else {
                         Modifier
                     },
-                ).heightIn(min = 48.dp)
+                ).heightIn(min = TrailSpacing.minTouchTarget)
                 .height(IntrinsicSize.Min)
                 .clearAndSetSemantics {
                     contentDescription = spoken
@@ -100,7 +100,7 @@ fun TimelineRow(
             modifier =
                 Modifier
                     .width(42.dp)
-                    .padding(top = 2.dp),
+                    .padding(top = TrailSpacing.hairline),
         )
 
         Column(
@@ -127,7 +127,7 @@ fun TimelineRow(
                 Box(
                     modifier =
                         Modifier
-                            .padding(top = 2.dp)
+                            .padding(top = TrailSpacing.hairline)
                             .width(1.dp)
                             .weight(1f)
                             .background(MaterialTheme.colorScheme.outlineVariant),

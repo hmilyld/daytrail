@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -105,7 +106,12 @@ private fun StatsContent(
             contentAlignment = Alignment.TopCenter,
         ) {
             when {
-                state.loading -> Unit
+                // 首帧要读原始点算时段分布（90 天可能几万点），空等不如给个进度。
+                // 与历史页、行程页保持同一种加载态。
+                state.loading ->
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                    )
                 !state.hasAnyRecord ->
                     EmptyState(
                         icon = Icons.Outlined.BarChart,
@@ -297,7 +303,7 @@ private fun OverviewCard(
             text = comparisonText,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = TrailSpacing.hairline),
         )
 
         BarChart(

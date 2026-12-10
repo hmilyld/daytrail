@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.domain.TrackPlayback
@@ -124,7 +123,7 @@ fun PlaybackBar(
             ) {
                 IconButton(
                     onClick = onTogglePlay,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
                 ) {
                     Icon(
                         imageVector =
@@ -135,7 +134,7 @@ fun PlaybackBar(
                 Text(
                     text = currentTime,
                     style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.widthIn(min = 48.dp),
+                    modifier = Modifier.widthIn(min = TrailSpacing.minTouchTarget),
                 )
                 Slider(
                     value = state.elapsedMs.toFloat(),
@@ -144,11 +143,11 @@ fun PlaybackBar(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp),
+                            .heightIn(min = TrailSpacing.minTouchTarget),
                 )
                 IconButton(
                     onClick = onStop,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.StopCircle,
@@ -165,7 +164,7 @@ fun PlaybackBar(
                 Box {
                     TextButton(
                         onClick = { speedMenu = true },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
                     ) {
                         Text(speedLabel)
                     }
@@ -208,7 +207,7 @@ fun PlaybackBar(
                     Switch(
                         checked = state.follow,
                         onCheckedChange = onFollow,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
                     )
                 }
             }

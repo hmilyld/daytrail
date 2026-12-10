@@ -71,7 +71,8 @@ sealed interface PreviewResult {
     ) : PreviewResult
 
     data class Failure(
-        val message: String,
+        /** 失败类别。文案由界面层按 `strings.xml` 翻译，见 `ImportFailure`。 */
+        val failure: ImportFailure,
     ) : PreviewResult
 }
 
@@ -83,7 +84,11 @@ data class ImportOutcome(
     val droppedPoints: Int,
 )
 
-/** 解析或校验失败。消息直接展示给用户，所以写成人话。 */
+/**
+ * 解析或校验失败。
+ *
+ * `message` 只进日志（枚举的 `toString()`），用户看到的是 `ImportFailure` 翻译出来的句子。
+ */
 internal class ImportException(
-    override val message: String,
-) : Exception(message)
+    val failure: ImportFailure,
+) : Exception(failure.toString())

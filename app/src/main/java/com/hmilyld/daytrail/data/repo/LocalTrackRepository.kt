@@ -21,6 +21,8 @@ import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.domain.CityLookup
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
+import com.hmilyld.daytrail.domain.DayGap
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.GapDetector
 import com.hmilyld.daytrail.domain.PlaceMerge
 import com.hmilyld.daytrail.domain.PlaceResolver
@@ -28,6 +30,7 @@ import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StayDetector
 import com.hmilyld.daytrail.domain.StayMarkers
 import com.hmilyld.daytrail.domain.StaySegment
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripDay
@@ -72,6 +75,24 @@ class LocalTrackRepository(
         return ids.count { it > 0 }
     }
 
+    override suspend fun appendAndRecompute(
+        points: List<TrackPointEntity>,
+        dayKeys: Set<DayKey>,
+    ): Int {
+        if (points.isEmpty()) return 0
+        // 写点与重算必须同一个事务：`recomputeDay` 是先删停留段/断点再重写，
+        // 两步之间不在事务里的话，观察者会读到「停留已清空、尚未写回」的中间态。
+        return database.withTransaction {
+            val inserted = appendPoints(points)
+            // 全是重复点（INSERT IGNORE 全部命中）时跳过重算：
+            // recomputeDay 是纯函数，没有新点就不会产出不同的结果。
+            if (inserted > 0) {
+                dayKeys.forEach { recomputeDay(it) }
+            }
+            inserted
+        }
+    }
+
     override suspend fun importDays(
         batches: List<DayImportBatch>,
         replaceExisting: Boolean,
@@ -114,10 +135,17 @@ class LocalTrackRepository(
         recomputeDay(dayKey, autoNamePlace = true)
     }
 
+    /**
+     * 按天全量重算，**必须在事务里**：停留段与断点是「先删后插」，
+     * 中间态不能被任何观察者看到（今日页时间轴会短暂变空）。
+     *
+     * 调用方可能已经在事务里（导入、批量落库），Room 的嵌套 `withTransaction`
+     * 会复用同一个事务，不会重复开。
+     */
     private suspend fun recomputeDay(
         dayKey: DayKey,
         autoNamePlace: Boolean,
-    ) {
+    ) = database.withTransaction {
         val entities = pointDao.pointsOfDay(dayKey.value)
         val samples =
             entities.map {
@@ -182,24 +210,26 @@ class LocalTrackRepository(
         }
     }
 
-    override fun observeDay(dayKey: DayKey): Flow<TrackDayEntity?> = dayDao.observe(dayKey.value)
+    override fun observeDay(dayKey: DayKey): Flow<DaySummary?> =
+        dayDao.observe(dayKey.value).map { it?.toDaySummary() }
 
-    override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity> =
-        pointDao.pointsOfDay(dayKey.value)
+    override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointSample> =
+        pointDao.pointsOfDay(dayKey.value).map { it.toSample() }
 
-    override fun observePoints(dayKey: DayKey): Flow<List<TrackPointEntity>> =
-        pointDao.observePointsOfDay(dayKey.value)
+    override fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>> =
+        pointDao.observePointsOfDay(dayKey.value).map { rows -> rows.map { it.toSample() } }
 
-    override suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity> =
-        stayDao.ofDay(dayKey.value)
+    override suspend fun staysOfDay(dayKey: DayKey): List<StaySpan> =
+        stayDao.ofDay(dayKey.value).map { it.toSpan() }
 
-    override fun observeStays(dayKey: DayKey): Flow<List<StaySegmentEntity>> =
-        stayDao.observeOfDay(dayKey.value)
+    override fun observeStays(dayKey: DayKey): Flow<List<StaySpan>> =
+        stayDao.observeOfDay(dayKey.value).map { rows -> rows.map { it.toSpan() } }
 
     override fun observeStaysRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<StaySegmentEntity>> = stayDao.observeRange(from.value, to.value)
+    ): Flow<List<StaySpan>> =
+        stayDao.observeRange(from.value, to.value).map { rows -> rows.map { it.toSpan() } }
 
     override suspend fun pointSamples(
         from: DayKey,
@@ -220,24 +250,28 @@ class LocalTrackRepository(
     override fun observePlaceVisits(
         placeId: Long,
         limit: Int,
-    ): Flow<List<StaySegmentEntity>> = stayDao.observePlaceVisits(placeId, limit)
+    ): Flow<List<StaySpan>> =
+        stayDao.observePlaceVisits(placeId, limit).map { rows -> rows.map { it.toSpan() } }
 
-    override suspend fun gapsOfDay(dayKey: DayKey): List<DayGapEntity> = gapDao.ofDay(dayKey.value)
+    override suspend fun gapsOfDay(dayKey: DayKey): List<DayGap> =
+        gapDao.ofDay(dayKey.value).map { it.toDayGap() }
 
-    override fun observeGaps(dayKey: DayKey): Flow<List<DayGapEntity>> =
-        gapDao.observeOfDay(dayKey.value)
+    override fun observeGaps(dayKey: DayKey): Flow<List<DayGap>> =
+        gapDao.observeOfDay(dayKey.value).map { rows -> rows.map { it.toDayGap() } }
 
     override fun observeRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<TrackDayEntity>> = dayDao.observeRange(from.value, to.value)
+    ): Flow<List<DaySummary>> =
+        dayDao.observeRange(from.value, to.value).map { rows -> rows.map { it.toDaySummary() } }
 
-    override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = dayDao.observeAllWithData()
+    override fun observeDaysWithData(): Flow<List<DaySummary>> =
+        dayDao.observeAllWithData().map { rows -> rows.map { it.toDaySummary() } }
 
     override fun observeTrips(): Flow<List<TripSummary>> =
         combine(
-            dayDao.observeAllWithData(),
-            stayDao.observeAll(),
+            observeDaysWithData(),
+            stayDao.observeAll().map { rows -> rows.map { it.toSpan() } },
             placeDao.observeSummaries(),
             placeDao.observeByRole(PlaceRole.HOME),
             placeDao.observeByRole(PlaceRole.WORK),
@@ -441,8 +475,8 @@ class LocalTrackRepository(
      * 每个工作日的通勤都会满足「超过 30 km + 换城市」，不排除就会把行程列表塞满。
      */
     private fun buildTrips(
-        days: List<TrackDayEntity>,
-        stays: List<StaySegmentEntity>,
+        days: List<DaySummary>,
+        stays: List<StaySpan>,
         places: List<PlaceSummary>,
         home: PlaceSummary?,
         work: PlaceSummary?,
@@ -452,7 +486,7 @@ class LocalTrackRepository(
         val baseName = CityLookup.nearest(base) ?: basePlace.label
         val labels = places.associate { it.place.id to it.place.label }
         val excludedPlaceIds = setOfNotNull(work?.place?.id)
-        val staysByDay = stays.groupBy { it.dayKey }
+        val staysByDay = stays.groupBy { it.dayKey.value }
 
         val tripDays =
             days.mapNotNull { day ->
@@ -467,7 +501,7 @@ class LocalTrackRepository(
                                 dayKey = key,
                                 startMs = stay.startMs,
                                 endMs = stay.endMs,
-                                point = GeoPoint(stay.latitude, stay.longitude),
+                                point = stay.point,
                                 label = stay.placeId?.let { id -> labels[id] },
                                 placeId = stay.placeId,
                             )
@@ -535,6 +569,38 @@ internal fun TrackPointEntity.toGeoPoint() =
     com.hmilyld.daytrail.core
         .GeoPoint(latitude = latitude, longitude = longitude)
 
+/**
+ * `track_point` 行 → 领域采样点。
+ *
+ * 画线、回放、纠偏、导出只需要时间戳、坐标与精度；
+ * `is_mock` / `speed` / `bearing` / 同步字段留在存储层，别漏到界面上。
+ */
+internal fun TrackPointEntity.toSample() =
+    TrackPointSample(
+        timestampMs = timestampMs,
+        point =
+            com.hmilyld.daytrail.core
+                .GeoPoint(latitude = latitude, longitude = longitude),
+        accuracyMeters = accuracyMeters,
+    )
+
+/**
+ * `track_day` 行 → 界面模型。
+ *
+ * 界面层不该看见 `TrackDayEntity` 的其余列（`trip_id`、以及将来可能加的列）。
+ * 映射只在这里出现一次，改列名时只改这一处。
+ */
+internal fun TrackDayEntity.toDaySummary() =
+    DaySummary(
+        dateKey = dateKey,
+        distanceMeters = distanceMeters,
+        movingMillis = movingMillis,
+        stoppedMillis = stoppedMillis,
+        pointCount = pointCount,
+        startedAt = startedAt,
+        endedAt = endedAt,
+    )
+
 /** 地点实体到坐标。 */
 internal fun PlaceEntity.toGeoPoint() =
     com.hmilyld.daytrail.core
@@ -573,15 +639,30 @@ private fun TrackEditEntity.toTrackEdit(): TrackEdit =
         updatedAtMs = updatedAtMs,
     )
 
-/** 停留段实体到领域模型的转换。渲染吸附与地图标记共用同一份锚点。 */
-internal fun StaySegmentEntity.toStaySegment() =
-    com.hmilyld.daytrail.domain.StaySegment(
+/**
+ * 停留行 → 界面模型。
+ *
+ * `label_source` 不进 [StaySpan]：它是「这个名字谁起的」，属于展示策略，
+ * 需要时从 `place` 上取。把列全塞进界面模型，等于把 schema 的负担搬到界面。
+ */
+internal fun StaySegmentEntity.toSpan() =
+    StaySpan(
+        dayKey = DayKey(dayKey),
         startMs = startMs,
         endMs = endMs,
         point =
             com.hmilyld.daytrail.core
                 .GeoPoint(latitude = latitude, longitude = longitude),
         radiusMeters = radiusMeters,
+        placeId = placeId,
+    )
+
+/** 断点行 → 领域模型（`GapDetector` 产出的就是同一种形状）。 */
+internal fun DayGapEntity.toDayGap() =
+    com.hmilyld.daytrail.domain.DayGap(
+        startMs = startMs,
+        endMs = endMs,
+        reason = reason,
     )
 
 /**
@@ -590,7 +671,7 @@ internal fun StaySegmentEntity.toStaySegment() =
  * 锚点取**地点坐标**而不是当天质心：同一天里出门前、回来后是两段停留，
  * 但落在同一个地点上，标记必须落在同一个像素（见 `StayMarkers`）。
  */
-internal fun StaySegmentEntity.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay {
+internal fun StaySpan.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay {
     val anchor =
         placeId?.let { id ->
             places.firstOrNull { it.place.id == id }?.place?.let {
@@ -600,10 +681,8 @@ internal fun StaySegmentEntity.toMarkerStay(places: List<PlaceSummary>): StayMar
         }
     return StayMarkers.Stay(
         placeId = placeId,
-        point =
-            com.hmilyld.daytrail.core
-                .GeoPoint(latitude = latitude, longitude = longitude),
-        durationMs = endMs - startMs,
+        point = point,
+        durationMs = durationMs,
         anchor = anchor,
     )
 }

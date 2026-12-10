@@ -10,7 +10,6 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -56,7 +55,7 @@ object UpdateInstaller {
         onProgress: (Float) -> Unit,
     ): File =
         withContext(Dispatchers.IO) {
-            val url = info.apkUrl ?: throw IOException("这个版本没有附带安装包")
+            val url = info.apkUrl ?: throw UpdateFailureException(UpdateFailure.NO_APK)
             val directory = File(context.cacheDir, "updates").apply { mkdirs() }
             val target = File(directory, "daytrail-${info.versionName}.apk")
             val partial = File(directory, target.name + ".part")
@@ -72,7 +71,7 @@ object UpdateInstaller {
             val digest = MessageDigest.getInstance("SHA-256")
             try {
                 val code = connection.responseCode
-                if (code !in 200..299) throw IOException("下载失败（HTTP $code）")
+                if (code !in 200..299) throw UpdateFailureException(UpdateFailure.DOWNLOAD, code)
                 val total = connection.contentLengthLong.takeIf { it > 0 } ?: info.apkSize
                 connection.inputStream.use { input ->
                     partial.outputStream().use { output ->
@@ -103,7 +102,7 @@ object UpdateInstaller {
 
             if (partial.length() <= 0L) {
                 partial.delete()
-                throw IOException("下载的安装包是空的")
+                throw UpdateFailureException(UpdateFailure.EMPTY)
             }
 
             val expected = info.apkSha256
@@ -111,20 +110,17 @@ object UpdateInstaller {
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!actual.equals(expected, ignoreCase = true)) {
                     partial.delete()
-                    throw ChecksumMismatchException()
+                    throw UpdateFailureException(UpdateFailure.CHECKSUM)
                 }
             }
 
             if (target.exists()) target.delete()
             if (!partial.renameTo(target)) {
                 partial.delete()
-                throw IOException("无法保存安装包")
+                throw UpdateFailureException(UpdateFailure.SAVE)
             }
             target
         }
-
-    /** 下载字节与公布哈希不符。 */
-    class ChecksumMismatchException : IOException("安装包校验失败，请重新下载")
 
     enum class Rejection {
         /** 读不到 APK 的包信息（文件损坏、不是 APK）。 */

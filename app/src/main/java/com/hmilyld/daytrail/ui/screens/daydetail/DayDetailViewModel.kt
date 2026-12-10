@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.ui.screens.daydetail
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.R
@@ -9,20 +10,18 @@ import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
-import com.hmilyld.daytrail.data.db.entity.DayGapEntity
-import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
-import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
-import com.hmilyld.daytrail.data.repo.toStaySegment
 import com.hmilyld.daytrail.data.route.GrasproadClient
+import com.hmilyld.daytrail.domain.DayGap
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.PlaybackGap
 import com.hmilyld.daytrail.domain.PlaybackSample
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StayMarkers
 import com.hmilyld.daytrail.domain.StaySegment
+import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackCorrection
 import com.hmilyld.daytrail.domain.TrackDisplay
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -31,14 +30,15 @@ import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TrackVertex
 import com.hmilyld.daytrail.location.RecordingStateHolder
 import com.hmilyld.daytrail.ui.UiText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -69,6 +69,7 @@ data class TimelineEntry(
 )
 
 /** 单日详情状态。 */
+@Immutable
 data class DayDetailUiState(
     val dateKey: String = "",
     val title: String = "",
@@ -128,7 +129,9 @@ data class DayDetailUiState(
  *
  * 和 [DayDetailUiState] 分开：编辑期间数据侧每来一个新点都会重建 uiState，
  * 混在一起就得在每次重建时把编辑草稿抄一遍，很容易漏字段。
+ * 标 [Immutable] 的理由同 [DayDetailUiState]：让 Compose 用 `equals` 跳过重组。
  */
+@Immutable
 data class TrackEditUiState(
     val active: Boolean = false,
     /** 编辑中的折线（按断点分段）。 */
@@ -174,6 +177,9 @@ class DayDetailViewModel(
     /** 提示的自动清除任务。连续点错时不能堆一串定时器。 */
     private var noticeJob: Job? = null
 
+    /** 当前这一天的数据订阅。换天时必须取消，见 [load]。 */
+    private var loadJob: Job? = null
+
     /**
      * 加载某天。
      *
@@ -188,35 +194,44 @@ class DayDetailViewModel(
         loadedKey = dateKey
         // 换一天时编辑态必须归零，否则会把上一天的草稿带过来
         resetEditState()
+        // 旧订阅必须停掉：它捕获的是旧的 dateKey，继续跑会用上一天的数据覆盖当前界面
+        // （录制中每天都有新的点进来，所以一定会触发）。
+        loadJob?.cancel()
 
-        viewModelScope.launch {
-            _uiState.value = DayDetailUiState(dateKey = dateKey, loading = true)
+        loadJob =
+            viewModelScope.launch {
+                _uiState.value = DayDetailUiState(dateKey = dateKey, loading = true)
 
-            val key = DayKeys.parse(dateKey) ?: return@launch
+                val key = DayKeys.parse(dateKey) ?: return@launch
 
-            combine(
-                repository.observePoints(key),
-                repository.observeStays(key),
-                repository.observeGaps(key),
-                repository.observeDay(key),
-                repository.observePlaces(),
-            ) { points, stays, gaps, day, places ->
-                DaySource(points, stays, gaps, day, places)
-            }.combine(repository.observeRoute(key)) { source, route ->
-                source to route
-            }.combine(repository.observeEdit(key)) { (source, route), edit ->
-                buildState(dateKey, source, route, edit)
-            }.collect { state ->
-                // 构建出的状态是「数据侧」的，瞬时状态（正在补全、错误文案）要带过来，
-                // 否则录制中每来一个点就会把「正在补全」刷掉。
-                val transient = _uiState.value
-                _uiState.value =
-                    state.copy(
-                        correctingRoute = transient.correctingRoute,
-                        routeError = transient.routeError,
-                    )
+                combine(
+                    repository.observePoints(key),
+                    repository.observeStays(key),
+                    repository.observeGaps(key),
+                    repository.observeDay(key),
+                    repository.observePlaces(),
+                ) { points, stays, gaps, day, places ->
+                    DaySource(points, stays, gaps, day, places)
+                }.combine(repository.observeRoute(key)) { source, route ->
+                    source to route
+                }.combine(repository.observeEdit(key)) { (source, route), edit ->
+                    buildState(dateKey, source, route, edit)
+                }
+                    // buildState 里有整条画线管线与时间轴排序，一天几百个点。
+                    // viewModelScope 默认 Main.immediate，不切走就会在每次数据变化时
+                    // 占住主线程做纯计算。
+                    .flowOn(Dispatchers.Default)
+                    .collect { state ->
+                        // 构建出的状态是「数据侧」的，瞬时状态（正在补全、错误文案）要带过来，
+                        // 否则录制中每来一个点就会把「正在补全」刷掉。
+                        val transient = _uiState.value
+                        _uiState.value =
+                            state.copy(
+                                correctingRoute = transient.correctingRoute,
+                                routeError = transient.routeError,
+                            )
+                    }
             }
-        }
     }
 
     /**
@@ -233,14 +248,7 @@ class DayDetailViewModel(
             _uiState.value = _uiState.value.copy(correctingRoute = true, routeError = null)
 
             val key = DayKeys.parse(dateKey) ?: return@launch
-            val samples =
-                repository.pointsOfDay(key).map { point ->
-                    TrackPointSample(
-                        timestampMs = point.timestampMs,
-                        point = GeoPoint(point.latitude, point.longitude),
-                        accuracyMeters = point.accuracyMeters,
-                    )
-                }
+            val samples = repository.pointsOfDay(key)
 
             val run =
                 TrackCorrection.drivingRuns(samples).maxByOrNull { it.size }
@@ -264,10 +272,7 @@ class DayDetailViewModel(
                             _uiState.value =
                                 _uiState.value.copy(
                                     correctingRoute = false,
-                                    routeError =
-                                        error.message
-                                            ?.let { UiText.Raw(it) }
-                                            ?: UiText.Res(R.string.day_detail_route_failed),
+                                    routeError = error.toRouteText(),
                                 )
                             return@launch
                         }
@@ -498,10 +503,10 @@ class DayDetailViewModel(
             dateKey == DayKeys.of(System.currentTimeMillis()).value
 
     private data class DaySource(
-        val points: List<TrackPointEntity>,
-        val stays: List<StaySegmentEntity>,
-        val gaps: List<DayGapEntity>,
-        val day: TrackDayEntity?,
+        val points: List<TrackPointSample>,
+        val stays: List<StaySpan>,
+        val gaps: List<DayGap>,
+        val day: DaySummary?,
         val places: List<PlaceSummary>,
     )
 
@@ -582,14 +587,7 @@ class DayDetailViewModel(
         // 不能按 "HH:mm" 字符串排序：跨天或同分钟多条目时会乱。
         val ordered = entries.sortedWith(compareBy({ it.sortKeyMs }, { kindOrder(it.kind) }))
 
-        val samples =
-            points.map { point ->
-                TrackPointSample(
-                    timestampMs = point.timestampMs,
-                    point = GeoPoint(point.latitude, point.longitude),
-                    accuracyMeters = point.accuracyMeters,
-                )
-            }
+        val samples = points
         // 回放只读原始点，精度门槛与画线一致；一整天都没有精确点时退回全部点。
         // 手动微调与纠偏是派生数据，不能混进回放，否则用户会以为回放改了里程。
         val preciseSamples =
@@ -601,7 +599,7 @@ class DayDetailViewModel(
         val playbackGaps = gaps.map { PlaybackGap(it.startMs, it.endMs) }
         // 与地图折线共用同一份停留锚点。回放时这些点会吸附到锚点，
         // 否则人明明坐在办公室没动，指针会跟着 GPS 漂移在楼里来回窜。
-        val playbackStays = stays.map { it.toStaySegment() }
+        val playbackStays = stays.map { it.toSegment() }
         // 精度筛、毛刺修复、停留吸附、切段都在 TrackDisplay 里做，
         // 与今日页共用同一套，避免两处画出来的线不一样。
         // 有手动微调时它优先级最高；否则有纠偏结果时只替换驾车时间窗，
@@ -609,7 +607,7 @@ class DayDetailViewModel(
         val segments =
             TrackDisplay.segments(
                 samples,
-                stays.map { it.toStaySegment() },
+                stays.map { it.toSegment() },
                 route,
                 edit,
             )
@@ -665,7 +663,7 @@ class DayDetailViewModel(
      * 名字来自 place 表，跨天复用：同一天里两段停留只要落在同一个地点，
      * 标题就一样。
      */
-    private fun StaySegmentEntity.displayTitle(places: List<PlaceSummary>): UiText {
+    private fun StaySpan.displayTitle(places: List<PlaceSummary>): UiText {
         val label =
             placeId?.let { id -> places.firstOrNull { it.place.id == id }?.place?.label }
         return if (label.isNullOrBlank()) UiText.Res(R.string.timeline_stay) else UiText.Raw(label)
@@ -678,7 +676,7 @@ class DayDetailViewModel(
      */
     private fun buildAccessibilitySummary(
         points: List<GeoPoint>,
-        stays: List<StaySegmentEntity>,
+        stays: List<StaySpan>,
         segmentCount: Int,
         edited: Boolean = false,
     ): List<UiText> {
@@ -705,19 +703,13 @@ class DayDetailViewModel(
     private fun formatTime(
         timestampMs: Long,
         zone: ZoneId,
-    ): String {
-        val time = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalTime()
-        return "%02d:%02d".format(time.hour, time.minute)
-    }
+    ): String = DateLabels.time(timestampMs, zone)
 
     /** 点到秒的精确时间，用于时间轴条目的详情弹窗。 */
     private fun formatTimeWithSeconds(
         timestampMs: Long,
         zone: ZoneId,
-    ): String {
-        val time = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalTime()
-        return "%02d:%02d:%02d".format(time.hour, time.minute, time.second)
-    }
+    ): String = DateLabels.timeWithSeconds(timestampMs, zone)
 
     private fun formatTitle(dateKey: String): String {
         val date = runCatching { LocalDate.parse(dateKey) }.getOrNull() ?: return dateKey

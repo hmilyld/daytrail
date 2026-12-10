@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.permission
+package com.hmilyld.daytrail.ui.screens.permission
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -226,7 +226,7 @@ private fun PermissionContent(
                                 text = stringResource(R.string.permission_tips_body),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp),
+                                modifier = Modifier.padding(top = TrailSpacing.tight),
                             )
                         }
                     }
@@ -256,7 +256,7 @@ private fun PermissionRow(
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(TrailSpacing.roomy),
         ) {
             Surface(
                 color =
@@ -277,7 +277,7 @@ private fun PermissionRow(
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
                         },
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(TrailSpacing.snug),
                 )
             }
 
@@ -287,7 +287,7 @@ private fun PermissionRow(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(TrailSpacing.tight),
                 ) {
                     Text(
                         text = title,

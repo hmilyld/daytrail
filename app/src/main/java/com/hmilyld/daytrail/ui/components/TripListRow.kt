@@ -70,7 +70,7 @@ fun TripListRow(
                 text = meta,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = TrailSpacing.hairline),
             )
         }
         TrailingChevron()

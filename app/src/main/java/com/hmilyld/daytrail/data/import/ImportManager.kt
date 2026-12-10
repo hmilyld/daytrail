@@ -25,7 +25,7 @@ class ImportManager(
             val text =
                 readText(uri)
                     ?: return@withContext PreviewResult.Failure(
-                        "无法读取这个文件（可能超过 ${MAX_BYTES / 1024 / 1024} MB，或没有读取权限）",
+                        ImportFailure.Unreadable((MAX_BYTES / 1024 / 1024).toInt()),
                     )
             importer.preview(name, text)
         }

@@ -5,7 +5,6 @@ import android.net.Uri
 import com.hmilyld.daytrail.BuildConfig
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DayKeys
-import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -79,18 +78,18 @@ class ExportManager(
                 ExportDay(
                     dateKey = key.value,
                     points =
-                        points.map { entity ->
+                        points.map { sample ->
                             ExportPoint(
-                                point = GeoPoint(entity.latitude, entity.longitude),
-                                timestampMs = entity.timestampMs,
-                                accuracyMeters = entity.accuracyMeters,
+                                point = sample.point,
+                                timestampMs = sample.timestampMs,
+                                accuracyMeters = sample.accuracyMeters,
                             )
                         },
                     stays =
                         stays.map { stay ->
                             val place = places.firstOrNull { it.place.id == stay.placeId }
                             ExportStay(
-                                point = GeoPoint(stay.latitude, stay.longitude),
+                                point = stay.point,
                                 startMs = stay.startMs,
                                 endMs = stay.endMs,
                                 // 命名过的地点要带上名字，否则导出后又只剩「停留」

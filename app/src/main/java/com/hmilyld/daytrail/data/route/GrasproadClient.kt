@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -41,14 +42,10 @@ class GrasproadClient(
     suspend fun correct(points: List<TrackCorrection.RequestPoint>): Result<CorrectedRoute> =
         withContext(Dispatchers.IO) {
             if (!configured) {
-                return@withContext Result.failure(
-                    IllegalStateException("没有配置高德 Web 服务 Key"),
-                )
+                return@withContext Result.failure(RouteException(RouteFailure.NoKey))
             }
             if (points.size < 2) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("至少需要 2 个点"),
-                )
+                return@withContext Result.failure(RouteException(RouteFailure.TooFewPoints))
             }
 
             val body =
@@ -64,7 +61,7 @@ class GrasproadClient(
                     },
                 )
 
-            runCatching {
+            try {
                 val connection =
                     (URL("$url?key=$apiKey").openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
@@ -84,12 +81,21 @@ class GrasproadClient(
                             .orEmpty()
 
                     if (code !in 200..299) {
-                        error("纠偏服务返回 HTTP $code")
+                        throw RouteException(RouteFailure.Http(code))
                     }
-                    parse(text)
+                    Result.success(parse(text))
                 } finally {
                     connection.disconnect()
                 }
+            } catch (error: RouteException) {
+                Result.failure(error)
+            } catch (_: IOException) {
+                // 断网、DNS、超时：给用户一句「网络不可用」，原始异常只进日志。
+                Result.failure(RouteException(RouteFailure.Network))
+            } catch (error: Exception) {
+                // 反序列化之类的意外：不猜类别，原样抛给上层兜底，
+                // 不要伪装成「网络问题」误导排查。
+                Result.failure(error)
             }
         }
 
@@ -99,10 +105,14 @@ class GrasproadClient(
         if (points.isEmpty()) {
             // 30001 是「抓路失败」：点太少或太稀疏。这是 60 秒采样最常见的结果，
             // 界面要提示「这段太稀疏」，而不是把 ENGINE_RESPONSE_DATA_ERROR 丢给用户。
-            error(
-                when (response.errcode) {
-                    ERRCODE_ROAD_MATCH_FAILED -> "这段轨迹点太稀疏，没能匹配到路网"
-                    else -> response.errmsg.ifBlank { "纠偏失败（errcode=${response.errcode}）" }
+            throw RouteException(
+                if (response.errcode == ERRCODE_ROAD_MATCH_FAILED) {
+                    RouteFailure.TooSparse
+                } else {
+                    RouteFailure.Server(
+                        errmsg = response.errmsg.ifBlank { "errcode=${response.errcode}" },
+                        errcode = response.errcode,
+                    )
                 },
             )
         }

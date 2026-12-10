@@ -67,6 +67,7 @@ import com.hmilyld.daytrail.data.export.ExportFormat
 import com.hmilyld.daytrail.data.export.ExportRange
 import com.hmilyld.daytrail.data.export.ExportResult
 import com.hmilyld.daytrail.data.import.ConflictStrategy
+import com.hmilyld.daytrail.data.import.ImportFailure
 import com.hmilyld.daytrail.data.import.ImportPreview
 import com.hmilyld.daytrail.data.import.PreviewResult
 import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
@@ -274,7 +275,7 @@ fun SettingsScreen(
                     is PreviewResult.Ready -> importPreview = result.preview
                     is PreviewResult.Failure ->
                         snackbarHostState.showSnackbar(
-                            String.format(importFailedTemplate, result.message),
+                            String.format(importFailedTemplate, result.failure.localized(context)),
                         )
                 }
             }
@@ -297,7 +298,11 @@ fun SettingsScreen(
                         )
                     }
                 } catch (error: Exception) {
-                    String.format(importFailedTemplate, error.message ?: "写入失败")
+                    // 写库失败：给用户一句固定的话，原始异常只进日志。
+                    String.format(
+                        importFailedTemplate,
+                        ImportFailure.CommitFailed.localized(context),
+                    )
                 }
             importing = false
             snackbarHostState.showSnackbar(message)

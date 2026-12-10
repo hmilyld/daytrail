@@ -1,7 +1,6 @@
 package com.hmilyld.daytrail.ui
 
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hmilyld.daytrail.AppContainer
@@ -81,6 +80,3 @@ fun appViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
             )
         }
     }
-
-/** 占位，避免 CreationExtras 未使用告警。 */
-private val unusedExtras: CreationExtras? = null
