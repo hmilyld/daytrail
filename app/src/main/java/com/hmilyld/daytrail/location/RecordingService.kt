@@ -140,7 +140,10 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // 从最近任务划掉不应中断记录，保持服务存活
+        // 从最近任务划掉不应中断记录（stopWithTask="false"）。
+        // 但这是进程被系统清理前我们唯一还能拿到的回调：把缓冲落盘，
+        // 缩小「最多 20 个点只在内存里」的窗口。
+        scope.launch { runCatching { recorder.flush() } }
         super.onTaskRemoved(rootIntent)
     }
 
