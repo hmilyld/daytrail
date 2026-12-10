@@ -15,7 +15,6 @@ import com.hmilyld.daytrail.DayTrailApplication
 import com.hmilyld.daytrail.MainActivity
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.GeoPoint
-import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.repo.todayKey
@@ -25,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -124,7 +122,21 @@ class RecordingService : Service() {
     /** 默认网络变化（WiFi ↔ 蜂窝）。用作「可能离开某栋楼」的免费线索。 */
     private val networkWatcher by lazy { NetworkWatcher(this) }
 
-    private var lastNetworkProbeAtMs = 0L
+    /**
+     * 网络切换探针。三个护栏与判定在 [NetworkProbe] 里（可单测），
+     * 这里只负责把 Service 侧的依赖接进去。
+     */
+    private var networkProbe: NetworkProbe? = null
+
+    private fun newNetworkProbe(): NetworkProbe =
+        NetworkProbe(
+            source = systemSource,
+            tempo = tempo,
+            knownPlaces = { knownPlaces },
+            onFix = { onFix(it) },
+            onSettled = { finishProbe() },
+            log = ::log,
+        )
 
     /**
      * 已知地点（家、公司）的坐标。
@@ -332,77 +344,17 @@ class RecordingService : Service() {
     /**
      * 网络切换探测。
      *
-     * WiFi 掉≠出门（电梯口、楼下都会掉），所以这里只做一次定位：
-     * 人还在原地就开 15 分钟守候窗口（按静止档采、不许睡），真离开了才切 2 分钟档。
-     *
-     * 两个护栏：新网络稳定 60 秒才探（过滤电梯里反复掉线），5 分钟内最多探一次。
+     * 三个护栏（稳定 60 秒才探、5 分钟内最多一次、只在静止/休眠档才探）与
+     * 「还在原地只开守候窗口、真离开了才唤醒」的判定都在 [NetworkProbe] 里；
+     * 这里只把 Service 侧的依赖接进去。
      */
     private fun observeNetwork() {
-        networkJob?.cancel()
-        networkJob =
-            scope.launch {
-                networkWatcher.events().collect { transport ->
-                    delay(NETWORK_SETTLE_MS)
-                    if (networkWatcher.current() != transport) return@collect
-
-                    val now = System.currentTimeMillis()
-                    if (now - lastNetworkProbeAtMs < NETWORK_PROBE_COOLDOWN_MS) return@collect
-                    if (tempo.tier != TempoTier.STILL && tempo.tier != TempoTier.SLEEP) {
-                        return@collect
-                    }
-
-                    lastNetworkProbeAtMs = now
-                    log("network", "网络切换为 $transport")
-                    probeAfterNetworkChange()
-                }
-            }
-    }
-
-    /** 网络切换后取一个点，判断是不是真的离开了。 */
-    private suspend fun probeAfterNetworkChange() {
-        val fix =
-            systemSource.requestOnce(
-                highAccuracy = true,
-                timeoutMs = NETWORK_PROBE_TIMEOUT_MS,
-            )
-
-        if (fix == null) {
-            // 电梯、地库拿不到位置：不确定，先别睡，等下一次采样判断
-            Log.d(TAG, "网络切换探针失败，进入守候窗口")
-            log("probe", "探针失败，进入守候窗口")
-            enterWatchWindow()
-            return
-        }
-
-        onFix(fix)
-
-        val point = fix.toGcj02()
-        val nearest = knownPlaces.minOfOrNull { place -> distanceMeters(place, point) }
-        val distanceText = nearest?.toInt()?.toString() ?: "未知"
-
-        when (PlaceProbe.decide(nearest)) {
-            ProbeAction.WATCH -> {
-                Log.d(TAG, "网络切换后仍在地点内（$distanceText m），进入守候窗口")
-                log("probe", "距地点 $distanceText m，进入守候窗口")
-                enterWatchWindow()
-            }
-
-            ProbeAction.WAKE -> {
-                Log.d(TAG, "网络切换后已离开地点，按出发处理")
-                log(
-                    "probe",
-                    if (nearest == null) "没有已知地点，按出发处理" else "距地点 $distanceText m，按出发处理",
-                )
-                tempo.wake(System.currentTimeMillis())
-                finishProbe()
-            }
-        }
-    }
-
-    /** 守候：不唤醒，只保证 15 分钟内不睡。 */
-    private suspend fun enterWatchWindow() {
-        tempo.watch(System.currentTimeMillis())
-        finishProbe()
+        val probe = networkProbe ?: newNetworkProbe().also { networkProbe = it }
+        probe.start(
+            scope = scope,
+            events = networkWatcher.events(),
+            current = { networkWatcher.current() },
+        )
     }
 
     /**
