@@ -31,16 +31,16 @@ class TrackImporter(
         fileName: String,
         raw: String,
     ): PreviewResult {
-        if (raw.isBlank()) return PreviewResult.Failure("文件是空的")
+        if (raw.isBlank()) return PreviewResult.Failure(ImportFailure.EmptyFile)
         if (raw.length > MAX_CHARS) {
-            return PreviewResult.Failure("文件超过 ${MAX_CHARS / 1024 / 1024} MB，请先按时间范围拆分")
+            return PreviewResult.Failure(ImportFailure.TooLarge(MAX_CHARS / 1024 / 1024))
         }
 
         val format =
             when (raw.firstOrNull { !it.isWhitespace() }) {
                 '{' -> ImportFormat.GEOJSON
                 '<' -> ImportFormat.GPX
-                else -> return PreviewResult.Failure("无法识别文件格式，只支持导出的 GeoJSON 与 GPX")
+                else -> return PreviewResult.Failure(ImportFailure.UnknownFormat)
             }
 
         val parsed =
@@ -50,13 +50,14 @@ class TrackImporter(
                     ImportFormat.GPX -> GpxImport.parse(raw, zone)
                 }
             } catch (error: ImportException) {
-                return PreviewResult.Failure(error.message)
-            } catch (error: Exception) {
-                return PreviewResult.Failure("解析失败：${error.message ?: "文件可能已损坏"}")
+                return PreviewResult.Failure(error.failure)
+            } catch (_: Exception) {
+                // 意料之外的异常：用户看枚举对应的那句话，堆栈留给未来接入的日志。
+                return PreviewResult.Failure(ImportFailure.Unparsable)
             }
 
         if (parsed.days.sumOf { it.points.size } > MAX_POINTS) {
-            return PreviewResult.Failure("文件包含超过 $MAX_POINTS 个点，请按时间范围拆分后再导入")
+            return PreviewResult.Failure(ImportFailure.TooManyPoints(MAX_POINTS))
         }
 
         var dropped = parsed.droppedPoints
@@ -82,7 +83,7 @@ class TrackImporter(
         }
 
         if (batches.isEmpty()) {
-            return PreviewResult.Failure("文件里没有可导入的轨迹（需要每天至少 $MIN_DAY_POINTS 个带时间的点）")
+            return PreviewResult.Failure(ImportFailure.NoUsableDays(MIN_DAY_POINTS))
         }
 
         val existing = batches.filter { hasData(it.dayKey) }.map { it.dayKey.value }

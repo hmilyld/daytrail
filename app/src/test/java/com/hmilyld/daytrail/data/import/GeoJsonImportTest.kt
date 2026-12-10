@@ -1,7 +1,6 @@
 package com.hmilyld.daytrail.data.import
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GeoJsonImportTest {
@@ -66,8 +65,12 @@ class GeoJsonImportTest {
 
         val error = runCatching { GeoJsonImport.parse(raw) }.exceptionOrNull()
 
-        assertTrue(error is ImportException)
-        assertTrue(error?.message?.contains("schema=3") == true)
+        // 断言在类别上而不是文案上：文案现在归 strings.xml 管，
+        // 而「拒绝更高版本」这个行为是 data 层的契约。
+        assertEquals(
+            ImportFailure.NewerSchema(3),
+            (error as? ImportException)?.failure,
+        )
     }
 
     @Test

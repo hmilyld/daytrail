@@ -531,6 +531,18 @@
     <string name="import_success">导入 %1$d 天、%2$d 个点；跳过 %3$d 天</string>
     <string name="import_nothing">没有写入任何数据</string>
     <string name="import_failed">导入失败：%1$s</string>
+    <string name="import_err_empty">文件是空的。</string>
+    <string name="import_err_too_large">文件超过 %1$d MB，请先按时间范围拆分。</string>
+    <string name="import_err_unknown_format">无法识别文件格式，只支持本应用导出的 GeoJSON 与 GPX。</string>
+    <string name="import_err_unparsable">解析失败，文件可能已损坏。</string>
+    <string name="import_err_too_many_points">文件包含超过 %1$d 个点，请按时间范围拆分后再导入。</string>
+    <string name="import_err_no_usable_days">文件里没有可导入的轨迹，每天至少需要 %1$d 个带时间的点。</string>
+    <string name="import_err_newer_schema">这个文件来自更新的版本（schema=%1$d），请先升级应用。</string>
+    <string name="import_err_no_features">这不是有效的 GeoJSON：找不到 features 数组。</string>
+    <string name="import_err_broken_feature">GeoJSON 里有一个 Feature 无法解析。</string>
+    <string name="import_err_missing_times">%1$s 缺少 times，无法确定采样时间。</string>
+    <string name="import_err_unreadable">无法读取这个文件，可能超过 %1$d MB，或没有读取权限。</string>
+    <string name="import_err_commit_failed">写入数据库失败。</string>
     <string name="import_format_geojson">GeoJSON</string>
     <string name="import_format_gpx">GPX</string>
 
