@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -174,6 +173,9 @@ class DayDetailViewModel(
     /** 提示的自动清除任务。连续点错时不能堆一串定时器。 */
     private var noticeJob: Job? = null
 
+    /** 当前这一天的数据订阅。换天时必须取消，见 [load]。 */
+    private var loadJob: Job? = null
+
     /**
      * 加载某天。
      *
@@ -188,35 +190,39 @@ class DayDetailViewModel(
         loadedKey = dateKey
         // 换一天时编辑态必须归零，否则会把上一天的草稿带过来
         resetEditState()
+        // 旧订阅必须停掉：它捕获的是旧的 dateKey，继续跑会用上一天的数据覆盖当前界面
+        // （录制中每天都有新的点进来，所以一定会触发）。
+        loadJob?.cancel()
 
-        viewModelScope.launch {
-            _uiState.value = DayDetailUiState(dateKey = dateKey, loading = true)
+        loadJob =
+            viewModelScope.launch {
+                _uiState.value = DayDetailUiState(dateKey = dateKey, loading = true)
 
-            val key = DayKeys.parse(dateKey) ?: return@launch
+                val key = DayKeys.parse(dateKey) ?: return@launch
 
-            combine(
-                repository.observePoints(key),
-                repository.observeStays(key),
-                repository.observeGaps(key),
-                repository.observeDay(key),
-                repository.observePlaces(),
-            ) { points, stays, gaps, day, places ->
-                DaySource(points, stays, gaps, day, places)
-            }.combine(repository.observeRoute(key)) { source, route ->
-                source to route
-            }.combine(repository.observeEdit(key)) { (source, route), edit ->
-                buildState(dateKey, source, route, edit)
-            }.collect { state ->
-                // 构建出的状态是「数据侧」的，瞬时状态（正在补全、错误文案）要带过来，
-                // 否则录制中每来一个点就会把「正在补全」刷掉。
-                val transient = _uiState.value
-                _uiState.value =
-                    state.copy(
-                        correctingRoute = transient.correctingRoute,
-                        routeError = transient.routeError,
-                    )
+                combine(
+                    repository.observePoints(key),
+                    repository.observeStays(key),
+                    repository.observeGaps(key),
+                    repository.observeDay(key),
+                    repository.observePlaces(),
+                ) { points, stays, gaps, day, places ->
+                    DaySource(points, stays, gaps, day, places)
+                }.combine(repository.observeRoute(key)) { source, route ->
+                    source to route
+                }.combine(repository.observeEdit(key)) { (source, route), edit ->
+                    buildState(dateKey, source, route, edit)
+                }.collect { state ->
+                    // 构建出的状态是「数据侧」的，瞬时状态（正在补全、错误文案）要带过来，
+                    // 否则录制中每来一个点就会把「正在补全」刷掉。
+                    val transient = _uiState.value
+                    _uiState.value =
+                        state.copy(
+                            correctingRoute = transient.correctingRoute,
+                            routeError = transient.routeError,
+                        )
+                }
             }
-        }
     }
 
     /**
@@ -705,19 +711,13 @@ class DayDetailViewModel(
     private fun formatTime(
         timestampMs: Long,
         zone: ZoneId,
-    ): String {
-        val time = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalTime()
-        return "%02d:%02d".format(time.hour, time.minute)
-    }
+    ): String = DateLabels.time(timestampMs, zone)
 
     /** 点到秒的精确时间，用于时间轴条目的详情弹窗。 */
     private fun formatTimeWithSeconds(
         timestampMs: Long,
         zone: ZoneId,
-    ): String {
-        val time = Instant.ofEpochMilli(timestampMs).atZone(zone).toLocalTime()
-        return "%02d:%02d:%02d".format(time.hour, time.minute, time.second)
-    }
+    ): String = DateLabels.timeWithSeconds(timestampMs, zone)
 
     private fun formatTitle(dateKey: String): String {
         val date = runCatching { LocalDate.parse(dateKey) }.getOrNull() ?: return dateKey
