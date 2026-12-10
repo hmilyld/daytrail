@@ -166,9 +166,8 @@ abstract class DayTrailDatabase : RoomDatabase() {
          * **Room 2.8.5 接受这种不一致**，不需要重建表来抹平：
          * `MigrationTest` 用 `runMigrationsAndValidate(validate = true)` 跑通（API 35），
          * 另有探针确认 `PRAGMA table_info` 里 `dflt_value` 确实是 `'NONE'`。
-         * 2026-12 的审计曾据 `TableInfoKt.equalsCommon` 的字节码推断这里会抛
-         * 「Migration didn't properly handle」（见 `docs/audit-2026-12.md` 的 D1），
-         * 该推断已被这两条实测证伪。
+         * 曾据 `TableInfoKt.equalsCommon` 的字节码推断这里会抛
+         * 「Migration didn't properly handle」，实测证伪了那个推断。
          *
          * 所以：**保持 ALTER 形式**。为了「列定义完全一致」去重建整张表，
          * 是在数据路径上承担一次没有收益的风险。
