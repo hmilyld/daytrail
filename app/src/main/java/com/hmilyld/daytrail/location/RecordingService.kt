@@ -25,7 +25,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -59,7 +58,6 @@ class RecordingService : Service() {
     private var placesJob: Job? = null
     private var sleepSettingJob: Job? = null
     private var motionJob: Job? = null
-    private var networkJob: Job? = null
 
     /** 显著运动触发器。设备没有该传感器时只能靠每小时心跳兜底。 */
     private val motionGate by lazy { MotionGate(this) }
@@ -205,7 +203,9 @@ class RecordingService : Service() {
     // ---- 记录控制 ----
 
     private fun startRecording() {
-        if (loopJob?.isActive == true) return
+        // 判据是「采样循环是否在跑」：loopJob 只负责接线，函数体执行完就结束了，
+        // 拿它判断会把「记录中」误判成「未记录」。
+        if (samplingLoop?.isRunning == true) return
 
         // 新会话：清掉上一次的异常状态
         tempo.reset()
@@ -232,6 +232,14 @@ class RecordingService : Service() {
             return
         }
 
+        // 组件必须在下面被启动之前创建。上一次会话的实例已由 cancelJobs 停掉并置空。
+        // 用局部变量启动而不是 `samplingLoop?.start()`：后者在漏赋值时会静默变成
+        // no-op（整条记录链路不采点），而这一行编译期就不可能为空。
+        val loop = newSamplingLoop()
+        val dog = newWatchdog()
+        samplingLoop = loop
+        watchdog = dog
+
         loopJob =
             scope.launch {
                 // 档位必须在循环开始前读：早期实现写死了 POWER_SAVER，
@@ -247,8 +255,8 @@ class RecordingService : Service() {
 
                 recorder.restoreLastPoint()
                 recorder.startAutoFlush()
-                samplingLoop?.start()
-                watchdog?.start()
+                loop.start()
+                dog.start()
             }
     }
 
@@ -405,11 +413,14 @@ class RecordingService : Service() {
     }
 
     private fun cancelJobs() {
-        // 两个独立组件先停：它们各自持有自己的 job，不在 loopJob 之下。
+        // 三个独立组件先停：它们各自持有自己的 job，不在 loopJob 之下。
+        // 漏停 networkProbe 的话，暂停后它仍会在网络切换时请求定位、并刷新通知文案。
         samplingLoop?.stop()
         watchdog?.stop()
+        networkProbe?.stop()
         samplingLoop = null
         watchdog = null
+        networkProbe = null
         loopJob?.cancel()
         loopJob = null
         tierJob?.cancel()
@@ -420,8 +431,6 @@ class RecordingService : Service() {
         sleepSettingJob = null
         motionJob?.cancel()
         motionJob = null
-        networkJob?.cancel()
-        networkJob = null
     }
 
     // ---- 采样 ----

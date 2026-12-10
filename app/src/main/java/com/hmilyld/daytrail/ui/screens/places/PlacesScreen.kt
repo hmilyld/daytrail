@@ -270,9 +270,9 @@ fun PlacesScreen(
                     LazyColumn(
                         contentPadding =
                             PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
+                                start = TrailSpacing.gutter,
+                                end = TrailSpacing.gutter,
+                                top = TrailSpacing.sm,
                                 // 底部留出 FAB 的高度，否则最后一个地点会被按钮压住
                                 bottom = FAB_CLEARANCE,
                             ),

@@ -51,9 +51,10 @@ class TrackImporter(
                 }
             } catch (error: ImportException) {
                 return PreviewResult.Failure(error.failure)
-            } catch (_: Exception) {
-                // 意料之外的异常：用户看枚举对应的那句话，堆栈留给未来接入的日志。
-                return PreviewResult.Failure(ImportFailure.Unparsable)
+            } catch (error: Exception) {
+                // 意料之外的异常：用户看通用文案，原始消息跟着失败一起带出去，
+                // 否则这类问题永远是「文件可能已损坏」，没有排查入口。
+                return PreviewResult.Failure(ImportFailure.Unparsable(error.message))
             }
 
         if (parsed.days.sumOf { it.points.size } > MAX_POINTS) {

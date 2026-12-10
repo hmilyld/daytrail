@@ -22,7 +22,7 @@ fun ImportFailure.localized(context: Context): String =
 
         ImportFailure.UnknownFormat -> context.getString(R.string.import_err_unknown_format)
 
-        ImportFailure.Unparsable -> context.getString(R.string.import_err_unparsable)
+        is ImportFailure.Unparsable -> context.getString(R.string.import_err_unparsable)
 
         is ImportFailure.TooManyPoints ->
             context.getString(R.string.import_err_too_many_points, maxPoints)

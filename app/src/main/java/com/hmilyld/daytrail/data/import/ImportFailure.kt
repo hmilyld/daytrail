@@ -21,8 +21,15 @@ sealed interface ImportFailure {
     /** 内容嗅探认不出格式：既不是 `{` 开头，也不是 `<` 开头。 */
     data object UnknownFormat : ImportFailure
 
-    /** 解析时抛出意料之外的异常。原始异常只进日志，不给用户看堆栈。 */
-    data object Unparsable : ImportFailure
+    /**
+     * 解析时抛出意料之外的异常。
+     *
+     * [detail] 是原始异常的消息，**只用于诊断**：界面仍显示那句通用文案。
+     * 不带出来会让这类失败变成「文件可能已损坏」，排查时没有入口。
+     */
+    data class Unparsable(
+        val detail: String? = null,
+    ) : ImportFailure
 
     /** 点数超过上限。 */
     data class TooManyPoints(
