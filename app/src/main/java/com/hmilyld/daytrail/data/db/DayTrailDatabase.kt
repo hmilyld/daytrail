@@ -155,26 +155,60 @@ abstract class DayTrailDatabase : RoomDatabase() {
                 }
             }
 
-        /** v5 → v6：地点加一个「家 / 公司 / 无」的固定角色。只加列，不动已有数据。 */
-        private val MIGRATION_5_6 =
+        /**
+         * v5 → v6：地点加一个「家 / 公司 / 无」的固定角色。
+         *
+         * **必须重建表，不能用 `ALTER TABLE ... ADD COLUMN ... DEFAULT 'NONE'`。**
+         * Room 在校验表结构时会把「迁移里写死的 DEFAULT」和「实体声明的默认值」比一次：
+         * `PlaceEntity.role` 没有 `@ColumnInfo(defaultValue = ...)`，导出的 6.json 里
+         * 这一列也只是 `TEXT NOT NULL`。迁移出来的列带着 `DEFAULT 'NONE'`，两边对不上，
+         * `onValidateSchema` 返回 false，Room 会抛
+         * `IllegalStateException("Migration didn't properly handle: place")`。
+         * 用 INSERT ... SELECT 重建表，产出的列不带 DEFAULT，与实体一致。
+         */
+        internal val MIGRATION_5_6: Migration =
             object : Migration(5, 6) {
                 override fun migrate(db: SupportSQLiteDatabase) {
-                    // SQLite 的 ADD COLUMN 在 NOT NULL 时必须带默认值
                     db.execSQL(
-                        "ALTER TABLE `place` ADD COLUMN `place_role` TEXT NOT NULL DEFAULT 'NONE'",
+                        "CREATE TABLE IF NOT EXISTS `place_new` (" +
+                            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`latitude` REAL NOT NULL, " +
+                            "`longitude` REAL NOT NULL, " +
+                            "`radius_m` REAL NOT NULL, " +
+                            "`label` TEXT, " +
+                            "`label_source` TEXT NOT NULL, " +
+                            "`first_seen_ms` INTEGER NOT NULL, " +
+                            "`last_seen_ms` INTEGER NOT NULL, " +
+                            "`suppressed` INTEGER NOT NULL, " +
+                            "`place_role` TEXT NOT NULL)",
                     )
+                    db.execSQL(
+                        "INSERT INTO `place_new` (`id`, `latitude`, `longitude`, `radius_m`," +
+                            " `label`, `label_source`, `first_seen_ms`, `last_seen_ms`," +
+                            " `suppressed`, `place_role`) " +
+                            "SELECT `id`, `latitude`, `longitude`, `radius_m`, `label`," +
+                            " `label_source`, `first_seen_ms`, `last_seen_ms`, `suppressed`," +
+                            " 'NONE' FROM `place`",
+                    )
+                    db.execSQL("DROP TABLE `place`")
+                    db.execSQL("ALTER TABLE `place_new` RENAME TO `place`")
                 }
             }
+
+        /** 迁移清单。迁移测试要单独引用，因此不再写死在 [create] 里。 */
+        internal val MIGRATIONS: Array<Migration> =
+            arrayOf(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+            )
 
         fun create(context: Context): DayTrailDatabase =
             Room
                 .databaseBuilder(context.applicationContext, DayTrailDatabase::class.java, NAME)
-                .addMigrations(
-                    MIGRATION_1_2,
-                    MIGRATION_2_3,
-                    MIGRATION_3_4,
-                    MIGRATION_4_5,
-                    MIGRATION_5_6,
-                ).build()
+                .addMigrations(*MIGRATIONS)
+                .build()
     }
 }
