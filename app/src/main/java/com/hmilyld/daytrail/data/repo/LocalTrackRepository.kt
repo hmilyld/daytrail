@@ -72,6 +72,24 @@ class LocalTrackRepository(
         return ids.count { it > 0 }
     }
 
+    override suspend fun appendAndRecompute(
+        points: List<TrackPointEntity>,
+        dayKeys: Set<DayKey>,
+    ): Int {
+        if (points.isEmpty()) return 0
+        // 写点与重算必须同一个事务：`recomputeDay` 是先删停留段/断点再重写，
+        // 两步之间不在事务里的话，观察者会读到「停留已清空、尚未写回」的中间态。
+        return database.withTransaction {
+            val inserted = appendPoints(points)
+            // 全是重复点（INSERT IGNORE 全部命中）时跳过重算：
+            // recomputeDay 是纯函数，没有新点就不会产出不同的结果。
+            if (inserted > 0) {
+                dayKeys.forEach { recomputeDay(it) }
+            }
+            inserted
+        }
+    }
+
     override suspend fun importDays(
         batches: List<DayImportBatch>,
         replaceExisting: Boolean,
@@ -114,10 +132,17 @@ class LocalTrackRepository(
         recomputeDay(dayKey, autoNamePlace = true)
     }
 
+    /**
+     * 按天全量重算，**必须在事务里**：停留段与断点是「先删后插」，
+     * 中间态不能被任何观察者看到（今日页时间轴会短暂变空）。
+     *
+     * 调用方可能已经在事务里（导入、批量落库），Room 的嵌套 `withTransaction`
+     * 会复用同一个事务，不会重复开。
+     */
     private suspend fun recomputeDay(
         dayKey: DayKey,
         autoNamePlace: Boolean,
-    ) {
+    ) = database.withTransaction {
         val entities = pointDao.pointsOfDay(dayKey.value)
         val samples =
             entities.map {

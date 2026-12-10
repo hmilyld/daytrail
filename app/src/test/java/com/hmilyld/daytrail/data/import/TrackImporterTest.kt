@@ -290,6 +290,11 @@ class TrackImporterTest {
 
         override suspend fun appendPoints(points: List<TrackPointEntity>): Int = error("not used")
 
+        override suspend fun appendAndRecompute(
+            points: List<TrackPointEntity>,
+            dayKeys: Set<DayKey>,
+        ): Int = error("not used")
+
         override suspend fun recomputeDay(dayKey: DayKey) = error("not used")
 
         override fun observePoints(dayKey: DayKey): Flow<List<TrackPointEntity>> = error("not used")

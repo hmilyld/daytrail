@@ -39,6 +39,24 @@ interface TrackRepository {
     suspend fun appendPoints(points: List<TrackPointEntity>): Int
 
     /**
+     * 批量写入原始点，并在**同一个事务**里重算受影响的每一天。
+     *
+     * 为什么不能拆成 `appendPoints` + 逐天 `recomputeDay`：
+     * `recomputeDay` 是「先删停留段与断点、再全量重写」，两步之间若不在同一事务里，
+     * 任何观察者都可能读到一个「停留已清空、尚未写回」的中间态——
+     * 今日页的时间轴会短暂变空，进程此时被杀则当天停留段丢失。
+     *
+     * 返回实际插入条数；为 0（全是重复点）时**跳过重算**：
+     * `recomputeDay` 是纯函数，没有新点就不会产出不同的结果。
+     *
+     * @param dayKeys 这一批点涉及的日期。调用方在入缓冲时算好，见 `TrackRecorder`。
+     */
+    suspend fun appendAndRecompute(
+        points: List<TrackPointEntity>,
+        dayKeys: Set<DayKey>,
+    ): Int
+
+    /**
      * 批量导入若干天。
      *
      * **原子性**：所有批次在同一个事务里写入并重算，任一天失败整体回滚，

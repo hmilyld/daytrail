@@ -26,7 +26,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** 记录写入与重算调用的假仓库。 */
-private class FakeTrackRepository : TrackRepository {
+internal class FakeTrackRepository : TrackRepository {
     val inserted = mutableListOf<TrackPointEntity>()
     val recomputed = mutableListOf<DayKey>()
     var lastPointEntity: TrackPointEntity? = null
@@ -41,6 +41,16 @@ private class FakeTrackRepository : TrackRepository {
         }
         inserted += points
         return points.size
+    }
+
+    /** 真实实现会把写点与重算放进同一事务；假实现只记录调用。 */
+    override suspend fun appendAndRecompute(
+        points: List<TrackPointEntity>,
+        dayKeys: Set<DayKey>,
+    ): Int {
+        val count = appendPoints(points)
+        recomputed += dayKeys
+        return count
     }
 
     override suspend fun importDays(
