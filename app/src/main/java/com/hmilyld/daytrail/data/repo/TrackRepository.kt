@@ -5,10 +5,10 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TripSummary
@@ -75,8 +75,8 @@ interface TrackRepository {
 
     // ---- 读取 ----
 
-    /** 某天的汇总。 */
-    fun observeDay(dayKey: DayKey): Flow<TrackDayEntity?>
+    /** 某天的汇总。返回的是界面模型，不是 Room 实体。 */
+    fun observeDay(dayKey: DayKey): Flow<DaySummary?>
 
     /** 某天全部原始点，按时间升序。 */
     suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity>
@@ -138,10 +138,10 @@ interface TrackRepository {
     fun observeRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<TrackDayEntity>>
+    ): Flow<List<DaySummary>>
 
     /** 有记录的全部日期，倒序。 */
-    fun observeDaysWithData(): Flow<List<TrackDayEntity>>
+    fun observeDaysWithData(): Flow<List<DaySummary>>
 
     /**
      * 观察自动归并出的多日行程，按起始日倒序。

@@ -6,10 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.ActivityHours
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.HourBucket
 import com.hmilyld.daytrail.domain.PlaceRanking
 import com.hmilyld.daytrail.domain.PlaceRef
@@ -118,13 +118,13 @@ class StatsViewModel(
 
     private data class StatsInputs(
         val range: StatsRange,
-        val days: List<TrackDayEntity>,
-        val previousDays: List<TrackDayEntity>,
+        val days: List<DaySummary>,
+        val previousDays: List<DaySummary>,
         val stays: List<StaySegmentEntity>,
         val places: List<PlaceSummary>,
     )
 
-    private fun TrackDayEntity.toStatsDay(): StatsDay? {
+    private fun DaySummary.toStatsDay(): StatsDay? {
         val key = DayKeys.parse(dateKey) ?: return null
         return StatsDay(
             dateKey = key,

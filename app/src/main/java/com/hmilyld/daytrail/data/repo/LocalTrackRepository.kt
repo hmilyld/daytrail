@@ -21,6 +21,7 @@ import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.domain.CityLookup
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.GapDetector
 import com.hmilyld.daytrail.domain.PlaceMerge
 import com.hmilyld.daytrail.domain.PlaceResolver
@@ -207,7 +208,8 @@ class LocalTrackRepository(
         }
     }
 
-    override fun observeDay(dayKey: DayKey): Flow<TrackDayEntity?> = dayDao.observe(dayKey.value)
+    override fun observeDay(dayKey: DayKey): Flow<DaySummary?> =
+        dayDao.observe(dayKey.value).map { it?.toDaySummary() }
 
     override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity> =
         pointDao.pointsOfDay(dayKey.value)
@@ -255,13 +257,15 @@ class LocalTrackRepository(
     override fun observeRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<TrackDayEntity>> = dayDao.observeRange(from.value, to.value)
+    ): Flow<List<DaySummary>> =
+        dayDao.observeRange(from.value, to.value).map { rows -> rows.map { it.toDaySummary() } }
 
-    override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = dayDao.observeAllWithData()
+    override fun observeDaysWithData(): Flow<List<DaySummary>> =
+        dayDao.observeAllWithData().map { rows -> rows.map { it.toDaySummary() } }
 
     override fun observeTrips(): Flow<List<TripSummary>> =
         combine(
-            dayDao.observeAllWithData(),
+            observeDaysWithData(),
             stayDao.observeAll(),
             placeDao.observeSummaries(),
             placeDao.observeByRole(PlaceRole.HOME),
@@ -466,7 +470,7 @@ class LocalTrackRepository(
      * 每个工作日的通勤都会满足「超过 30 km + 换城市」，不排除就会把行程列表塞满。
      */
     private fun buildTrips(
-        days: List<TrackDayEntity>,
+        days: List<DaySummary>,
         stays: List<StaySegmentEntity>,
         places: List<PlaceSummary>,
         home: PlaceSummary?,
@@ -559,6 +563,23 @@ class LocalTrackRepository(
 internal fun TrackPointEntity.toGeoPoint() =
     com.hmilyld.daytrail.core
         .GeoPoint(latitude = latitude, longitude = longitude)
+
+/**
+ * `track_day` 行 → 界面模型。
+ *
+ * 界面层不该看见 `TrackDayEntity` 的其余列（`trip_id`、以及将来可能加的列）。
+ * 映射只在这里出现一次，改列名时只改这一处。
+ */
+internal fun TrackDayEntity.toDaySummary() =
+    DaySummary(
+        dateKey = dateKey,
+        distanceMeters = distanceMeters,
+        movingMillis = movingMillis,
+        stoppedMillis = stoppedMillis,
+        pointCount = pointCount,
+        startedAt = startedAt,
+        endedAt = endedAt,
+    )
 
 /** 地点实体到坐标。 */
 internal fun PlaceEntity.toGeoPoint() =

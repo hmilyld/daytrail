@@ -12,7 +12,6 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
@@ -23,6 +22,7 @@ import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
 import com.hmilyld.daytrail.data.repo.toStaySegment
 import com.hmilyld.daytrail.data.repo.todayKey
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.StayMarkers
 import com.hmilyld.daytrail.domain.TrackDisplay
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -184,7 +184,7 @@ class TodayViewModel(
     private data class TodaySource(
         val state: RecordingState,
         val lastFix: GeoPoint?,
-        val day: TrackDayEntity?,
+        val day: DaySummary?,
         val points: List<TrackPointEntity>,
         val stays: List<StaySegmentEntity>,
     )

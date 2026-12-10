@@ -5,12 +5,12 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TripSummary
@@ -62,7 +62,7 @@ internal class FakeTrackRepository : TrackRepository {
         recomputed += dayKey
     }
 
-    override fun observeDay(dayKey: DayKey): Flow<TrackDayEntity?> = flowOf(null)
+    override fun observeDay(dayKey: DayKey): Flow<DaySummary?> = flowOf(null)
 
     override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity> = emptyList()
 
@@ -94,9 +94,9 @@ internal class FakeTrackRepository : TrackRepository {
     override fun observeRange(
         from: DayKey,
         to: DayKey,
-    ): Flow<List<TrackDayEntity>> = flowOf(emptyList())
+    ): Flow<List<DaySummary>> = flowOf(emptyList())
 
-    override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = flowOf(emptyList())
+    override fun observeDaysWithData(): Flow<List<DaySummary>> = flowOf(emptyList())
 
     override fun observeTrips(): Flow<List<TripSummary>> = flowOf(emptyList())
 

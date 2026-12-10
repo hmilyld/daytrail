@@ -6,12 +6,12 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackDayEntity
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
+import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TripSummary
@@ -280,8 +280,21 @@ class TrackImporterTest {
             return inserted
         }
 
-        override fun observeDay(dayKey: DayKey): Flow<TrackDayEntity?> =
-            flowOf(store[dayKey.value]?.let { TrackDayEntity(dayKey.value) })
+        /** 这里只区分「这天有没有数据」，用零值填充其余字段即可。 */
+        override fun observeDay(dayKey: DayKey): Flow<DaySummary?> =
+            flowOf(
+                store[dayKey.value]?.let {
+                    DaySummary(
+                        dateKey = dayKey.value,
+                        distanceMeters = 0.0,
+                        movingMillis = 0,
+                        stoppedMillis = 0,
+                        pointCount = it.size,
+                        startedAt = null,
+                        endedAt = null,
+                    )
+                },
+            )
 
         override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity> =
             store[dayKey.value].orEmpty()
@@ -325,9 +338,9 @@ class TrackImporterTest {
         override fun observeRange(
             from: DayKey,
             to: DayKey,
-        ): Flow<List<TrackDayEntity>> = error("not used")
+        ): Flow<List<DaySummary>> = error("not used")
 
-        override fun observeDaysWithData(): Flow<List<TrackDayEntity>> = error("not used")
+        override fun observeDaysWithData(): Flow<List<DaySummary>> = error("not used")
 
         override fun observeTrips(): Flow<List<TripSummary>> = error("not used")
 
