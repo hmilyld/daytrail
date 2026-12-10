@@ -256,7 +256,7 @@ private fun PermissionRow(
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(TrailSpacing.roomy),
         ) {
             Surface(
                 color =
@@ -277,7 +277,7 @@ private fun PermissionRow(
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
                         },
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(TrailSpacing.snug),
                 )
             }
 

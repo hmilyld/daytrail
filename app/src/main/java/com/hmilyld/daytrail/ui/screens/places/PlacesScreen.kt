@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.places
+package com.hmilyld.daytrail.ui.screens.places
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -274,9 +274,9 @@ fun PlacesScreen(
                                 end = 16.dp,
                                 top = 8.dp,
                                 // 底部留出 FAB 的高度，否则最后一个地点会被按钮压住
-                                bottom = 96.dp,
+                                bottom = FAB_CLEARANCE,
                             ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(TrailSpacing.snug),
                         modifier = Modifier.widthIn(max = 840.dp),
                     ) {
                         // 没配 Web Key 时按钮是灰的，必须在页面上看得见原因，
@@ -328,7 +328,10 @@ fun PlacesScreen(
                                 gpxLauncher.launch(name)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier =
+                            Modifier.fillMaxWidth().heightIn(
+                                min = TrailSpacing.minTouchTarget,
+                            ),
                     ) {
                         Text(
                             text = stringResource(R.string.places_export_gpx),
@@ -346,7 +349,10 @@ fun PlacesScreen(
                                 geojsonLauncher.launch(name)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier =
+                            Modifier.fillMaxWidth().heightIn(
+                                min = TrailSpacing.minTouchTarget,
+                            ),
                     ) {
                         Text(
                             text = stringResource(R.string.places_export_geojson),
@@ -391,7 +397,11 @@ private fun PlaceCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = 14.dp),
+            modifier =
+                Modifier.padding(
+                    horizontal = TrailSpacing.lg,
+                    vertical = TrailSpacing.roomy,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -413,7 +423,7 @@ private fun PlaceCard(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .padding(start = 14.dp),
+                        .padding(start = TrailSpacing.roomy),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -489,3 +499,6 @@ private fun failureMessage(failure: NamingFailure): Int =
         NamingFailure.INVALID_POINT -> R.string.places_autoname_invalid_point
         NamingFailure.NO_NAME -> R.string.places_autoname_no_name_found
     }
+
+/** 列表底部为浮动按钮留出的高度（按钮高度 + 间距），不是间距标尺上的档位。 */
+private val FAB_CLEARANCE = 96.dp

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
 /**
  * 地图上的圆形控件按钮。
@@ -69,7 +70,7 @@ fun MapControlButton(
 }
 
 /** 触达区域。低于 48dp 就不符合无障碍要求。 */
-private val TOUCH_SIZE = 48.dp
+private val TOUCH_SIZE = TrailSpacing.minTouchTarget
 
 /** 可见的白圆直径。 */
 private val VISUAL_SIZE = 38.dp

@@ -80,7 +80,7 @@ fun TimelineRow(
                     } else {
                         Modifier
                     },
-                ).heightIn(min = 48.dp)
+                ).heightIn(min = TrailSpacing.minTouchTarget)
                 .height(IntrinsicSize.Min)
                 .clearAndSetSemantics {
                     contentDescription = spoken

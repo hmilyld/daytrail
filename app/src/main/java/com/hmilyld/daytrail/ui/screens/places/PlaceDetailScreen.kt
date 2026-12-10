@@ -289,7 +289,7 @@ fun PlaceDetailScreen(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 48.dp),
+                                        .heightIn(min = TrailSpacing.minTouchTarget),
                                 contentPadding =
                                     PaddingValues(
                                         horizontal = TrailSpacing.sm,

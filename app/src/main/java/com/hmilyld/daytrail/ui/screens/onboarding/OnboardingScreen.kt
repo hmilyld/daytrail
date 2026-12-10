@@ -207,7 +207,7 @@ private fun OnboardingContent(
                 text = stringResource(R.string.onboarding_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 48.dp, bottom = TrailSpacing.sm),
+                modifier = Modifier.padding(top = TrailSpacing.huge, bottom = TrailSpacing.sm),
             )
             Text(
                 text = stringResource(R.string.onboarding_subtitle),
@@ -359,7 +359,7 @@ private fun PermissionItem(
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(TrailSpacing.roomy),
         ) {
             Surface(
                 color =
@@ -380,7 +380,7 @@ private fun PermissionItem(
                         } else {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         },
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(TrailSpacing.snug),
                 )
             }
             Column(
@@ -488,7 +488,7 @@ private fun PrivacyConsentBlock(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = TrailSpacing.minTouchTarget)
                         .toggleable(
                             value = checked,
                             onValueChange = onCheckedChange,

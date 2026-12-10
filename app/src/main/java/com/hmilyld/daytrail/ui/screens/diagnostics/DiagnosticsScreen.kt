@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.diagnostics
+package com.hmilyld.daytrail.ui.screens.diagnostics
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -205,7 +205,7 @@ private fun EventRow(event: DiagnosticEventEntity) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
+                .padding(vertical = TrailSpacing.snug),
         horizontalArrangement = Arrangement.spacedBy(TrailSpacing.md),
         verticalAlignment = Alignment.Top,
     ) {

@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.places
+package com.hmilyld.daytrail.ui.screens.places
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,7 +131,7 @@ fun PlacePickerScreen(
                         Modifier
                             .fillMaxWidth()
                             .padding(TrailSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(TrailSpacing.snug),
                 ) {
                     Text(
                         text = stringResource(R.string.places_add_hint),

@@ -144,4 +144,4 @@ fun TrackEditBar(
 }
 
 /** 工具条按钮的触达高度。低于 48dp 不符合无障碍要求。 */
-private val TOUCH_MIN = 48.dp
+private val TOUCH_MIN = TrailSpacing.minTouchTarget

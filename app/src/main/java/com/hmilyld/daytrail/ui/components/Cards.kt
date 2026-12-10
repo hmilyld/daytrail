@@ -51,7 +51,13 @@ fun SectionCard(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = 14.dp)) {
+        Column(
+            modifier =
+                Modifier.padding(
+                    horizontal = TrailSpacing.lg,
+                    vertical = TrailSpacing.roomy,
+                ),
+        ) {
             if (title != null || actionLabel != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -198,8 +204,8 @@ fun CalloutBanner(
                 Modifier.padding(
                     start = TrailSpacing.md,
                     end = TrailSpacing.sm,
-                    top = 10.dp,
-                    bottom = 10.dp,
+                    top = TrailSpacing.snug,
+                    bottom = TrailSpacing.snug,
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm),

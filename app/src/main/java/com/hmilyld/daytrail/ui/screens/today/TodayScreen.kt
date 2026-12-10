@@ -772,7 +772,7 @@ private fun SamplingCard(
                     // 折叠行要读出「可展开/已收起」，否则 TalkBack 只会念一遍当前档位
                     .clickable(onClickLabel = toggleLabel, onClick = onToggle)
                     .semantics { stateDescription = stateLabel }
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = TrailSpacing.minTouchTarget),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {

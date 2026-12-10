@@ -979,7 +979,7 @@ private fun TrackActionRow(
         TextButton(
             onClick = onAction,
             enabled = enabled,
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
         ) {
             Text(actionLabel)
         }

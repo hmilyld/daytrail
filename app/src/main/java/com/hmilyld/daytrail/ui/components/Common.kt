@@ -38,7 +38,7 @@ fun EmptyState(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = TrailSpacing.xxl, vertical = 48.dp),
+                .padding(horizontal = TrailSpacing.xxl, vertical = TrailSpacing.huge),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -113,7 +113,11 @@ fun MapAccessibilityOverlay(
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = TrailSpacing.tight),
+            modifier =
+                Modifier.padding(
+                    horizontal = TrailSpacing.snug,
+                    vertical = TrailSpacing.tight,
+                ),
         )
     }
 }

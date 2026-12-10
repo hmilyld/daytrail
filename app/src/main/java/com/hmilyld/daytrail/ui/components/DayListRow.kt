@@ -57,7 +57,7 @@ fun DayListRow(
                 .clickable(onClick = onClick)
                 .semantics(mergeDescendants = true) { contentDescription = spoken }
                 .heightIn(min = 64.dp)
-                .padding(vertical = 10.dp),
+                .padding(vertical = TrailSpacing.snug),
         verticalArrangement = Arrangement.spacedBy(TrailSpacing.tight),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
