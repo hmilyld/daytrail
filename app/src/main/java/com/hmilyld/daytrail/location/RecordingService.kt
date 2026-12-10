@@ -19,7 +19,6 @@ import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.repo.todayKey
-import com.hmilyld.daytrail.domain.PlaceResolver
 import com.hmilyld.daytrail.permission.Permissions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +72,14 @@ class RecordingService : Service() {
 
     /** 显著运动触发器。设备没有该传感器时只能靠每小时心跳兜底。 */
     private val motionGate by lazy { MotionGate(this) }
+
+    /**
+     * 定位结果的编排（转坐标系、过滤、节奏判定）。
+     *
+     * `recorder` 在 [onCreate] 里才赋值，所以这里必须 lazy：
+     * 第一次使用发生在开始记录之后，那时 [recorder] 一定已经就绪。
+     */
+    private val processor by lazy { FixProcessor(recorder, tempo) { knownPlaces } }
 
     /** 默认网络变化（WiFi ↔ 蜂窝）。用作「可能离开某栋楼」的免费线索。 */
     private val networkWatcher by lazy { NetworkWatcher(this) }
@@ -461,51 +468,29 @@ class RecordingService : Service() {
     /**
      * 处理一个定位结果。
      *
-     * 两件事必须按顺序做：先用**上一个已接受的点**更新节奏，
-     * 再写入缓冲。反过来的话就是拿新点和自己比，速度永远是 0。
+     * 编排本体在 [FixProcessor]（纯逻辑、有单测）；这里只做 Android 侧的事：
+     * 写诊断日志、刷新休眠状态、把位置交给地图圆点、更新通知。
      */
     private suspend fun onFix(fix: LocationFix) {
-        if (fix.errorCode != 0) return
+        val outcome = processor.onFix(fix) ?: return
         lastFixAtMs = System.currentTimeMillis()
 
-        val point = fix.toGcj02()
-        val previousAccepted =
-            recorder.lastAccepted?.let { TempoSample(it.timestampMs, it.point) }
-
-        val accepted = recorder.offer(fix)
-
-        val insideKnownPlace =
-            knownPlaces.any { place ->
-                distanceMeters(place, point) <= PlaceResolver.MATCH_RADIUS_METERS
-            }
-        val previousTier = tempo.tier
-        tempo.observe(
-            previous = previousAccepted,
-            sample = TempoSample(fix.timestampMs, point),
-            insideKnownPlace = insideKnownPlace,
-        )
-        if (tempo.tier != previousTier) {
-            val elapsedSec =
-                previousAccepted
-                    ?.let { (fix.timestampMs - it.timestampMs) / 1000.0 }
-                    ?.coerceAtLeast(1.0)
-                    ?: 1.0
-            val speed =
-                previousAccepted?.let { distanceMeters(it.point, point) / elapsedSec } ?: 0.0
+        if (outcome.tierChanged) {
             log(
                 "tier",
-                "$previousTier→${tempo.tier} 速度=${String.format(Locale.US, "%.1f", speed)}m/s " +
-                    "在已知地点=$insideKnownPlace",
+                "${outcome.previousTier}→${outcome.tier} " +
+                    "速度=${String.format(Locale.US, "%.1f", outcome.speedMps)}m/s " +
+                    "在已知地点=${outcome.insideKnownPlace}",
             )
         }
         syncSleepState()
 
         // 地图上的位置圆点跟着这条路走，不再自己轮询定位
-        appContainer.recordingState.setLastFix(point, fix.timestampMs)
+        appContainer.recordingState.setLastFix(outcome.point, fix.timestampMs)
         appContainer.recordingState.setFixStale(false)
 
         // 休眠中不要用「已记录 N 分钟」覆盖休眠文案，否则用户看不出它在省电
-        if (accepted && tempo.tier != TempoTier.SLEEP) {
+        if (outcome.accepted && outcome.tier != TempoTier.SLEEP) {
             updateNotification()
         }
     }
@@ -535,7 +520,20 @@ class RecordingService : Service() {
         watchdogJob =
             scope.launch {
                 while (isActive) {
-                    delay(WATCHDOG_TICK_MS)
+                    // 休眠期间放宽到 5 分钟：那段时间 FixSilence 被整体抑制
+                    // （见 FixSilence.evaluate），每分钟醒一次只为读一次定位开关，
+                    // 与「1 小时一次心跳」的设计相悖。
+                    // 其余档位保持 60 秒——「10 分钟改文案、15 分钟琥珀提示」
+                    // 这两条时限需要 1 分钟级的检测精度。
+                    delay(
+                        if (tempo.tier ==
+                            TempoTier.SLEEP
+                        ) {
+                            WATCHDOG_SLEEP_TICK_MS
+                        } else {
+                            WATCHDOG_TICK_MS
+                        },
+                    )
 
                     // 录制途中关掉定位开关 / 权限被回收：只在启动时检查会一直装作在记录。
                     // 这里每 60 秒对一次状态，恢复后自动清掉提示。
@@ -723,6 +721,9 @@ class RecordingService : Service() {
 
         /** 看门狗轮询间隔。 */
         private const val WATCHDOG_TICK_MS = 60_000L
+
+        /** 休眠期间的看门狗间隔。此时没有新点属于预期，不需要分钟级检测。 */
+        private const val WATCHDOG_SLEEP_TICK_MS = 5 * 60_000L
 
         const val ACTION_START = "com.hmilyld.daytrail.action.START"
         const val ACTION_PAUSE = "com.hmilyld.daytrail.action.PAUSE"
