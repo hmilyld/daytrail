@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,9 +31,20 @@ class PlacesViewModel(
     /** 与「补全路线」的 canCorrectRoute 对齐：没配 Key 就不给可用的入口。 */
     val canBackfill: Boolean get() = namingAvailable
 
+    private val _loaded = MutableStateFlow(false)
+
+    /**
+     * 是否已经收到过第一次地点列表。
+     *
+     * 没有它，页面只能拿 `places.isEmpty()` 判空态，进页面时会先闪一下
+     * 「还没有地点」再显示列表——空态本来就该表达「确实没有数据」。
+     */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     val places: StateFlow<List<PlaceSummary>> =
         repository
             .observePlaces()
+            .onEach { _loaded.value = true }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),

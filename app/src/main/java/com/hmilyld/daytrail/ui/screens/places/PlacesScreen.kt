@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,6 +93,7 @@ fun PlacesScreen(
 ) {
     val viewModel: PlacesViewModel = viewModel(factory = appViewModelFactory(container))
     val places by viewModel.places.collectAsStateWithLifecycle()
+    val placesLoaded by viewModel.loaded.collectAsStateWithLifecycle()
     val naming by viewModel.naming.collectAsStateWithLifecycle()
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
 
@@ -252,55 +254,61 @@ fun PlacesScreen(
                     .padding(innerPadding),
             contentAlignment = if (places.isEmpty()) Alignment.Center else Alignment.TopCenter,
         ) {
-            if (places.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Outlined.Place,
-                    title = stringResource(R.string.places_empty_title),
-                    body = stringResource(R.string.places_empty),
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                LazyColumn(
-                    contentPadding =
-                        PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 8.dp,
-                            // 底部留出 FAB 的高度，否则最后一个地点会被按钮压住
-                            bottom = 96.dp,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.widthIn(max = 840.dp),
-                ) {
-                    // 没配 Web Key 时按钮是灰的，必须在页面上看得见原因，
-                    // 否则用户只会以为「补全名称」坏了。文案与「补全路线」的 Key 检查对齐。
-                    if (unnamedCount > 0 && !viewModel.canBackfill) {
-                        item(key = "naming_no_key_hint") {
-                            Card(
-                                colors =
-                                    CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    ),
-                                shape = MaterialTheme.shapes.medium,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.places_autoname_no_key_msg),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(TrailSpacing.lg),
-                                )
+            when {
+                // 第一次查询返回之前不能直接判空：那会让用户先看到「还没有地点」再看到列表。
+                // 与历史页、行程页的处理方式一致。
+                !placesLoaded ->
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                places.isEmpty() ->
+                    EmptyState(
+                        icon = Icons.Outlined.Place,
+                        title = stringResource(R.string.places_empty_title),
+                        body = stringResource(R.string.places_empty),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                else ->
+                    LazyColumn(
+                        contentPadding =
+                            PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                // 底部留出 FAB 的高度，否则最后一个地点会被按钮压住
+                                bottom = 96.dp,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.widthIn(max = 840.dp),
+                    ) {
+                        // 没配 Web Key 时按钮是灰的，必须在页面上看得见原因，
+                        // 否则用户只会以为「补全名称」坏了。文案与「补全路线」的 Key 检查对齐。
+                        if (unnamedCount > 0 && !viewModel.canBackfill) {
+                            item(key = "naming_no_key_hint") {
+                                Card(
+                                    colors =
+                                        CardDefaults.cardColors(
+                                            containerColor =
+                                                MaterialTheme.colorScheme.surfaceContainer,
+                                        ),
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.places_autoname_no_key_msg),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(TrailSpacing.lg),
+                                    )
+                                }
                             }
                         }
+                        items(places, key = { it.place.id }) { summary ->
+                            PlaceCard(
+                                summary = summary,
+                                suspect = summary.place.id in suspects,
+                                onClick = { onOpenPlace(summary.place.id) },
+                            )
+                        }
                     }
-                    items(places, key = { it.place.id }) { summary ->
-                        PlaceCard(
-                            summary = summary,
-                            suspect = summary.place.id in suspects,
-                            onClick = { onOpenPlace(summary.place.id) },
-                        )
-                    }
-                }
             }
         }
     }
