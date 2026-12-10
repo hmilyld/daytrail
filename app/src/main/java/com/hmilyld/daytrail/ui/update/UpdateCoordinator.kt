@@ -4,7 +4,10 @@ import android.content.Context
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.update.UpdateCheckResult
 import com.hmilyld.daytrail.data.update.UpdateChecker
+import com.hmilyld.daytrail.data.update.UpdateFailure
+import com.hmilyld.daytrail.data.update.UpdateFailureException
 import com.hmilyld.daytrail.data.update.UpdateInstaller
+import com.hmilyld.daytrail.ui.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +72,7 @@ class UpdateCoordinator(
                         is UpdateCheckResult.Failed ->
                             // 自动检查失败同样静默，只有手动检查才提示原因
                             if (force) {
-                                UpdateUiState.Failed(result.message)
+                                UpdateUiState.Failed(textFor(result.failure, result.httpCode))
                             } else {
                                 UpdateUiState.Idle
                             }
@@ -96,18 +99,16 @@ class UpdateCoordinator(
                     val rejection = UpdateInstaller.verify(context, apk)
                     if (rejection != null) {
                         apk.delete()
-                        _state.value = UpdateUiState.Failed(messageFor(rejection))
+                        _state.value = UpdateUiState.Failed(textForRejection(rejection))
                         return@launch
                     }
                     _state.value = UpdateUiState.Ready(available.info, apk)
-                } catch (error: UpdateInstaller.ChecksumMismatchException) {
-                    _state.value =
-                        UpdateUiState.Failed(context.getString(R.string.update_err_checksum))
-                } catch (error: IOException) {
-                    _state.value =
-                        UpdateUiState.Failed(
-                            error.message ?: context.getString(R.string.update_err_save),
-                        )
+                } catch (error: UpdateFailureException) {
+                    _state.value = UpdateUiState.Failed(textFor(error.failure, error.httpCode))
+                } catch (_: IOException) {
+                    // 未分类的 IO 失败（缓存目录不可写等）：界面上给最接近的一句，
+                    // 原始异常留给日志。
+                    _state.value = UpdateUiState.Failed(UiText.Res(R.string.update_err_save))
                 }
             }
     }
@@ -151,12 +152,34 @@ class UpdateCoordinator(
 
     val installPermissionRequired: Boolean get() = !UpdateInstaller.canInstall(context)
 
-    private fun messageFor(rejection: UpdateInstaller.Rejection): String =
-        context.getString(
+    private fun textForRejection(rejection: UpdateInstaller.Rejection): UiText =
+        UiText.Res(
             when (rejection) {
                 UpdateInstaller.Rejection.UNREADABLE -> R.string.update_err_unreadable
                 UpdateInstaller.Rejection.WRONG_PACKAGE -> R.string.update_err_package
                 UpdateInstaller.Rejection.WRONG_SIGNER -> R.string.update_err_signer
             },
         )
+
+    /** 失败类别 → 文案。措辞只在 `strings.xml` 里，这里只负责挑一句。 */
+    private fun textFor(
+        failure: UpdateFailure,
+        httpCode: Int?,
+    ): UiText =
+        when (failure) {
+            UpdateFailure.NETWORK -> UiText.Res(R.string.update_err_network)
+            UpdateFailure.RATE_LIMITED -> UiText.Res(R.string.update_err_rate_limited)
+            UpdateFailure.UNKNOWN -> UiText.Res(R.string.update_err_generic)
+            UpdateFailure.NO_APK -> UiText.Res(R.string.update_err_no_apk)
+            UpdateFailure.EMPTY -> UiText.Res(R.string.update_err_empty)
+            UpdateFailure.SAVE -> UiText.Res(R.string.update_err_save)
+            UpdateFailure.CHECKSUM -> UiText.Res(R.string.update_err_checksum)
+            // 带返回码的两类：没有 code 时退回通用文案，不显示「HTTP null」。
+            UpdateFailure.REJECTED ->
+                httpCode?.let { UiText.Res(R.string.update_err_http, listOf(it)) }
+                    ?: UiText.Res(R.string.update_err_generic)
+            UpdateFailure.DOWNLOAD ->
+                httpCode?.let { UiText.Res(R.string.update_err_download, listOf(it)) }
+                    ?: UiText.Res(R.string.update_err_generic)
+        }
 }

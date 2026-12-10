@@ -1,6 +1,7 @@
 package com.hmilyld.daytrail.ui.update
 
 import com.hmilyld.daytrail.data.update.UpdateInfo
+import com.hmilyld.daytrail.ui.UiText
 import java.io.File
 
 /** 更新流程的界面状态。由 [UpdateCoordinator] 单向驱动。 */
@@ -30,6 +31,7 @@ sealed interface UpdateUiState {
     ) : UpdateUiState
 
     data class Failed(
-        val message: String,
+        /** 文案在这里解释，不在 data 层拼字符串。 */
+        val text: UiText,
     ) : UpdateUiState
 }
