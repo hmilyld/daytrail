@@ -29,7 +29,7 @@ macOS / Linux 没有对应的 `.ps1` 运行环境，直接跑同一组 Gradle �
 | 状态 | ViewModel 暴露 `StateFlow`，界面使用 `collectAsStateWithLifecycle` 订阅 |
 | 文案 | 界面文案统一放入 `res/values/strings.xml`；ViewModel 使用 `UiText.Res(...)` 表达 |
 | 颜色与圆角 | 仅使用 `MaterialTheme.colorScheme` 与 `MaterialTheme.shapes`，页面内不写十六进制色值与 `RoundedCornerShape(...)` |
-| 间距 | 使用 `TrailSpacing`（4、8、12、16、24、32），不写裸数值 |
+| 间距 | 使用 `TrailSpacing`（布局档 4/8/12/16/24/32；光学修正 2/6），不写裸数值 |
 | 触达目标 | 不小于 48dp |
 | 格式化 | `.\gradlew.bat :app:spotlessApply`（ktlint，行宽 100） |
 | 注释 | 说明设计取舍与已知约束，不复述代码逻辑 |

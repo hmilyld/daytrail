@@ -58,7 +58,7 @@ fun DayListRow(
                 .semantics(mergeDescendants = true) { contentDescription = spoken }
                 .heightIn(min = 64.dp)
                 .padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(TrailSpacing.tight),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -86,7 +86,7 @@ fun DayListRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier
-                        .padding(start = 2.dp, bottom = 1.dp)
+                        .padding(start = TrailSpacing.hairline, bottom = 1.dp)
                         .align(Alignment.Bottom),
             )
         }

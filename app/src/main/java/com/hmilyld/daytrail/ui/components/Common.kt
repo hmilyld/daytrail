@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.components
+package com.hmilyld.daytrail.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,7 +113,7 @@ fun MapAccessibilityOverlay(
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = TrailSpacing.tight),
         )
     }
 }

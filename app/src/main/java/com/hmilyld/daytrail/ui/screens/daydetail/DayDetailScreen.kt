@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.daydetail
+package com.hmilyld.daytrail.ui.screens.daydetail
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -624,7 +624,11 @@ private fun TrackMapPane(
                     Text(
                         text = state.title,
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = TrailSpacing.md, vertical = 6.dp),
+                        modifier =
+                            Modifier.padding(
+                                horizontal = TrailSpacing.md,
+                                vertical = TrailSpacing.tight,
+                            ),
                     )
                 }
             }

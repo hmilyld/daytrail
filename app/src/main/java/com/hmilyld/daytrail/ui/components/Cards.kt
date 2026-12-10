@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.components
+package com.hmilyld.daytrail.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -113,7 +113,7 @@ fun MetricRow(
                 ) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.hairline),
                     ) {
                         Text(
                             text = metric.value,
@@ -134,7 +134,7 @@ fun MetricRow(
                         text = metric.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = TrailSpacing.hairline),
                     )
                 }
             }

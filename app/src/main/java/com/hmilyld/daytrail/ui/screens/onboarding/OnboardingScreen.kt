@@ -1,4 +1,4 @@
-﻿package com.hmilyld.daytrail.ui.screens.onboarding
+package com.hmilyld.daytrail.ui.screens.onboarding
 
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -354,7 +354,7 @@ private fun PermissionItem(
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = TrailSpacing.tight),
     ) {
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
