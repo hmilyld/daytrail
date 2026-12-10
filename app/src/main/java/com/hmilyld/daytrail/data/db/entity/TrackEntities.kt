@@ -41,7 +41,12 @@ data class TrackDayEntity(
  */
 @Entity(
     tableName = "track_point",
-    indices = [Index(value = ["day_key", "ts"])],
+    indices = [
+        Index(value = ["day_key", "ts"]),
+        // `lastPoint()` 按 ts 倒序取一条（跨天接续），没有这个索引就是全表扫。
+        // 十万行的库上它每次开始记录都要跑一次。
+        Index(value = ["ts"]),
+    ],
 )
 data class TrackPointEntity(
     @PrimaryKey(autoGenerate = true)
@@ -75,7 +80,11 @@ data class TrackPointEntity(
  */
 @Entity(
     tableName = "stay_segment",
-    indices = [Index(value = ["day_key"])],
+    indices = [
+        Index(value = ["day_key"]),
+        // 地点详情的到访列表、以及合并时的 reassignPlace 都按 place_id 查。
+        Index(value = ["place_id"]),
+    ],
 )
 data class StaySegmentEntity(
     @PrimaryKey(autoGenerate = true)

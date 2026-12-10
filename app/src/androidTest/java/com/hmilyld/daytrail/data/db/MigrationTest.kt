@@ -50,8 +50,42 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate6To7AddsIndexes() {
+        helper.createDatabase(INDEX_DB, 6).use { db ->
+            // is_mock / sync_state 是 NOT NULL 且没有 SQL 默认值（Kotlin 默认值只在代码里生效），
+            // 插入时必须显式给值。
+            db.execSQL(
+                "INSERT INTO `track_point` (`ts`, `latitude`, `longitude`, `accuracy_m`," +
+                    " `day_key`, `is_mock`, `sync_state`) " +
+                    "VALUES (1, 31.0, 121.0, 5.0, '2026-12-10', 0, 0)",
+            )
+        }
+
+        // validate = true：索引名必须与 Room 按列推导的一致（index_track_point_ts /
+        // index_stay_segment_place_id），名字写错会在这里报「找不到期望的索引」。
+        helper.runMigrationsAndValidate(INDEX_DB, 7, true, *DayTrailDatabase.MIGRATIONS).use { db ->
+            db
+                .query(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN " +
+                        "('index_track_point_ts', 'index_stay_segment_place_id')",
+                ).use { cursor ->
+                    val names = mutableSetOf<String>()
+                    while (cursor.moveToNext()) {
+                        names += cursor.getString(0)
+                    }
+                    assertEquals(
+                        setOf("index_track_point_ts", "index_stay_segment_place_id"),
+                        names,
+                    )
+                }
+        }
+    }
+
     private companion object {
         /** 每个用例独立一个库文件，避免规则之间互相污染。 */
         const val TEST_DB = "migration-test"
+
+        const val INDEX_DB = "migration-index-test"
     }
 }
