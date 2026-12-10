@@ -211,11 +211,11 @@ class LocalTrackRepository(
     override fun observeDay(dayKey: DayKey): Flow<DaySummary?> =
         dayDao.observe(dayKey.value).map { it?.toDaySummary() }
 
-    override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity> =
-        pointDao.pointsOfDay(dayKey.value)
+    override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointSample> =
+        pointDao.pointsOfDay(dayKey.value).map { it.toSample() }
 
-    override fun observePoints(dayKey: DayKey): Flow<List<TrackPointEntity>> =
-        pointDao.observePointsOfDay(dayKey.value)
+    override fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>> =
+        pointDao.observePointsOfDay(dayKey.value).map { rows -> rows.map { it.toSample() } }
 
     override suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity> =
         stayDao.ofDay(dayKey.value)
@@ -563,6 +563,21 @@ class LocalTrackRepository(
 internal fun TrackPointEntity.toGeoPoint() =
     com.hmilyld.daytrail.core
         .GeoPoint(latitude = latitude, longitude = longitude)
+
+/**
+ * `track_point` 行 → 领域采样点。
+ *
+ * 画线、回放、纠偏、导出只需要时间戳、坐标与精度；
+ * `is_mock` / `speed` / `bearing` / 同步字段留在存储层，别漏到界面上。
+ */
+internal fun TrackPointEntity.toSample() =
+    TrackPointSample(
+        timestampMs = timestampMs,
+        point =
+            com.hmilyld.daytrail.core
+                .GeoPoint(latitude = latitude, longitude = longitude),
+        accuracyMeters = accuracyMeters,
+    )
 
 /**
  * `track_day` 行 → 界面模型。

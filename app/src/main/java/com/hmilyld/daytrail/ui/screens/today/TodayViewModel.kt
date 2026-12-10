@@ -12,7 +12,6 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
@@ -185,7 +184,7 @@ class TodayViewModel(
         val state: RecordingState,
         val lastFix: GeoPoint?,
         val day: DaySummary?,
-        val points: List<TrackPointEntity>,
+        val points: List<TrackPointSample>,
         val stays: List<StaySegmentEntity>,
     )
 
@@ -224,13 +223,7 @@ class TodayViewModel(
             // 手动微调优先级最高：单日详情里改过的线，回到今日页也得是同一个形状。
             trackSegments =
                 TrackDisplay.segments(
-                    points.map { entity ->
-                        TrackPointSample(
-                            timestampMs = entity.timestampMs,
-                            point = GeoPoint(entity.latitude, entity.longitude),
-                            accuracyMeters = entity.accuracyMeters,
-                        )
-                    },
+                    points,
                     stays.map { it.toStaySegment() },
                     edit = edit,
                 ),

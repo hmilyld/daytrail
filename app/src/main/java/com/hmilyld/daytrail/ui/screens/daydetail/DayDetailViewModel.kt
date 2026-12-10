@@ -12,7 +12,6 @@ import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.StaySegmentEntity
-import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toMarkerStay
@@ -250,14 +249,7 @@ class DayDetailViewModel(
             _uiState.value = _uiState.value.copy(correctingRoute = true, routeError = null)
 
             val key = DayKeys.parse(dateKey) ?: return@launch
-            val samples =
-                repository.pointsOfDay(key).map { point ->
-                    TrackPointSample(
-                        timestampMs = point.timestampMs,
-                        point = GeoPoint(point.latitude, point.longitude),
-                        accuracyMeters = point.accuracyMeters,
-                    )
-                }
+            val samples = repository.pointsOfDay(key)
 
             val run =
                 TrackCorrection.drivingRuns(samples).maxByOrNull { it.size }
@@ -515,7 +507,7 @@ class DayDetailViewModel(
             dateKey == DayKeys.of(System.currentTimeMillis()).value
 
     private data class DaySource(
-        val points: List<TrackPointEntity>,
+        val points: List<TrackPointSample>,
         val stays: List<StaySegmentEntity>,
         val gaps: List<DayGapEntity>,
         val day: DaySummary?,
@@ -599,14 +591,7 @@ class DayDetailViewModel(
         // 不能按 "HH:mm" 字符串排序：跨天或同分钟多条目时会乱。
         val ordered = entries.sortedWith(compareBy({ it.sortKeyMs }, { kindOrder(it.kind) }))
 
-        val samples =
-            points.map { point ->
-                TrackPointSample(
-                    timestampMs = point.timestampMs,
-                    point = GeoPoint(point.latitude, point.longitude),
-                    accuracyMeters = point.accuracyMeters,
-                )
-            }
+        val samples = points
         // 回放只读原始点，精度门槛与画线一致；一整天都没有精确点时退回全部点。
         // 手动微调与纠偏是派生数据，不能混进回放，否则用户会以为回放改了里程。
         val preciseSamples =

@@ -10,7 +10,6 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toStaySegment
 import com.hmilyld.daytrail.domain.TrackDisplay
-import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,17 +78,9 @@ class TripDetailViewModel(
                         val key = DayKeys.parse(row.dateKey) ?: return@forEach
                         val points = repository.pointsOfDay(key)
                         val stays = repository.staysOfDay(key)
-                        val samples =
-                            points.map { point ->
-                                TrackPointSample(
-                                    timestampMs = point.timestampMs,
-                                    point = GeoPoint(point.latitude, point.longitude),
-                                    accuracyMeters = point.accuracyMeters,
-                                )
-                            }
                         val segments =
                             TrackDisplay.segments(
-                                points = samples,
+                                points = points,
                                 stays = stays.map { it.toStaySegment() },
                             )
                         dayTracks += TripDayTrack(dateKey = row.dateKey, segments = segments)

@@ -11,6 +11,7 @@ import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.TrackEdit
+import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.domain.TripSummary
 import kotlinx.coroutines.flow.Flow
 
@@ -78,8 +79,14 @@ interface TrackRepository {
     /** 某天的汇总。返回的是界面模型，不是 Room 实体。 */
     fun observeDay(dayKey: DayKey): Flow<DaySummary?>
 
-    /** 某天全部原始点，按时间升序。 */
-    suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointEntity>
+    /**
+     * 某天全部原始点，按时间升序。返回领域采样点，不是 Room 行。
+     *
+     * 只带时间戳、坐标、精度——那是画线、回放、纠偏、导出需要的全部。
+     * `is_mock` / `speed` / `bearing` / 同步字段属于存储细节，
+     * 需要它们的只有记录服务（见 [lastPoint]）。
+     */
+    suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointSample>
 
     /**
      * 观察某天的原始点，录制中实时绘制轨迹用。
@@ -88,7 +95,7 @@ interface TrackRepository {
      * 若不提供这个流，ViewModel 只能拿到一次快照，
      * 录制过程中地图上不会出现新的轨迹。
      */
-    fun observePoints(dayKey: DayKey): Flow<List<TrackPointEntity>>
+    fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>>
 
     /** 某天的停留段。 */
     suspend fun staysOfDay(dayKey: DayKey): List<StaySegmentEntity>
@@ -155,7 +162,13 @@ interface TrackRepository {
     /** 今日页实时点数。 */
     fun observePointCount(dayKey: DayKey): Flow<Int>
 
-    /** 全局最后一个点，跨天接续用。 */
+    /**
+     * 全局最后一个点，跨天接续用。
+     *
+     * **这一处仍然返回实体**：记录服务要拿 `speed` / `bearing` / `isMock`
+     * 恢复过滤器与节奏判定的上下文，这些字段不属于界面需要的数据。
+     * 换成领域模型会逼着采样链路多一次往返，得不偿失。
+     */
     suspend fun lastPoint(): TrackPointEntity?
 
     // ---- 地点 ----

@@ -79,11 +79,11 @@ class ExportManager(
                 ExportDay(
                     dateKey = key.value,
                     points =
-                        points.map { entity ->
+                        points.map { sample ->
                             ExportPoint(
-                                point = GeoPoint(entity.latitude, entity.longitude),
-                                timestampMs = entity.timestampMs,
-                                accuracyMeters = entity.accuracyMeters,
+                                point = sample.point,
+                                timestampMs = sample.timestampMs,
+                                accuracyMeters = sample.accuracyMeters,
                             )
                         },
                     stays =
