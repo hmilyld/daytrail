@@ -36,8 +36,10 @@ function driver(): SqlDriver {
 }
 
 describe("readUserVersion", () => {
-  it("读到示例库是 v5", () => {
-    expect(readUserVersion(driver())).toBe(5);
+  it("夹具报告的版本与当前 Room schema 一致", () => {
+    // 与 lib/manifest.ts 的 SUPPORTED_DB_VERSION 同源：夹具由 tools/make_fixture.py
+    // 按 app/schemas/<version>.json 生成，schema 升级时两边一起改。
+    expect(readUserVersion(driver())).toBe(7);
   });
 });
 

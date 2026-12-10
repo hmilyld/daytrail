@@ -32,6 +32,14 @@ DB_NAME = "daytrail.db"
 ZIP_NAME = "sample-backup.zip"
 
 TZ = timezone(timedelta(hours=8))
+
+# 夹具对应的 Room schema 版本。与 app/schemas/<version>.json 对齐：
+# 改了 schema 就要同时改这里、SCHEMA/INDEXES、以及 manifest.dbVersion。
+DB_VERSION = 7
+
+# 这份夹具的「App 版本」，只用于展示，不参与闸门判断。
+APP_VERSION_NAME = "0.13.0"
+APP_VERSION_CODE = 24
 FIRST_DAY = date(2026, 9, 22)
 LAST_DAY = date(2026, 11, 30)
 
@@ -57,7 +65,8 @@ SCHEMA = [
         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `latitude` REAL NOT NULL,
         `longitude` REAL NOT NULL, `radius_m` REAL NOT NULL, `label` TEXT,
         `label_source` TEXT NOT NULL, `first_seen_ms` INTEGER NOT NULL,
-        `last_seen_ms` INTEGER NOT NULL, `suppressed` INTEGER NOT NULL)""",
+        `last_seen_ms` INTEGER NOT NULL, `suppressed` INTEGER NOT NULL,
+        `place_role` TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS route_override (
         `day_key` TEXT NOT NULL, `start_ts` INTEGER NOT NULL, `end_ts` INTEGER NOT NULL,
         `points` TEXT NOT NULL, `distance_m` REAL NOT NULL, `created_at` INTEGER NOT NULL,
@@ -68,6 +77,17 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS track_edit (
         `day_key` TEXT NOT NULL, `segments` TEXT NOT NULL, `cutoff_ts` INTEGER NOT NULL,
         `updated_at` INTEGER NOT NULL, PRIMARY KEY(`day_key`))""",
+]
+
+# 与 app/schemas/7.json 里的索引一一对应。夹具不带索引也能被 web 查，
+# 但带上才是一份「和真备份同构」的样本。
+INDEXES = [
+    "CREATE INDEX IF NOT EXISTS index_track_point_day_key_ts ON track_point (day_key, ts)",
+    "CREATE INDEX IF NOT EXISTS index_track_point_ts ON track_point (ts)",
+    "CREATE INDEX IF NOT EXISTS index_stay_segment_day_key ON stay_segment (day_key)",
+    "CREATE INDEX IF NOT EXISTS index_stay_segment_place_id ON stay_segment (place_id)",
+    "CREATE INDEX IF NOT EXISTS index_day_gap_day_key ON day_gap (day_key)",
+    "CREATE INDEX IF NOT EXISTS index_diagnostic_event_ts ON diagnostic_event (ts)",
 ]
 
 TABLES = [
@@ -254,7 +274,7 @@ def main() -> None:
     plan = plan_days()
 
     connection = sqlite3.connect(db_path)
-    connection.execute("PRAGMA user_version = 5")
+    connection.execute(f"PRAGMA user_version = {DB_VERSION}")
     connection.execute(
         "CREATE TABLE IF NOT EXISTS room_master_table "
         "(id INTEGER PRIMARY KEY, identity_hash TEXT)"
@@ -265,11 +285,14 @@ def main() -> None:
     )
     for statement in SCHEMA:
         connection.execute(statement)
+    for statement in INDEXES:
+        connection.execute(statement)
 
     for place_id, point, radius, label, source in PLACES:
         connection.execute(
             "INSERT INTO place (id, latitude, longitude, radius_m, label, label_source, "
-            "first_seen_ms, last_seen_ms, suppressed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
+            "first_seen_ms, last_seen_ms, suppressed, place_role) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'NONE')",
             (
                 place_id,
                 point[0],
@@ -328,9 +351,9 @@ def main() -> None:
 
     manifest = {
         "formatVersion": 1,
-        "appVersionName": "0.4.0",
-        "appVersionCode": 40,
-        "dbVersion": 5,
+        "appVersionName": APP_VERSION_NAME,
+        "appVersionCode": APP_VERSION_CODE,
+        "dbVersion": DB_VERSION,
         "applicationId": "com.hmilyld.daytrail",
         "createdAt": at(LAST_DAY, 23, 10).isoformat(),
         "tableRowCounts": counts,

@@ -13,8 +13,12 @@ export const MANIFEST_FORMAT_VERSION = 1;
  *
  * 只有一个值是有意的：表结构变更后 web 的 SQL 可能悄悄查错列，
  * 与其兼容猜测，不如明确拒绝并提示更新 web 端。
+ *
+ * 近期两次升级都不涉及查询能看到的列（v6 加 `place.place_role`、v7 只加索引），
+ * 但闸门仍按「等于当前版本」放行：备份来自更新或更旧的 App 时，
+ * 让用户重新导出或更新网页，比赌它能读懂更便宜。
  */
-export const SUPPORTED_DB_VERSION = 5;
+export const SUPPORTED_DB_VERSION = 7;
 
 /** 少一张就说明备份不完整。顺序与 Android 端一致。 */
 export const REQUIRED_TABLES = [

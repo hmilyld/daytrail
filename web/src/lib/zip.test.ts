@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { gateManifest, parseManifest, type BackupManifest } from "./manifest";
+import { SUPPORTED_DB_VERSION, gateManifest, parseManifest, type BackupManifest } from "./manifest";
 import { BackupReadError, readBackup } from "./zip";
 
 const FIXTURE_ZIP = fileURLToPath(new URL("../../fixtures/sample-backup.zip", import.meta.url));
@@ -11,7 +11,7 @@ const MANIFEST: BackupManifest = {
   formatVersion: 1,
   appVersionName: "0.4.0",
   appVersionCode: 40,
-  dbVersion: 5,
+  dbVersion: SUPPORTED_DB_VERSION,
   applicationId: "com.hmlyld.daytrail",
   createdAt: "2026-11-30T09:15:00+08:00",
   tableRowCounts: {
@@ -28,7 +28,7 @@ const MANIFEST: BackupManifest = {
 };
 
 describe("gateManifest", () => {
-  it("v5 且表齐全时放行", () => {
+  it("版本匹配且表齐全时放行", () => {
     expect(gateManifest(MANIFEST).ok).toBe(true);
   });
 
@@ -39,13 +39,14 @@ describe("gateManifest", () => {
   });
 
   it("拒绝更新版本的数据库", () => {
-    const result = gateManifest({ ...MANIFEST, dbVersion: 6 });
+    const newer = SUPPORTED_DB_VERSION + 1;
+    const result = gateManifest({ ...MANIFEST, dbVersion: newer });
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.message).toContain("v6");
+    expect(!result.ok && result.message).toContain(`v${newer}`);
   });
 
   it("拒绝过旧的数据库，并说明下一步", () => {
-    const result = gateManifest({ ...MANIFEST, dbVersion: 4 });
+    const result = gateManifest({ ...MANIFEST, dbVersion: SUPPORTED_DB_VERSION - 1 });
     expect(result.ok).toBe(false);
     expect(!result.ok && result.message).toContain("重新导出");
   });
@@ -62,7 +63,7 @@ describe("gateManifest", () => {
 describe("parseManifest", () => {
   it("解析示例 manifest", () => {
     const parsed = parseManifest(JSON.stringify(MANIFEST));
-    expect(parsed.dbVersion).toBe(5);
+    expect(parsed.dbVersion).toBe(SUPPORTED_DB_VERSION);
     expect(parsed.tableRowCounts["track_point"]).toBe(189);
   });
 
@@ -79,7 +80,7 @@ describe("readBackup", () => {
   it("读出示例备份", () => {
     const bytes = new Uint8Array(readFileSync(FIXTURE_ZIP));
     const contents = readBackup(bytes);
-    expect(contents.manifest.dbVersion).toBe(5);
+    expect(contents.manifest.dbVersion).toBe(SUPPORTED_DB_VERSION);
     expect(contents.database.length).toBeGreaterThan(1024);
     // zip 里解出来的库必须以 SQLite 的魔数开头
     expect(new TextDecoder().decode(contents.database.slice(0, 15))).toBe("SQLite format 3");

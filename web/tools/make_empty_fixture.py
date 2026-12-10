@@ -11,7 +11,7 @@ import os
 import sqlite3
 import zipfile
 
-from make_fixture import OUT_DIR, SCHEMA, TABLES, TZ, at, ms
+from make_fixture import APP_VERSION_CODE, APP_VERSION_NAME, DB_VERSION, INDEXES, OUT_DIR, SCHEMA, TABLES, TZ, at, ms
 from datetime import date
 
 EMPTY_DB = "empty-daytrail.db"
@@ -25,7 +25,7 @@ def main() -> None:
         os.remove(db_path)
 
     connection = sqlite3.connect(db_path)
-    connection.execute("PRAGMA user_version = 5")
+    connection.execute(f"PRAGMA user_version = {DB_VERSION}")
     connection.execute(
         "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)"
     )
@@ -34,6 +34,8 @@ def main() -> None:
         ("0" * 64,),
     )
     for statement in SCHEMA:
+        connection.execute(statement)
+    for statement in INDEXES:
         connection.execute(statement)
     connection.commit()
     counts = {
@@ -46,9 +48,9 @@ def main() -> None:
 
     manifest = {
         "formatVersion": 1,
-        "appVersionName": "0.4.0",
-        "appVersionCode": 40,
-        "dbVersion": 5,
+        "appVersionName": APP_VERSION_NAME,
+        "appVersionCode": APP_VERSION_CODE,
+        "dbVersion": DB_VERSION,
         "applicationId": "com.hmilyld.daytrail",
         "createdAt": at(date(2026, 11, 30), 9, 0).isoformat(),
         "tableRowCounts": counts,
