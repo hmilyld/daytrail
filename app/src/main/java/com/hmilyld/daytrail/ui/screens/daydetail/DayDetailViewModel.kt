@@ -272,10 +272,7 @@ class DayDetailViewModel(
                             _uiState.value =
                                 _uiState.value.copy(
                                     correctingRoute = false,
-                                    routeError =
-                                        error.message
-                                            ?.let { UiText.Raw(it) }
-                                            ?: UiText.Res(R.string.day_detail_route_failed),
+                                    routeError = error.toRouteText(),
                                 )
                             return@launch
                         }

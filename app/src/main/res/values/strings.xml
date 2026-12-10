@@ -417,7 +417,7 @@
 
     <!-- 地图不可用 -->
     <string name="map_unavailable_title">地图无法在此设备显示</string>
-    <string name="map_unavailable_body">高德地图 SDK 仅提供 ARM 原生库，模拟器多为 x86_64 架构，因此地图区域显示为空白。轨迹记录、存储与统计功能不受影响，安装到 ARM 真机后地图即可正常显示。</string>
+    <string name="map_unavailable_body">高德地图 SDK 只提供 ARM 原生库，模拟器多为 x86_64 架构；它也没有做 16 KB 内存页对齐，少数以 16 KB 页启动的设备同样加载失败。轨迹记录、存储与统计功能不受影响，安装到常见的 ARM 真机后地图即可正常显示。</string>
 
     <!-- 记录通知 -->
     <string name="notification_channel_recording">轨迹记录</string>
@@ -588,6 +588,11 @@
     <string name="day_detail_route_no_segments">这一天没有可补全的驾车段</string>
     <string name="day_detail_route_failed">补全失败</string>
     <string name="day_detail_route_no_match">这段轨迹没能匹配到路网</string>
+    <string name="day_detail_route_no_key">没有配置高德 Web 服务 Key，无法补全路线</string>
+    <string name="day_detail_route_too_few">至少需要 2 个点才能补全路线</string>
+    <string name="day_detail_route_too_sparse">这段轨迹点太稀疏，没能匹配到路网</string>
+    <string name="day_detail_route_network">网络不可用，无法补全路线</string>
+    <string name="day_detail_route_http">纠偏服务返回 HTTP %1$d，请稍后再试</string>
     <string name="map_summary_title">轨迹地图</string>
     <string name="map_summary_stays">%1$d 处停留</string>
     <string name="map_summary_points">%1$d 个采样点</string>
