@@ -15,12 +15,15 @@ enum class ParkingAction {
 /**
  * WiFi 停放状态机（纯逻辑，单测覆盖）。
  *
- * 只回答一个问题：现在该进停放、该退出，还是什么都不做。
+ * 回答两个问题：状态该在什么时候开始计时，计时到点后该进停放还是退出。
  * 真正的副作用（注销订阅、停传感器、刷新通知）全部由 [RecordingService] 执行。
  *
- * 两条规则：
+ * 规则：
  * - WiFi 连着并持续 [settleMs] 才进停放；断开并持续同样久才退出。
  *   稳定期过滤电梯、地库、mesh 换 AP、路由器重启造成的抖动。
+ * - [observe] 只**记录**当前值与开始计时，不会自己翻转；翻转必须由调用方在
+ *   [settleMs] 之后调用 [settle]。这一点很容易写错：流上只有一次状态变化事件，
+ *   如果指望 `observe` 再被调用一次来确认，停放永远不会发生。
  * - 计时期间条件反转就清零重来，不累计。
  *
  * 为什么不用「WiFi 一断就恢复」：断开不等于出门（电梯口、楼下、地库都会断），
@@ -40,7 +43,10 @@ class ParkingPolicy(
     val isParked: Boolean get() = parked
 
     /**
-     * 输入一次判定。
+     * 输入一次判定，开始或重置计时。
+     *
+     * 只有关掉开关会立即返回 [ParkingAction.UNPARK]；其余情况一律返回
+     * [ParkingAction.NONE]，真正的翻转在 [settle] 里。
      *
      * @param wifiConnected 设备是否连着 WiFi（任一网络，见 `NetworkWatcher.wifiConnected`）
      * @param enabled 用户是否开启「连上 WiFi 时暂停记录」
@@ -64,17 +70,27 @@ class ParkingPolicy(
             return ParkingAction.NONE
         }
 
-        val since = pendingSinceMs
-        val sameTarget = pendingTarget == wifiConnected
-        if (!sameTarget || nowMs < since) {
+        if (pendingTarget != wifiConnected || nowMs < pendingSinceMs) {
             pendingTarget = wifiConnected
             pendingSinceMs = nowMs
+        }
+        return ParkingAction.NONE
+    }
+
+    /**
+     * 稳定期到点后的确认。调用方必须已经等待了至少 [settleMs]。
+     *
+     * 没有待确认的切换、或者时间还没到，就返回 [ParkingAction.NONE]。
+     */
+    fun settle(nowMs: Long): ParkingAction {
+        val target = pendingTarget ?: return ParkingAction.NONE
+        if (target == parked) {
+            pendingTarget = null
             return ParkingAction.NONE
         }
+        if (nowMs - pendingSinceMs < settleMs) return ParkingAction.NONE
 
-        if (nowMs - since < settleMs) return ParkingAction.NONE
-
-        parked = wifiConnected
+        parked = target
         pendingTarget = null
         return if (parked) ParkingAction.PARK else ParkingAction.UNPARK
     }

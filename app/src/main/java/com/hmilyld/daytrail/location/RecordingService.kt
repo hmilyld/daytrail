@@ -25,7 +25,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -407,12 +409,29 @@ class RecordingService : Service() {
                     networkSnapshots.map { it.wifi }.distinctUntilChanged(),
                     appContainer.settingsStore.parkOnWifi,
                 ) { wifi, enabled -> wifi to enabled }
-                    .collect { (wifi, enabled) ->
+                    .collectLatest { (wifi, enabled) ->
                         // 暂停/停止后即使事件到达，也不该继续推进状态机。
                         if (appContainer.recordingState.state.value != RecordingState.RECORDING) {
-                            return@collect
+                            return@collectLatest
                         }
-                        when (parkingPolicy.observe(wifi, enabled, System.currentTimeMillis())) {
+
+                        val immediate =
+                            parkingPolicy.observe(wifi, enabled, System.currentTimeMillis())
+                        if (!enabled) {
+                            // 关开关要立即解除，不能等稳定期。
+                            if (immediate == ParkingAction.UNPARK) exitParking()
+                            return@collectLatest
+                        }
+
+                        // 稳定期。WiFi 状态在流上只会变一次，所以「到点确认」必须由
+                        // 这里 await 出来；否则 observe 永远不会被第二次调用，停放不会发生。
+                        // 期间再有任何变化，collectLatest 会取消这里并重新计时。
+                        delay(ParkingPolicy.SETTLE_MS)
+
+                        if (appContainer.recordingState.state.value != RecordingState.RECORDING) {
+                            return@collectLatest
+                        }
+                        when (parkingPolicy.settle(System.currentTimeMillis())) {
                             ParkingAction.NONE -> Unit
                             ParkingAction.PARK -> enterParking()
                             ParkingAction.UNPARK -> exitParking()
