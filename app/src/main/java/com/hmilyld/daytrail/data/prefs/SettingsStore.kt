@@ -84,6 +84,16 @@ class SettingsStore(
         context.dataStore.data.map { prefs -> prefs[KEY_AUTO_SLEEP] ?: true }
 
     /**
+     * 连上 WiFi 时整体暂停采样。
+     *
+     * 默认开启：家、公司、商场的 WiFi 覆盖范围内，采到的点只有漂移与纠偏，
+     * 而室内每次定位都可能空搜 GNSS 十几秒。关掉之后回到纯粹按速度采样的旧行为，
+     * 适合手机连着车载或随身 WiFi 的场景——那意味着全程 WiFi 在线。
+     */
+    val parkOnWifi: Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[KEY_PARK_ON_WIFI] ?: true }
+
+    /**
      * 历史停留的地点归属是否已经回填过。
      *
      * 用持久标志而不是「地点表是否为空」：一个从来没有 8 分钟停留的用户
@@ -280,6 +290,10 @@ class SettingsStore(
         context.dataStore.edit { prefs -> prefs[KEY_AUTO_SLEEP] = enabled }
     }
 
+    suspend fun setParkOnWifi(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[KEY_PARK_ON_WIFI] = enabled }
+    }
+
     suspend fun setPlacesBackfillDone() {
         context.dataStore.edit { prefs -> prefs[KEY_PLACES_BACKFILL] = true }
     }
@@ -337,6 +351,7 @@ class SettingsStore(
             learningEnabled = true,
             autoSleep = prefs[KEY_AUTO_SLEEP] ?: true,
             autoUpdateCheck = prefs[KEY_AUTO_UPDATE] ?: true,
+            parkOnWifi = prefs[KEY_PARK_ON_WIFI] ?: true,
             themeMode = theme.name,
             lastBackupAt = createdAtMs,
         )
@@ -348,6 +363,7 @@ class SettingsStore(
             prefs[KEY_SAMPLING_TIER] = samplingTierFromBackup(settings.samplingTier).ordinal
             prefs[KEY_AUTO_SLEEP] = settings.autoSleep
             prefs[KEY_AUTO_UPDATE] = settings.autoUpdateCheck
+            prefs[KEY_PARK_ON_WIFI] = settings.parkOnWifi
             prefs[KEY_THEME_MODE] = themeModeFromBackup(settings.themeMode).ordinal
             prefs[KEY_LAST_BACKUP_AT] = settings.lastBackupAt
         }
@@ -356,6 +372,7 @@ class SettingsStore(
     private companion object {
         val KEY_SAMPLING_TIER = intPreferencesKey("sampling_tier")
         val KEY_AUTO_SLEEP = booleanPreferencesKey("auto_sleep")
+        val KEY_PARK_ON_WIFI = booleanPreferencesKey("park_on_wifi")
         val KEY_PLACES_BACKFILL = booleanPreferencesKey("places_backfill_done")
         val KEY_RECORDING_INTENT = booleanPreferencesKey("recording_intent")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

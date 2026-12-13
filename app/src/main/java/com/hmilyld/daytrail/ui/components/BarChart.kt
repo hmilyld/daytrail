@@ -20,9 +20,9 @@ import androidx.compose.ui.unit.sp
 /** 柱状图的一根柱。 */
 data class ChartBar(
     val value: Float,
-    /** 这根柱对应的日期没有记录：画一条灰色短柱，和「有记录但里程为 0」区分开。 */
+    /** 这根柱对应的日期无轨迹：画一条灰色短柱，和「有轨迹但里程为 0」区分开。 */
     val missing: Boolean = false,
-    /** 有记录但数值为 0：画一条很短的主色柱，避免和「没有记录」看起来一样。 */
+    /** 有轨迹但数值为 0：画一条很短的主色柱，避免和「无轨迹」看起来一样。 */
     val zeroStub: Boolean = false,
     /** 横轴文字。为 null 时不画，避免 30 根柱挤成一排字。 */
     val label: String? = null,
@@ -95,7 +95,7 @@ fun BarChart(
                 )
             } else if (bar.zeroStub) {
                 // 有记录但当天没有里程（例如只采到一个点）：给一条主色短柱，
-                // 否则和「没有记录」的灰柱在图上完全分不出来。
+                // 否则和「无轨迹」的灰柱在图上完全分不出来。
                 drawRoundRect(
                     color = barColor,
                     topLeft = Offset(left, plotBottom - 3.dp.toPx()),

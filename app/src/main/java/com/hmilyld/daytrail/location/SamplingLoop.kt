@@ -5,8 +5,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
@@ -39,6 +38,14 @@ class SamplingLoop(
     private val interval = MutableStateFlow(0L)
     private var job: Job? = null
 
+    /**
+     * 是否主动悬挂了采样订阅（WiFi 停放）。
+     *
+     * 必须单独记一个标志：`applyTier`、运动唤醒、探针收尾都会调 [refresh]，
+     * 只看 `interval` 的话，停放中改一下采样档位就会把订阅悄悄恢复。
+     */
+    private var suspended = false
+
     val isRunning: Boolean get() = job?.isActive == true
 
     /** 启动：先主动取一次，再进入按间隔的订阅。重复调用不会叠加。 */
@@ -54,8 +61,26 @@ class SamplingLoop(
             }
     }
 
-    /** 档位变化后调用。间隔没变时不会重新注册。 */
+    /**
+     * 悬挂采样订阅（WiFi 停放）。
+     *
+     * `interval` 置 0 后 [subscribe] 切到 `emptyFlow()`，上游 `callbackFlow` 被取消，
+     * `awaitClose` 里随之移除 `LocationManager` 的 listener。这是「注销订阅」的全部实现。
+     */
+    fun suspendUpdates() {
+        suspended = true
+        interval.value = 0L
+    }
+
+    /** 解除悬挂。会用当前档位重新注册订阅，同值不会重复注册。 */
+    fun resumeUpdates() {
+        suspended = false
+        refresh()
+    }
+
+    /** 档位变化后调用。间隔没变时不会重新注册；悬挂期间一律忽略。 */
     fun refresh() {
+        if (suspended) return
         val next = nextIntervalMs()
         if (next > 0) interval.value = next
     }
@@ -67,10 +92,9 @@ class SamplingLoop(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun subscribe() {
+        // StateFlow 自带去重：同值不会触发 flatMapLatest 重新订阅。
         interval
-            .filter { it > 0 }
-            .distinctUntilChanged()
-            .flatMapLatest { ms -> source.updates(ms) }
+            .flatMapLatest { ms -> if (ms <= 0L) emptyFlow() else source.updates(ms) }
             .retryWhen { cause, _ ->
                 onSubscribeFailure(cause)
                 delay(retryDelayMs)

@@ -237,6 +237,35 @@ class SamplingTempoTest {
     }
 
     @Test
+    fun `force still after a long park restarts the sleep countdown`() {
+        stayStill(fromMinute = 0, toMinute = 70)
+        assertEquals(TempoTier.SLEEP, tempo.tier)
+
+        // 连接 WiFi 停放 8 小时后断开
+        tempo.forceStill()
+        assertEquals(TempoTier.STILL, tempo.tier)
+
+        // 恢复后的第一个点：上一个点在 8 小时前。
+        // 没有重新计时的话，这里会直接回到 SLEEP——「离开 WiFi 只采一个点就睡一小时」。
+        tempo.observe(sample(0.0, 70 * 60L), sample(0.0, 70 * 60L + 8 * 3_600L))
+        assertEquals("停放后从恢复时刻重新计静止", TempoTier.STILL, tempo.tier)
+
+        // 再过 50 分钟仍不该睡：从恢复点算才 50 分钟
+        tempo.observe(
+            sample(0.0, 70 * 60L + 8 * 3_600L),
+            sample(0.0, 70 * 60L + 8 * 3_600L + 50 * 60L),
+        )
+        assertEquals(TempoTier.STILL, tempo.tier)
+
+        // 从恢复点累计满一小时，才允许进休眠
+        tempo.observe(
+            sample(0.0, 70 * 60L + 8 * 3_600L + 50 * 60L),
+            sample(0.0, 70 * 60L + 8 * 3_600L + 61 * 60L),
+        )
+        assertEquals(TempoTier.SLEEP, tempo.tier)
+    }
+
+    @Test
     fun `auto sleep off never enters sleep`() {
         tempo.autoSleepEnabled = false
 
