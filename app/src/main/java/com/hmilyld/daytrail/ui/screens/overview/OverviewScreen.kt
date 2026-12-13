@@ -372,6 +372,31 @@ private fun OverviewMapCard(
             )
         }
 
+        // 全屏时标题与范围胶囊都被隐藏了，用户会不知道自己在看哪一段。
+        // 范围必须留在图上（AGENTS.md 6.8.1 的同一道理）。
+        if (expanded) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(TrailSpacing.sm),
+            ) {
+                Text(
+                    text = rangeLabel(state.selection),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier =
+                        Modifier.padding(
+                            horizontal = TrailSpacing.md,
+                            vertical = TrailSpacing.xs,
+                        ),
+                )
+            }
+        }
+
         if (summary != null && summary.activeDays > 0) {
             Surface(
                 shape = CircleShape,
