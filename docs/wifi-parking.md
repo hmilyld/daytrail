@@ -168,6 +168,17 @@ watchdog = newWatchdog().also { it.start() }
 同理，清 `locationIssue` 只在**进入停放**时做；`setParked(false)` 不能清，否则
 `exitParking` 就丢掉了要不要恢复订阅的依据。
 
+### 6.8 稳定期必须由调用方等出来
+
+`ParkingPolicy.observe()` 只记录当前值并开始计时，**不会自己翻转**；翻转在
+`settle()`。`observeParking` 必须 `delay(ParkingPolicy.SETTLE_MS)` 之后再调
+`settle()`。
+
+这不是设计洁癖：快照流上 WiFi 状态从 `false` 变 `true` 只会发**一次**事件。
+如果指望下一次事件再把 `observe()` 调一遍来确认，停放永远不会发生——0.14.0 就是
+这么带着一个完全不生效的开关发出去的（0.14.1 修复）。`collectLatest` 负责在
+稳定期内又发生变化时取消当前等待、重新计时。
+
 ## 7. 对数据与界面的影响
 
 - **不采点**。停放期间不写 `track_point`、不更新 `track_day`。
