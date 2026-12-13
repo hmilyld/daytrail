@@ -1,6 +1,7 @@
 package com.hmilyld.daytrail.location
 
 import com.hmilyld.daytrail.core.GeoPoint
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -9,11 +10,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * 网络探针的三个护栏与两个结局。
+ * 网络探针的四个护栏与两个结局。
  *
  * 这些都是「误判一次就白烧一次定位」的地方：电梯里 WiFi 反复掉线、
- * 人还在楼下、已经在开车——三种情况都不该触发探针。
+ * 人还在楼下、已经在开车、正在 WiFi 停放——四种情况都不该触发探针。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class NetworkProbeTest {
     @Test
     fun `还在原地只开守候窗口，不唤醒`() =
@@ -138,6 +140,87 @@ class NetworkProbeTest {
             events.tryEmit(NetworkTransport.CELLULAR)
             advanceTimeBy(60_001)
             runCurrent()
+
+            assertEquals(0, source.onceCount)
+        }
+
+    @Test
+    fun `停放中不探`() =
+        runTest {
+            val home = GeoPoint(31.2304, 121.4737)
+            val tempo = stillTempo()
+            val source = FakeSource(fix(home))
+            val events = MutableSharedFlow<NetworkTransport>(extraBufferCapacity = 4)
+
+            val probe =
+                NetworkProbe(
+                    source = source,
+                    tempo = tempo,
+                    knownPlaces = { listOf(home) },
+                    onFix = {},
+                    onSettled = {},
+                    log = { _, _ -> },
+                    parked = { true },
+                    now = { 1_000_000L },
+                )
+            probe.start(backgroundScope, events) { NetworkTransport.CELLULAR }
+            runCurrent()
+
+            events.tryEmit(NetworkTransport.CELLULAR)
+            advanceTimeBy(60_001)
+            runCurrent()
+
+            // 从蜂窝切到 WiFi 后第 60 秒，探针与停放同时到点；不挡住就会在
+            // 刚进停放时白烧 20 秒 GPS，还会用 onSettled 把通知改回「已记录」。
+            assertEquals("停放是零定位，网络事件不能把它打破", 0, source.onceCount)
+        }
+
+    @Test
+    fun `解除停放主动探一次`() =
+        runTest {
+            val home = GeoPoint(31.2304, 121.4737)
+            // 五公里外：超过 PlaceProbe 的 200 米阈值
+            val away = GeoPoint(31.2754, 121.4737)
+            val tempo = stillTempo()
+            val source = FakeSource(fix(away))
+
+            val probe =
+                NetworkProbe(
+                    source = source,
+                    tempo = tempo,
+                    knownPlaces = { listOf(home) },
+                    onFix = {},
+                    onSettled = {},
+                    log = { _, _ -> },
+                    parked = { false },
+                    now = { 1_000_000L },
+                )
+
+            probe.probeNow()
+
+            assertEquals(1, source.onceCount)
+            assertEquals("探针结果按出发处理", TempoTier.MOVING, tempo.tier)
+        }
+
+    @Test
+    fun `停放中 probeNow 也不探`() =
+        runTest {
+            val tempo = stillTempo()
+            val source = FakeSource(fix(GeoPoint(31.2304, 121.4737)))
+
+            val probe =
+                NetworkProbe(
+                    source = source,
+                    tempo = tempo,
+                    knownPlaces = { emptyList() },
+                    onFix = {},
+                    onSettled = {},
+                    log = { _, _ -> },
+                    parked = { true },
+                    now = { 1_000_000L },
+                )
+
+            probe.probeNow()
 
             assertEquals(0, source.onceCount)
         }

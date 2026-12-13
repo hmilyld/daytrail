@@ -85,9 +85,23 @@ class RecordingStateHolder {
      */
     val sleeping: StateFlow<Boolean> = _sleeping.asStateFlow()
 
+    private val _parked = MutableStateFlow(false)
+
+    /**
+     * 连着 WiFi，采样已整体停放。
+     *
+     * 与 [sleeping] 是两件事：休眠仍有每小时心跳与运动唤醒，停放是**零定位、
+     * 零传感器**，只剩被动网络回调。界面必须显示出来（通知 + 状态胶囊），
+     * 否则用户看到点数不涨会以为记录断了。
+     */
+    val parked: StateFlow<Boolean> = _parked.asStateFlow()
+
     fun update(newState: RecordingState) {
         _state.value = newState
-        if (newState != RecordingState.RECORDING) _sleeping.value = false
+        if (newState != RecordingState.RECORDING) {
+            _sleeping.value = false
+            _parked.value = false
+        }
     }
 
     fun setLocationIssue(reason: LocationFailureReason?) {
@@ -108,5 +122,15 @@ class RecordingStateHolder {
 
     fun setSleeping(sleeping: Boolean) {
         _sleeping.value = sleeping
+    }
+
+    fun setParked(parked: Boolean) {
+        _parked.value = parked
+        if (parked) {
+            // 停放不需要定位。权限 / 定位开关被关掉这件事留到恢复采样时再报
+            // （exitParking 会重新检测），否则会同时出现「定位失败」与
+            // 「已连 WiFi」两条互相矛盾的提示。
+            _locationIssue.value = null
+        }
     }
 }

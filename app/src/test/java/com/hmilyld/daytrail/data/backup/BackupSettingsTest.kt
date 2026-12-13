@@ -49,4 +49,23 @@ class BackupSettingsTest {
         assertEquals("BALANCED", decoded.samplingTier)
         assertFalse(decoded.autoSleep)
     }
+
+    @Test
+    fun `a backup written before wifi parking existed defaults to enabled`() {
+        val text =
+            """{"samplingTier":"POWER_SAVER","learningEnabled":true,""" +
+                """"autoSleep":true,"autoUpdateCheck":true,""" +
+                """"themeMode":"SYSTEM","lastBackupAt":1}"""
+
+        val decoded = json.decodeFromString(BackupSettings.serializer(), text)
+
+        assertTrue("旧备份没有这个键时按「开」解析", decoded.parkOnWifi)
+    }
+
+    @Test
+    fun `turning wifi parking off is written to the file`() {
+        val text = json.encodeToString(BackupSettings.serializer(), sample.copy(parkOnWifi = false))
+
+        assertTrue("关掉的选择要能跟着备份换机：$text", "\"parkOnWifi\":false" in text)
+    }
 }

@@ -35,13 +35,16 @@ fun RecordingStatusChip(
     state: RecordingState,
     modifier: Modifier = Modifier,
     duration: String? = null,
+    /** 记录中但连着 WiFi、采样已停放。只换文案，颜色与记录中一致。 */
+    parked: Boolean = false,
 ) {
     val label =
         stringResource(
-            when (state) {
-                RecordingState.RECORDING -> R.string.today_recording
-                RecordingState.PAUSED -> R.string.today_paused
-                RecordingState.IDLE -> R.string.today_idle
+            when {
+                parked && state == RecordingState.RECORDING -> R.string.today_recording_parked
+                state == RecordingState.RECORDING -> R.string.today_recording
+                state == RecordingState.PAUSED -> R.string.today_paused
+                else -> R.string.today_idle
             },
         )
 

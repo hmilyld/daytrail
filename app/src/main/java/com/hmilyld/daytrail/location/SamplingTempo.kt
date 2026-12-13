@@ -96,6 +96,15 @@ class SamplingTempo(
     private var stillSinceMs: Long? = null
 
     /**
+     * 停放恢复后，下一个点要重新开始计算「已经静止多久」。
+     *
+     * 只清 [stillSinceMs] 不够：下一个点的 `previous` 是停放前的点，静止时长
+     * 仍然会算成「停放时长」。这里用一个一次性标志，让恢复后的第一个点
+     * 以它自己的时间戳作为起点。
+     */
+    private var pendingStillRestart = false
+
+    /**
      * 观察窗口：在此之前档位不低于对应下限。
      *
      * 两种窗口独立计时、可以叠加：
@@ -149,8 +158,15 @@ class SamplingTempo(
         val still = speed < MOVING_SPEED_MPS
 
         if (still) {
-            if (stillSinceMs == null) stillSinceMs = previous.timestampMs
+            if (pendingStillRestart) {
+                // 停放刚结束：以这个点作为「开始静止」的时刻，不把停放时长算进来。
+                pendingStillRestart = false
+                stillSinceMs = sample.timestampMs
+            } else if (stillSinceMs == null) {
+                stillSinceMs = previous.timestampMs
+            }
         } else {
+            pendingStillRestart = false
             stillSinceMs = null
         }
 
@@ -234,11 +250,29 @@ class SamplingTempo(
         }
     }
 
+    /**
+     * 进入 WiFi 停放：落到静止档，并让恢复后的第一个点重新开始计算静止。
+     *
+     * 与 [watch] 的关键区别：窗口**不重置静止计时**（人可能只是去了趟电梯），
+     * 而停放是真正的记录中断。否则一个 8 小时的停放会让恢复后的第一个点算出
+     * 8 小时静止，直接够 [SLEEP_AFTER_MS]，表现为「离开 WiFi 后只采一个点就睡一小时」。
+     *
+     * 注意只清 [stillSinceMs] 不够：下一个点的 `previous` 仍是停放前的点，
+     * 静止时长会继续从那里算。所以还要挂 [pendingStillRestart]。
+     */
+    fun forceStill() {
+        tier = TempoTier.STILL
+        slowerSinceMs = null
+        stillSinceMs = null
+        pendingStillRestart = true
+    }
+
     /** 停止记录后重置。 */
     fun reset() {
         tier = TempoTier.MOVING
         slowerSinceMs = null
         stillSinceMs = null
+        pendingStillRestart = false
         motionUntilMs = 0L
         watchUntilMs = 0L
     }

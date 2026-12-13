@@ -83,6 +83,8 @@ data class TodayUiState(
     val fixStale: Boolean = false,
     /** 已进入休眠：采样间隔降到 1 小时一次。 */
     val sleeping: Boolean = false,
+    /** 连着 WiFi，采样已整体停放。 */
+    val parked: Boolean = false,
     /** 采样档位。今日页可以直接改，不用跳到设置。 */
     val samplingTier: SamplingTier = SamplingTier.POWER_SAVER,
     /** 当天第一个点的时刻，`08:12`。没有点时为 null。 */
@@ -153,6 +155,8 @@ class TodayViewModel(
                     state.copy(fixStale = stale)
                 }.combine(recordingState.sleeping) { state, sleeping ->
                     state.copy(sleeping = sleeping)
+                }.combine(recordingState.parked) { state, parked ->
+                    state.copy(parked = parked)
                 }.combine(settingsStore.samplingTier) { state, tier ->
                     state.copy(samplingTier = tier)
                 }.combine(pushStore.config) { state, config ->

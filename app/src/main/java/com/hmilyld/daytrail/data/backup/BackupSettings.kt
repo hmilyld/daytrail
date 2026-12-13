@@ -26,6 +26,13 @@ data class BackupSettings(
      */
     val learningEnabled: Boolean,
     val autoSleep: Boolean,
+    /**
+     * 连上 WiFi 时整体暂停采样。
+     *
+     * 带默认值：旧备份没有这个键时按「开」解析。关掉时（false）会被写进文件，
+     * 所以换机恢复能带回用户的选择；开着的默认值不写，省掉一个冗余键。
+     */
+    val parkOnWifi: Boolean = true,
     val autoUpdateCheck: Boolean,
     val themeMode: String,
     /** 备份时间。恢复后「上次备份」显示的是这个时间，不是恢复时间。 */

@@ -7,6 +7,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 网络切换探测。
@@ -14,13 +16,15 @@ import kotlinx.coroutines.launch
  * WiFi 掉 ≠ 出门（电梯口、楼下、地库都会掉），所以这里只做一次定位：
  * 人还在原地就开 15 分钟守候窗口（按静止档采、不许睡），真离开了才按出发处理。
  *
- * 三个护栏，每一个都对应一类误判：
+ * 四个护栏，每一个都对应一类误判：
  * - 新网络稳定 [settleMs] 才探 —— 过滤电梯里反复掉线
  * - 两次探针至少隔 [cooldownMs] —— 过滤「WiFi 与蜂窝来回跳」
  * - 只在静止/休眠档才探 —— 已经在移动时本来就在密集采样，没必要再烧一次定位
+ * - 停放中不探 —— 停放是「零定位」，网络事件不能把它打破；退出停放时由
+ *   [probeNow] 主动补一次
  *
  * 抽成独立的类是为了能测：给假的网络事件与假的定位源，就能验证
- * 「冷却期内不重复探」「还在原地只开守候窗口」「离开了才唤醒」。
+ * 「冷却期内不重复探」「还在原地只开守候窗口」「离开了才唤醒」「停放中不探」。
  */
 class NetworkProbe(
     private val source: LocationSource,
@@ -32,6 +36,8 @@ class NetworkProbe(
     private val onSettled: suspend () -> Unit,
     /** 诊断日志。只记决策，不记坐标。 */
     private val log: (category: String, detail: String) -> Unit,
+    /** 是否处于 WiFi 停放。停放中一律不探。 */
+    private val parked: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
     private val settleMs: Long = 60_000L,
     private val cooldownMs: Long = 5 * 60_000L,
@@ -39,6 +45,9 @@ class NetworkProbe(
 ) {
     private var lastProbeAtMs = 0L
     private var job: Job? = null
+
+    /** 事件触发的探针与 [probeNow] 串行，避免两路同时请求定位。 */
+    private val mutex = Mutex()
 
     val isRunning: Boolean get() = job?.isActive == true
 
@@ -59,6 +68,10 @@ class NetworkProbe(
                 events.collect { transport ->
                     delay(settleMs)
                     if (current() != transport) return@collect
+                    // 刚进停放时，本轮的 delay 可能已经等满了 settle。
+                    // 不在这里挡住，就会在进入停放后白烧 20 秒 GPS，还会用
+                    // onSettled 把通知改回「已记录 N 分钟」。
+                    if (parked()) return@collect
 
                     val at = now()
                     if (at - lastProbeAtMs < cooldownMs) return@collect
@@ -68,7 +81,7 @@ class NetworkProbe(
 
                     lastProbeAtMs = at
                     log("network", "网络切换为 $transport")
-                    probe()
+                    mutex.withLock { probe() }
                 }
             }
     }
@@ -78,8 +91,26 @@ class NetworkProbe(
         job = null
     }
 
+    /**
+     * 主动探一次。用于解除停放。
+     *
+     * 停放已经保证 60 秒稳定，所以跳过 settle 与冷却——这里要的是「出门了没有」
+     * 的第一手判断，而不是再等一分钟。只在非停放状态下生效。
+     */
+    suspend fun probeNow() {
+        mutex.withLock {
+            if (parked()) return
+            lastProbeAtMs = now()
+            log("network", "解除停放，探测当前位置")
+            probe()
+        }
+    }
+
     /** 取一个点，判断是不是真的离开了。 */
     private suspend fun probe() {
+        // 排队等锁期间可能又进了停放（例如用户在电梯里连回了 WiFi）。
+        if (parked()) return
+
         val fix = source.requestOnce(highAccuracy = true, timeoutMs = timeoutMs)
         if (fix == null) {
             // 电梯、地库拿不到位置：不确定，先别睡，等下一次采样判断

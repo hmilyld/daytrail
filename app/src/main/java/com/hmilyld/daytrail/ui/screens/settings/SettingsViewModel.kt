@@ -18,10 +18,20 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val samplingTier: SamplingTier = SamplingTier.POWER_SAVER,
     val autoSleep: Boolean = true,
+    /** 连上 WiFi 时整体暂停采样。 */
+    val parkOnWifi: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val pointCount: Int = 0,
     /** 配好的推送接收方数量。0 表示还没配置，入口显示「未配置接收方」。 */
     val pushChannelCount: Int = 0,
+)
+
+/** 记录相关的四个设置，先聚合再与点数和推送合并，避免 combine 超过 5 元重载。 */
+private data class RecordingSettings(
+    val tier: SamplingTier,
+    val autoSleep: Boolean,
+    val parkOnWifi: Boolean,
+    val theme: ThemeMode,
 )
 
 /**
@@ -41,14 +51,18 @@ class SettingsViewModel(
         combine(
             settingsStore.samplingTier,
             settingsStore.autoSleep,
+            settingsStore.parkOnWifi,
             settingsStore.themeMode,
-            pointCount,
-            pushStore.config,
-        ) { tier, autoSleep, theme, points, push ->
+        ) { tier, autoSleep, parkOnWifi, theme ->
+            RecordingSettings(tier, autoSleep, parkOnWifi, theme)
+        }.combine(pointCount) { settings, points ->
+            settings to points
+        }.combine(pushStore.config) { (settings, points), push ->
             SettingsUiState(
-                samplingTier = tier,
-                autoSleep = autoSleep,
-                themeMode = theme,
+                samplingTier = settings.tier,
+                autoSleep = settings.autoSleep,
+                parkOnWifi = settings.parkOnWifi,
+                themeMode = settings.theme,
                 pointCount = points,
                 pushChannelCount = push.channels.count { it.enabled && it.complete },
             )
@@ -68,6 +82,10 @@ class SettingsViewModel(
 
     fun setAutoSleep(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setAutoSleep(enabled) }
+    }
+
+    fun setParkOnWifi(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setParkOnWifi(enabled) }
     }
 
     fun setThemeMode(mode: ThemeMode) {

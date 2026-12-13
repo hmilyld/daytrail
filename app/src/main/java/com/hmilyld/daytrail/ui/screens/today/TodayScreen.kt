@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -403,13 +404,20 @@ private fun TodayContent(
                         RecordingStatusChip(
                             state = state.recordingState,
                             duration =
-                                if (state.recordingState == RecordingState.IDLE) {
+                                if (state.recordingState == RecordingState.IDLE || state.parked) {
                                     null
                                 } else {
                                     state.duration
                                 },
+                            parked = state.parked,
                         )
-                        if (state.sleeping && recording) {
+                        if (state.parked && recording) {
+                            CalloutBanner(
+                                text = stringResource(R.string.today_parked_hint),
+                                tone = CalloutTone.INFO,
+                                icon = Icons.Outlined.Wifi,
+                            )
+                        } else if (state.sleeping && recording) {
                             CalloutBanner(
                                 text = stringResource(R.string.today_sleeping_hint),
                                 tone = CalloutTone.INFO,
@@ -604,11 +612,12 @@ private fun TodayHeader(state: TodayUiState) {
         RecordingStatusChip(
             state = state.recordingState,
             duration =
-                if (state.recordingState == RecordingState.IDLE) {
+                if (state.recordingState == RecordingState.IDLE || state.parked) {
                     null
                 } else {
                     state.duration
                 },
+            parked = state.parked,
         )
     }
 }
@@ -626,12 +635,13 @@ private fun RecordingNotices(
 ) {
     val recording = state.recordingState == RecordingState.RECORDING
     val issue = state.locationIssue
+    val showParked = state.parked && recording
     val showSleeping = state.sleeping && recording
     val showStale = state.fixStale && recording
 
     // 没有任何提示时不要留一个空盒子：那会在地图和标题之间塞进一段
     // 看不见的间距，看起来像标题和地图没对齐。
-    if (issue == null && !showSleeping && !showStale) return
+    if (issue == null && !showParked && !showSleeping && !showStale) return
 
     Box(
         modifier =
@@ -659,6 +669,13 @@ private fun RecordingNotices(
                     icon = Icons.Outlined.LocationOff,
                     actionLabel = stringResource(R.string.action_retry),
                     onAction = onRetry,
+                )
+
+            showParked ->
+                CalloutBanner(
+                    text = stringResource(R.string.today_parked_hint),
+                    tone = CalloutTone.INFO,
+                    icon = Icons.Outlined.Wifi,
                 )
 
             showSleeping ->

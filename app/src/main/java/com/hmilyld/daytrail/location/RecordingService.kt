@@ -19,12 +19,18 @@ import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.repo.todayKey
 import com.hmilyld.daytrail.permission.Permissions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -121,10 +127,28 @@ class RecordingService : Service() {
     private val networkWatcher by lazy { NetworkWatcher(this) }
 
     /**
+     * 共享的网络快照。
+     *
+     * 探针与停放判定都要用，但只能有一个 `NetworkCallback`——分别 collect
+     * `snapshots()` 会注册两个，每次网络事件各唤醒应用一次。
+     */
+    private val networkSnapshots by lazy {
+        networkWatcher
+            .snapshots()
+            .shareIn(scope, SharingStarted.WhileSubscribed(5_000L), replay = 1)
+    }
+
+    /**
      * 网络切换探针。三个护栏与判定在 [NetworkProbe] 里（可单测），
      * 这里只负责把 Service 侧的依赖接进去。
      */
     private var networkProbe: NetworkProbe? = null
+
+    /** WiFi 停放判定（可单测）。状态由这里持有，Service 只执行动作。 */
+    private val parkingPolicy = ParkingPolicy()
+
+    /** 停放判定的采集器。连上与断开都在这里收口。 */
+    private var parkingJob: Job? = null
 
     private fun newNetworkProbe(): NetworkProbe =
         NetworkProbe(
@@ -134,6 +158,7 @@ class RecordingService : Service() {
             onFix = { onFix(it) },
             onSettled = { finishProbe() },
             log = ::log,
+            parked = { appContainer.recordingState.parked.value },
         )
 
     /**
@@ -209,11 +234,13 @@ class RecordingService : Service() {
 
         // 新会话：清掉上一次的异常状态
         tempo.reset()
+        parkingPolicy.reset()
         lastFixAtMs = System.currentTimeMillis()
         lastNotificationText = null
         appContainer.recordingState.setLocationIssue(null)
         appContainer.recordingState.setFixStale(false)
         appContainer.recordingState.setSleeping(false)
+        appContainer.recordingState.setParked(false)
         appContainer.recordingState.update(RecordingState.RECORDING)
         log("service", "开始记录")
         startForegroundCompat(buildNotification(getString(R.string.record_starting)))
@@ -252,6 +279,7 @@ class RecordingService : Service() {
                 observeAutoSleep()
                 startMotionWake()
                 observeNetwork()
+                observeParking()
 
                 recorder.restoreLastPoint()
                 recorder.startAutoFlush()
@@ -360,9 +388,105 @@ class RecordingService : Service() {
         val probe = networkProbe ?: newNetworkProbe().also { networkProbe = it }
         probe.start(
             scope = scope,
-            events = networkWatcher.events(),
+            events = networkSnapshots.map { it.transport }.distinctUntilChanged(),
             current = { networkWatcher.current() },
         )
+    }
+
+    /**
+     * WiFi 停放。
+     *
+     * 判定在 [ParkingPolicy] 里（纯逻辑、有单测）；这里只把动作落到订阅、传感器、
+     * 看门狗与通知上。用 `combine` 读开关，用户中途关掉时能立即解除停放。
+     */
+    private fun observeParking() {
+        parkingJob?.cancel()
+        parkingJob =
+            scope.launch {
+                combine(
+                    networkSnapshots.map { it.wifi }.distinctUntilChanged(),
+                    appContainer.settingsStore.parkOnWifi,
+                ) { wifi, enabled -> wifi to enabled }
+                    .collect { (wifi, enabled) ->
+                        // 暂停/停止后即使事件到达，也不该继续推进状态机。
+                        if (appContainer.recordingState.state.value != RecordingState.RECORDING) {
+                            return@collect
+                        }
+                        when (parkingPolicy.observe(wifi, enabled, System.currentTimeMillis())) {
+                            ParkingAction.NONE -> Unit
+                            ParkingAction.PARK -> enterParking()
+                            ParkingAction.UNPARK -> exitParking()
+                        }
+                    }
+            }
+    }
+
+    /**
+     * 进入停放：注销定位订阅与运动传感器，只留被动网络回调。
+     *
+     * 不能保留「一动就醒」：WiFi 覆盖内人本来就会拿着手机来回走，每次唤醒都要
+     * 恢复订阅、补一个点、再降回去，比一直睡着更费电，还会留下一堆无意义的点。
+     */
+    private suspend fun enterParking() {
+        // 先置位再悬挂订阅：flatMapLatest 的取消是异步的，队列里可能还有在途的点，
+        // onFix 的守卫要能看到 parked = true。
+        appContainer.recordingState.setParked(true)
+        appContainer.recordingState.setSleeping(false)
+        appContainer.recordingState.setFixStale(false)
+
+        samplingLoop?.suspendUpdates()
+        motionJob?.cancel()
+        motionJob = null
+        watchdog?.stop()
+        watchdog = null
+        tempo.forceStill()
+
+        // 缓冲里最多攒 20 个点；停放后要等 60 秒自动刷盘，先落一次。
+        // 取消必须原样抛出：被吞掉的话，停止记录后还会继续执行下面的 notify，
+        // 把刚移除的停放通知重新挂回通知栏。
+        try {
+            recorder.flush()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "停放前落盘失败：${error.message}")
+        }
+
+        Log.d(TAG, "连接 WiFi，进入停放")
+        log("parking", "连接 WiFi，暂停采样")
+        notify(getString(R.string.record_parked))
+    }
+
+    /**
+     * 解除停放。
+     *
+     * 顺序不能反：先恢复订阅会让它立刻回调一个点，探针再请求一个，两路并发；
+     * 而且探针收尾里的 `refresh()` 在悬挂状态下是无效的。
+     */
+    private suspend fun exitParking() {
+        appContainer.recordingState.setParked(false)
+        appContainer.recordingState.setFixStale(false)
+        log("parking", "WiFi 断开，恢复采样")
+
+        val issue = currentIssue()
+        if (issue != null) {
+            // 停放期间权限/定位开关被关掉：先不恢复订阅，等用户处理。
+            appContainer.recordingState.setLocationIssue(issue)
+            notify(getString(R.string.record_location_failed), ongoing = false)
+            return
+        }
+        appContainer.recordingState.setLocationIssue(null)
+
+        // 先开守候窗口：别在探针回来之前睡着。
+        tempo.watch(System.currentTimeMillis())
+        notify(getString(R.string.record_starting))
+
+        // 出门的第一手判断交给探针；它会补一个点（AGENTS 4.48）。
+        networkProbe?.probeNow()
+
+        samplingLoop?.resumeUpdates()
+        startMotionWake()
+        watchdog = newWatchdog().also { it.start() }
     }
 
     /**
@@ -382,6 +506,7 @@ class RecordingService : Service() {
         recorder.stopAutoFlush()
         log("service", "暂停")
         appContainer.recordingState.update(RecordingState.PAUSED)
+        appContainer.recordingState.setParked(false)
         appContainer.recordingState.setLocationIssue(null)
         appContainer.recordingState.setFixStale(false)
         scope.launch { recorder.finish() }
@@ -406,6 +531,7 @@ class RecordingService : Service() {
             recorder.finish()
             appContainer.settingsStore.setRecordingIntent(false)
             appContainer.recordingState.setFixStale(false)
+            appContainer.recordingState.setParked(false)
             appContainer.recordingState.update(RecordingState.IDLE)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -418,9 +544,13 @@ class RecordingService : Service() {
         samplingLoop?.stop()
         watchdog?.stop()
         networkProbe?.stop()
+        parkingJob?.cancel()
         samplingLoop = null
         watchdog = null
         networkProbe = null
+        parkingJob = null
+        // 下一次记录会话不能继承这一次的停放状态。
+        parkingPolicy.reset()
         loopJob?.cancel()
         loopJob = null
         tierJob?.cancel()
@@ -442,6 +572,10 @@ class RecordingService : Service() {
      * 写诊断日志、刷新休眠状态、把位置交给地图圆点、更新通知。
      */
     private suspend fun onFix(fix: LocationFix) {
+        // 停放中到达的点（在途回调、探针残影）一律丢弃：不入库、不改档位。
+        // 必须放在 processor 之前——它已经写库并更新节奏了。
+        if (appContainer.recordingState.parked.value) return
+
         val outcome = processor.onFix(fix) ?: return
         lastFixAtMs = System.currentTimeMillis()
 

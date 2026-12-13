@@ -34,16 +34,16 @@ data class TrendSummary(
     val averageMeters: Double,
     val peak: TrendPoint?,
     val previousTotalMeters: Double,
-    /** 上期有记录的天数。用来区分「没有记录」和「有记录但没有里程」。 */
+    /** 上期有轨迹的天数。用来区分「无轨迹」和「有轨迹但没有里程」。 */
     val previousActiveDays: Int,
-    /** 与上一个同长度区间的差异百分比；上期没有记录时为 null。 */
+    /** 与上一个同长度区间的差异百分比；上期无轨迹时为 null。 */
     val comparisonPercent: Int?,
 )
 
 /**
  * 里程趋势与总览。
  *
- * 缺失日必须补成 0 并标成 `hasRecord = false`，不能直接跳过：
+ * 无轨迹的日子必须补成 0 并标成 `hasRecord = false`，不能直接跳过：
  * 跳过会让两次记录之间凭空连成一条趋势，看起来像那几天也在走。
  */
 object StatsTrend {
