@@ -6,6 +6,7 @@ import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.db.DayTrailDatabase
+import com.hmilyld.daytrail.data.db.dao.CountyVisitRow
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.LabelSource
@@ -19,6 +20,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.domain.CityLookup
+import com.hmilyld.daytrail.domain.CountyVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
 import com.hmilyld.daytrail.domain.DayGap
@@ -316,6 +318,9 @@ class LocalTrackRepository(
 
     override fun observePlaces(): Flow<List<PlaceSummary>> = placeDao.observeSummaries()
 
+    override fun observeCountyVisits(): Flow<List<CountyVisit>> =
+        placeDao.observeCountyVisits().map { rows -> rows.map { it.toCountyVisit() } }
+
     override suspend fun renamePlace(
         id: Long,
         label: String,
@@ -395,6 +400,19 @@ class LocalTrackRepository(
                 placeDao.clearRole(from.role, to.id)
                 placeDao.setRole(to.id, from.role)
             }
+            // 行政区归属同理：目标没有县时从源行搬过来。
+            // 不搬的话，合并之后那个县会从「去过的县」里凭空消失，而且很难复现。
+            if (to.countyCode == null && from.countyCode != null) {
+                placeDao.setRegion(
+                    id = to.id,
+                    provinceCode = from.provinceCode,
+                    provinceName = from.provinceName,
+                    cityCode = from.cityCode,
+                    cityName = from.cityName,
+                    countyCode = from.countyCode,
+                    countyName = from.countyName,
+                )
+            }
             placeDao.touch(to.id, maxOf(to.lastSeenMs, from.lastSeenMs))
             placeDao.delete(from.id)
             true
@@ -408,16 +426,22 @@ class LocalTrackRepository(
         label: String,
     ): Long {
         val now = System.currentTimeMillis()
-        return placeDao.insert(
-            PlaceEntity(
-                latitude = point.latitude,
-                longitude = point.longitude,
-                label = label.trim(),
-                labelSource = LabelSource.MANUAL,
-                firstSeenMs = now,
-                lastSeenMs = now,
-            ),
-        )
+        val id =
+            placeDao.insert(
+                PlaceEntity(
+                    latitude = point.latitude,
+                    longitude = point.longitude,
+                    label = label.trim(),
+                    labelSource = LabelSource.MANUAL,
+                    firstSeenMs = now,
+                    lastSeenMs = now,
+                ),
+            )
+        // 手动新增的地点也必须补归属：`enrich` 只在 label 为空时改名，
+        // 所以这里不会动用户起的名字，但会把省 / 市 / 县写进去。
+        // 少了这一步，手动加的地点永远缺席县级统计。
+        autoNamer?.enrich(id, point)
+        return id
     }
 
     override fun observeRoute(dayKey: DayKey): Flow<RouteOverride?> =
@@ -719,3 +743,17 @@ internal fun StaySpan.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay
 
 /** 今天（本地时区）的日期键。 */
 fun todayKey(): DayKey = DayKeys.of(System.currentTimeMillis())
+
+/** 到访县：数据库行 → 领域模型。名字可能为空，界面负责兜底。 */
+internal fun CountyVisitRow.toCountyVisit() =
+    CountyVisit(
+        countyCode = countyCode,
+        countyName = countyName.orEmpty(),
+        cityCode = cityCode,
+        cityName = cityName.orEmpty(),
+        provinceCode = provinceCode,
+        provinceName = provinceName.orEmpty(),
+        visitDays = visitDays,
+        stayCount = stayCount,
+        lastMs = lastMs,
+    )

@@ -7,6 +7,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.CountyVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
@@ -120,6 +121,8 @@ internal class FakeTrackRepository : TrackRepository {
     override suspend fun lastPoint(): TrackPointEntity? = lastPointEntity
 
     override fun observePlaces(): Flow<List<PlaceSummary>> = flowOf(emptyList())
+
+    override fun observeCountyVisits(): Flow<List<CountyVisit>> = flowOf(emptyList())
 
     override suspend fun renamePlace(
         id: Long,

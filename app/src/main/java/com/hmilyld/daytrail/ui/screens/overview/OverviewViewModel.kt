@@ -59,6 +59,8 @@ data class OverviewUiState(
     val years: List<Int> = emptyList(),
     /** 密度点云；这段时间一个点都没有时为 null。 */
     val density: DensityView? = null,
+    /** 去过的县数量。与时间范围无关，是累计资产。 */
+    val countyCount: Int = 0,
 )
 
 /**
@@ -131,6 +133,7 @@ class OverviewViewModel(
             hasAnyRecord = trend.activeDays > 0,
             years = years,
             density = loadDensity(range),
+            countyCount = repository.observeCountyVisits().first().size,
         )
     }
 

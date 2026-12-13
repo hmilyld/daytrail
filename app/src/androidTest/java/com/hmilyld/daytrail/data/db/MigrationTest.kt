@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,10 +83,42 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate7To8AddsRegionColumns() {
+        helper.createDatabase(REGION_DB, 7).use { db ->
+            db.execSQL(
+                "INSERT INTO `place` (`latitude`, `longitude`, `radius_m`, `label`," +
+                    " `label_source`, `first_seen_ms`, `last_seen_ms`, `suppressed`," +
+                    " `place_role`) " +
+                    "VALUES (31.0, 121.0, 120.0, '家', 'manual', 1, 2, 0, 'HOME')",
+            )
+        }
+
+        // validate = true：六列的类型与可空性必须与 PlaceEntity / 8.json 完全一致，
+        // 少一列或者写成 NOT NULL 都会在这里报出来。
+        helper
+            .runMigrationsAndValidate(REGION_DB, 8, true, *DayTrailDatabase.MIGRATIONS)
+            .use { db ->
+                db
+                    .query(
+                        "SELECT `label`, `place_role`, `province_code`, `county_code` " +
+                            "FROM `place`",
+                    ).use { cursor ->
+                        assertTrue("升级后地点行不能丢", cursor.moveToFirst())
+                        assertEquals("家", cursor.getString(0))
+                        assertEquals("HOME", cursor.getString(1))
+                        assertNull("老数据没有归属，必须允许为空", cursor.getString(2))
+                        assertNull("老数据没有归属，必须允许为空", cursor.getString(3))
+                    }
+            }
+    }
+
     private companion object {
         /** 每个用例独立一个库文件，避免规则之间互相污染。 */
         const val TEST_DB = "migration-test"
 
         const val INDEX_DB = "migration-index-test"
+
+        const val REGION_DB = "migration-region-test"
     }
 }

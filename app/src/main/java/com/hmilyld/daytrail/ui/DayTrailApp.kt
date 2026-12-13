@@ -37,6 +37,7 @@ import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
+import com.hmilyld.daytrail.ui.screens.counties.CountyListScreen
 import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailScreen
 import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsScreen
 import com.hmilyld.daytrail.ui.screens.history.HistoryScreen
@@ -282,6 +283,13 @@ private fun NavHost(
                         container = container,
                         onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
                         onOpenPlaces = { backStack.add(Destination.Places) },
+                        onOpenCounties = { backStack.add(Destination.Counties) },
+                    )
+                }
+                entry<Destination.Counties> {
+                    CountyListScreen(
+                        container = container,
+                        onBack = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<Destination.Settings> {

@@ -9,6 +9,7 @@ import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toSample
+import com.hmilyld.daytrail.domain.CountyVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
@@ -365,6 +366,8 @@ class TrackImporterTest {
         override suspend fun lastPoint(): TrackPointEntity? = error("not used")
 
         override fun observePlaces(): Flow<List<PlaceSummary>> = error("not used")
+
+        override fun observeCountyVisits(): Flow<List<CountyVisit>> = error("not used")
 
         override suspend fun renamePlace(
             id: Long,

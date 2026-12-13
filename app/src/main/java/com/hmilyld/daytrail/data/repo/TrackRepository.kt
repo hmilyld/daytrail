@@ -5,6 +5,7 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
+import com.hmilyld.daytrail.domain.CountyVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
@@ -207,6 +208,15 @@ interface TrackRepository {
      * 每天都是同一个坐标。
      */
     fun observePlaces(): Flow<List<PlaceSummary>>
+
+    /**
+     * 去过的县，按到访天数倒序。
+     *
+     * 口径是「在该县有停留」：没有县界数据就枚举不出途经，过境不计入。
+     * 只在有 `county_code` 的地点上统计——未联网取名的新地点不参与，
+     * 界面要把这一点说清楚，而不是给出一个偏小的数字让人以为丢数据。
+     */
+    fun observeCountyVisits(): Flow<List<CountyVisit>>
 
     /** 给地点改名。写入后所有引用这个地点的停留一起显示新名字。 */
     suspend fun renamePlace(

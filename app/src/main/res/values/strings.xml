@@ -323,6 +323,17 @@
     <string name="overview_wallpaper_failed_reason">相册不可写或空间不足</string>
     <string name="overview_wallpaper_folder">行迹</string>
     <string name="overview_wallpaper_caption">%1$d.%2$02d – %3$d.%4$02d</string>
+
+    <!-- 去过的县 -->
+    <string name="counties_title">去过的县</string>
+    <string name="counties_open">全部县</string>
+    <string name="counties_summary">%1$d / %2$d 个县级行政区</string>
+    <string name="counties_note">在某个县有停留才算；高铁、自驾路过不计入。</string>
+    <string name="counties_province">%1$s · %2$d 个县</string>
+    <string name="counties_row_detail">去过 %1$d 天 · 停留 %2$d 次 · 最近 %3$s</string>
+    <string name="counties_unknown">未命名区县</string>
+    <string name="counties_empty_title">还没有可以统计的县</string>
+    <string name="counties_empty_body">地点补全名称后会自动归类到省、市、县；那一步需要联网一次。</string>
     <string name="stats_empty_title">这段时间还没有轨迹</string>
     <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 

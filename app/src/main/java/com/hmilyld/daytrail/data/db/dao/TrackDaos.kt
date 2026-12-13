@@ -271,6 +271,19 @@ data class DensityCellRow(
     val count: Int,
 )
 
+/** 一个县和它的到访统计。 */
+data class CountyVisitRow(
+    val countyCode: String,
+    val countyName: String?,
+    val cityCode: String?,
+    val cityName: String?,
+    val provinceCode: String?,
+    val provinceName: String?,
+    val visitDays: Int,
+    val stayCount: Int,
+    val lastMs: Long,
+)
+
 /** 地点 + 去过的天数。地点页列表用。 */
 data class PlaceSummary(
     @Embedded val place: PlaceEntity,
@@ -362,9 +375,58 @@ interface PlaceDao {
         source: String,
     )
 
-    /** 未命名且未被删除的地点，供「补全名称」使用。 */
-    @Query("SELECT * FROM place WHERE suppressed = 0 AND (label IS NULL OR label = '')")
-    suspend fun unnamed(): List<PlaceEntity>
+    /**
+     * 合并时把源地点的归属搬到目标：**无条件写**，调用方自己判断目标是否为空。
+     *
+     * 与 [setRegionIfEmpty] 分开：自动补县不能覆盖已有归属，而合并不搬就会让
+     * 某个县从统计里消失——而且很难复现。
+     */
+    @Query(
+        "UPDATE place SET province_code = :provinceCode, province_name = :provinceName, " +
+            "city_code = :cityCode, city_name = :cityName, " +
+            "county_code = :countyCode, county_name = :countyName WHERE id = :id",
+    )
+    suspend fun setRegion(
+        id: Long,
+        provinceCode: String?,
+        provinceName: String?,
+        cityCode: String?,
+        cityName: String?,
+        countyCode: String?,
+        countyName: String?,
+    )
+
+    /**
+     * 自动补县。只写还没有归属的行：已经补过一次、或用户手动改过归属的地点，
+     * 不会被下一次请求改写。
+     */
+    @Query(
+        "UPDATE place SET province_code = :provinceCode, province_name = :provinceName, " +
+            "city_code = :cityCode, city_name = :cityName, " +
+            "county_code = :countyCode, county_name = :countyName " +
+            "WHERE id = :id AND county_code IS NULL",
+    )
+    suspend fun setRegionIfEmpty(
+        id: Long,
+        provinceCode: String?,
+        provinceName: String?,
+        cityCode: String?,
+        cityName: String?,
+        countyCode: String?,
+        countyName: String?,
+    )
+
+    /**
+     * 需要补名字或补归属的地点。
+     *
+     * **不能只查 `label IS NULL`**：v8 之前创建的地点都已经有名字，
+     * 只查未命名的会让老用户的县列表永远是空的，看起来就是功能没做。
+     */
+    @Query(
+        "SELECT * FROM place WHERE suppressed = 0 " +
+            "AND (label IS NULL OR label = '' OR county_code IS NULL)",
+    )
+    suspend fun needsBackfill(): List<PlaceEntity>
 
     /** 「删除」只是隐藏：行留着参与匹配，见 [PlaceEntity.suppressed]。 */
     @Query("UPDATE place SET suppressed = 1 WHERE id = :id")
@@ -394,6 +456,28 @@ interface PlaceDao {
 
     @Query("SELECT COUNT(*) FROM place")
     suspend fun count(): Int
+
+    /**
+     * 去过的县：按县聚合它的停留段。
+     *
+     * 不建派生表，直接在查询里 join：十年停留记录是万级，一次查询毫秒级，
+     * 而且改名 / 合并 / 删除地点之后列表自动正确，没有第二份真相要维护。
+     *
+     * 「到访」的口径就在这里：有停留段才算。没有县界数据就枚举不出「途经」，
+     * 所以过境不会出现在这张表里，界面要把这句话说清楚。
+     */
+    @Query(
+        "SELECT p.county_code AS countyCode, MAX(p.county_name) AS countyName, " +
+            "MAX(p.city_code) AS cityCode, MAX(p.city_name) AS cityName, " +
+            "MAX(p.province_code) AS provinceCode, MAX(p.province_name) AS provinceName, " +
+            "COUNT(DISTINCT s.day_key) AS visitDays, " +
+            "COUNT(*) AS stayCount, MAX(s.end_ts) AS lastMs " +
+            "FROM stay_segment s JOIN place p ON s.place_id = p.id " +
+            "WHERE p.suppressed = 0 AND p.county_code IS NOT NULL " +
+            "GROUP BY p.county_code " +
+            "ORDER BY visitDays DESC, lastMs DESC",
+    )
+    fun observeCountyVisits(): Flow<List<CountyVisitRow>>
 
     @Query("DELETE FROM place")
     suspend fun deleteAll()

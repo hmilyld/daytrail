@@ -67,6 +67,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data object Trips : Destination
 
+    /** 去过的县。从总览进入。 */
+    @Serializable
+    data object Counties : Destination
+
     /** 行程详情；用起始日作为派生行程的稳定标识。 */
     @Serializable
     data class TripDetail(

@@ -69,6 +69,7 @@ import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.export.WallpaperRenderer
 import com.hmilyld.daytrail.data.export.WallpaperStyle
 import com.hmilyld.daytrail.data.export.WallpaperWriter
+import com.hmilyld.daytrail.domain.CountyCatalog
 import com.hmilyld.daytrail.domain.HourBucket
 import com.hmilyld.daytrail.domain.LifetimeRings
 import com.hmilyld.daytrail.domain.OverviewRange
@@ -120,6 +121,7 @@ fun OverviewScreen(
     container: AppContainer,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
+    onOpenCounties: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: OverviewViewModel = viewModel(factory = appViewModelFactory(container))
@@ -130,6 +132,7 @@ fun OverviewScreen(
         onSelectRange = viewModel::selectRange,
         onOpenPlace = onOpenPlace,
         onOpenPlaces = onOpenPlaces,
+        onOpenCounties = onOpenCounties,
         onImmersiveChange = container.chrome::setImmersive,
         loadWallpaper = viewModel::wallpaperData,
         modifier = modifier,
@@ -142,6 +145,7 @@ private fun OverviewContent(
     onSelectRange: (OverviewRange) -> Unit,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
+    onOpenCounties: () -> Unit = {},
     onImmersiveChange: (Boolean) -> Unit = {},
     loadWallpaper: suspend () -> WallpaperData? = { null },
     modifier: Modifier = Modifier,
@@ -283,6 +287,7 @@ private fun OverviewContent(
                                 state = state,
                                 onOpenPlace = onOpenPlace,
                                 onOpenPlaces = onOpenPlaces,
+                                onOpenCounties = onOpenCounties,
                                 onExportWallpaper = { wallpaperOpen = true },
                             )
                     }
@@ -563,6 +568,7 @@ private fun OverviewList(
     state: OverviewUiState,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
+    onOpenCounties: () -> Unit,
     onExportWallpaper: () -> Unit,
 ) {
     val range = state.range ?: return
@@ -617,6 +623,7 @@ private fun OverviewList(
             onOpenPlace = onOpenPlace,
             onOpenPlaces = onOpenPlaces,
         )
+        CountiesCard(countyCount = state.countyCount, onOpenCounties = onOpenCounties)
         if (state.hoursAvailable) {
             HoursCard(hours = state.hours)
         }
@@ -1014,6 +1021,41 @@ private fun PlaceUsageRow(
             )
         }
         TrailingChevron()
+    }
+}
+
+/** 去过的县。数字是主角，口径说明紧跟其后——这个数字最容易被误解。 */
+@Composable
+private fun CountiesCard(
+    countyCount: Int,
+    onOpenCounties: () -> Unit,
+) {
+    SectionCard(
+        title = stringResource(R.string.counties_title),
+        actionLabel = stringResource(R.string.counties_open),
+        onAction = onOpenCounties,
+    ) {
+        Text(
+            text =
+                stringResource(
+                    R.string.counties_summary,
+                    countyCount,
+                    CountyCatalog.TOTAL_COUNTIES,
+                ),
+            style = TrailType.numericLg,
+            color =
+                if (countyCount > 0) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+        Text(
+            text = stringResource(R.string.counties_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = TrailSpacing.xs),
+        )
     }
 }
 
