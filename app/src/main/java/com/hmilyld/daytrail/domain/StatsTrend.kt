@@ -53,21 +53,7 @@ object StatsTrend {
         previous: List<StatsDay>,
     ): TrendSummary {
         val byKey = days.associateBy { it.dateKey }
-        val points =
-            when (range.period.bucket) {
-                StatsBucket.DAY ->
-                    StatsRanges.days(range).map { key ->
-                        val day = byKey[key]
-                        TrendPoint(
-                            start = key,
-                            end = key,
-                            distanceMeters = day?.distanceMeters ?: 0.0,
-                            hasRecord = (day?.pointCount ?: 0) > 0,
-                        )
-                    }
-
-                StatsBucket.WEEK -> weekly(StatsRanges.days(range), byKey)
-            }
+        val points = grouped(StatsRanges.days(range), range.bucket, byKey)
 
         val total = points.sumOf { it.distanceMeters }
         val activeDays = StatsRanges.days(range).count { (byKey[it]?.pointCount ?: 0) > 0 }
@@ -92,32 +78,47 @@ object StatsTrend {
     }
 
     /**
-     * 按自然周（周一为起点）聚合。
+     * 按 [bucket] 聚合。分组起点用自然边界：周一、月初、年初。
      *
-     * 区间首尾可能是不完整的一周：第一根柱从区间第一天开始，
+     * 区间首尾可能是不完整的一段：第一根柱从区间第一天开始，
      * 最后一根柱到区间最后一天为止。柱的标签用区间内的第一天，
      * 而不是它前面那个周一——否则会出现一个不在查询范围内的日期。
      */
-    internal fun weekly(
+    internal fun grouped(
         days: List<DayKey>,
+        bucket: StatsBucket,
         byKey: Map<DayKey, StatsDay>,
     ): List<TrendPoint> {
         val groups = LinkedHashMap<LocalDate, MutableList<DayKey>>()
         days.forEach { key ->
             val date = LocalDate.parse(key.value)
-            val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            groups.getOrPut(monday) { mutableListOf() }.add(key)
+            groups.getOrPut(bucketStart(date, bucket)) { mutableListOf() }.add(key)
         }
 
         return groups.values.map { keys ->
-            val start = keys.first()
-            val end = keys.last()
             TrendPoint(
-                start = start,
-                end = end,
+                start = keys.first(),
+                end = keys.last(),
                 distanceMeters = keys.sumOf { byKey[it]?.distanceMeters ?: 0.0 },
                 hasRecord = keys.any { (byKey[it]?.pointCount ?: 0) > 0 },
             )
         }
     }
+
+    private fun bucketStart(
+        date: LocalDate,
+        bucket: StatsBucket,
+    ): LocalDate =
+        when (bucket) {
+            StatsBucket.DAY -> date
+            StatsBucket.WEEK -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            StatsBucket.MONTH -> date.withDayOfMonth(1)
+            StatsBucket.YEAR -> date.withDayOfYear(1)
+        }
+
+    /** 保留给既有单测：按自然周聚合。 */
+    internal fun weekly(
+        days: List<DayKey>,
+        byKey: Map<DayKey, StatsDay>,
+    ): List<TrendPoint> = grouped(days, StatsBucket.WEEK, byKey)
 }

@@ -16,27 +16,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,10 +51,13 @@ import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.domain.HourBucket
+import com.hmilyld.daytrail.domain.LifetimeRings
+import com.hmilyld.daytrail.domain.OverviewRange
+import com.hmilyld.daytrail.domain.OverviewRanges
 import com.hmilyld.daytrail.domain.PlaceUsage
+import com.hmilyld.daytrail.domain.RingYear
 import com.hmilyld.daytrail.domain.StatsBucket
 import com.hmilyld.daytrail.domain.StatsDay
-import com.hmilyld.daytrail.domain.StatsPeriod
 import com.hmilyld.daytrail.domain.StatsRange
 import com.hmilyld.daytrail.domain.StatsRanges
 import com.hmilyld.daytrail.domain.StatsTrend
@@ -61,9 +67,11 @@ import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.BarChart
 import com.hmilyld.daytrail.ui.components.ChartBar
 import com.hmilyld.daytrail.ui.components.EmptyState
+import com.hmilyld.daytrail.ui.components.Metric
+import com.hmilyld.daytrail.ui.components.MetricRow
+import com.hmilyld.daytrail.ui.components.RingChart
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TrailingChevron
-import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
@@ -71,9 +79,12 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 /**
- * 统计页：趋势、时段、常去地点。
+ * 总览：这些年走过哪里。
  *
- * 三块回答三个不同的问题：这段时间走了多少、什么时候在路上、时间花在了哪。
+ * 与今日页的分工：今日回答「现在」，总览回答「全部」。所以这里的范围选择器
+ * 同时包含近 7/30/90 天、年、季度与全部——原来统计页的三个预设没有消失，
+ * 只是并进了同一个控件，用户不需要在两个地方各选一次时间。
+ *
  * 页面只读本地数据，不发任何网络请求。
  */
 @Composable
@@ -88,7 +99,7 @@ fun OverviewScreen(
 
     OverviewContent(
         state = state,
-        onSelectPeriod = viewModel::selectPeriod,
+        onSelectRange = viewModel::selectRange,
         onOpenPlace = onOpenPlace,
         onOpenPlaces = onOpenPlaces,
         modifier = modifier,
@@ -98,33 +109,30 @@ fun OverviewScreen(
 @Composable
 private fun OverviewContent(
     state: OverviewUiState,
-    onSelectPeriod: (StatsPeriod) -> Unit,
+    onSelectRange: (OverviewRange) -> Unit,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        StatsHeader(selected = state.period, onSelect = onSelectPeriod)
+        OverviewHeader(state = state, onSelectRange = onSelectRange)
         Box(
             modifier = Modifier.fillMaxSize().weight(1f),
             contentAlignment = Alignment.TopCenter,
         ) {
             when {
-                // 首帧要读原始点算时段分布（90 天可能几万点），空等不如给个进度。
-                // 与历史页、行程页保持同一种加载态。
+                // 首帧要读原始点算时段分布，空等不如给个进度，与历史页保持一致。
                 state.loading ->
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 !state.hasAnyRecord ->
                     EmptyState(
-                        icon = Icons.Outlined.BarChart,
-                        title = stringResource(R.string.stats_empty_title),
-                        body = stringResource(R.string.stats_empty_body),
+                        icon = Icons.Outlined.Public,
+                        title = stringResource(R.string.overview_empty_title),
+                        body = stringResource(R.string.overview_empty_body),
                         modifier = Modifier.fillMaxSize(),
                     )
                 else ->
-                    StatsList(
+                    OverviewList(
                         state = state,
                         onOpenPlace = onOpenPlace,
                         onOpenPlaces = onOpenPlaces,
@@ -134,12 +142,20 @@ private fun OverviewContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StatsHeader(
-    selected: StatsPeriod,
-    onSelect: (StatsPeriod) -> Unit,
+private fun OverviewHeader(
+    state: OverviewUiState,
+    onSelectRange: (OverviewRange) -> Unit,
 ) {
+    val selection = state.selection
+    val selectedYear =
+        when (selection) {
+            is OverviewRange.Year -> selection.year
+            is OverviewRange.Quarter -> selection.year
+            else -> null
+        }
+    val selectedQuarter = (selection as? OverviewRange.Quarter)?.quarter
+
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
@@ -149,44 +165,154 @@ private fun StatsHeader(
                 Modifier
                     .widthIn(max = TrailSpacing.contentMaxWidth)
                     .fillMaxWidth()
-                    .padding(
-                        start = TrailSpacing.gutter,
-                        end = TrailSpacing.gutter,
-                        top = TrailSpacing.md,
-                        bottom = TrailSpacing.sm,
-                    ),
+                    .padding(top = TrailSpacing.md, bottom = TrailSpacing.sm),
         ) {
             Text(
                 text = stringResource(R.string.overview_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = TrailSpacing.gutter),
             )
             Spacer(modifier = Modifier.height(TrailSpacing.sm))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val periods = StatsPeriod.entries
-                periods.forEachIndexed { index, period ->
-                    SegmentedButton(
-                        selected = selected == period,
-                        onClick = { onSelect(period) },
-                        shape = SegmentedButtonDefaults.itemShape(index, periods.size),
-                        colors = trailSegmentedColors(),
-                    ) {
-                        Text(text = stringResource(period.labelRes()))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
+                contentPadding = PaddingValues(horizontal = TrailSpacing.gutter),
+            ) {
+                item(key = "recent") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm)) {
+                        RECENT_PRESETS.forEach { days ->
+                            RangeChip(
+                                label = stringResource(R.string.overview_range_recent, days),
+                                selected = selection == OverviewRange.Recent(days),
+                                onClick = { onSelectRange(OverviewRange.Recent(days)) },
+                            )
+                        }
                     }
                 }
+                item(key = "all") {
+                    RangeChip(
+                        label = stringResource(R.string.overview_range_all),
+                        selected = selection == OverviewRange.All,
+                        onClick = { onSelectRange(OverviewRange.All) },
+                    )
+                }
+                items(state.years, key = { "year-$it" }) { year ->
+                    RangeChip(
+                        label = stringResource(R.string.overview_range_year, year),
+                        selected = selectedYear == year,
+                        onClick = { onSelectRange(OverviewRange.Year(year)) },
+                    )
+                }
+            }
+            if (selectedYear != null) {
+                Spacer(modifier = Modifier.height(TrailSpacing.sm))
+                QuarterChips(
+                    selected = selectedQuarter,
+                    onSelect = { quarter ->
+                        onSelectRange(
+                            if (quarter == null) {
+                                OverviewRange.Year(selectedYear)
+                            } else {
+                                OverviewRange.Quarter(selectedYear, quarter)
+                            },
+                        )
+                    },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun StatsList(
+private fun QuarterChips(
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+) {
+    Box(contentAlignment = Alignment.TopCenter) {
+        Row(
+            modifier =
+                Modifier
+                    .widthIn(max = TrailSpacing.contentMaxWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = TrailSpacing.gutter),
+            horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
+        ) {
+            RangeChip(
+                label = stringResource(R.string.overview_quarter_all),
+                selected = selected == null,
+                onClick = { onSelect(null) },
+                modifier = Modifier.weight(1f),
+            )
+            (1..4).forEach { quarter ->
+                RangeChip(
+                    label = stringResource(R.string.overview_quarter_short, quarter),
+                    selected = selected == quarter,
+                    onClick = { onSelect(quarter) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 范围胶囊。
+ *
+ * 用自绘的 `Box` 而不是 M3 的 `FilterChip`：本应用把 `secondary` 留给
+ * 「起点 / 记录中」，而 Chip 的选中态默认吃 `secondaryContainer`，
+ * 在这里会变成绿色，看起来像「记录已开启」。
+ */
+@Composable
+private fun RangeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container =
+        if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+    val content =
+        if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    Box(
+        modifier =
+            modifier
+                .heightIn(min = TrailSpacing.minTouchTarget)
+                .clip(MaterialTheme.shapes.small)
+                .background(container)
+                .clickable(onClick = onClick)
+                .semantics {
+                    role = Role.RadioButton
+                    this.selected = selected
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = content,
+            modifier = Modifier.padding(horizontal = TrailSpacing.roomy),
+        )
+    }
+}
+
+@Composable
+private fun OverviewList(
     state: OverviewUiState,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
 ) {
     val range = state.range ?: return
     val summary = state.trend ?: return
+    val totalKm = DistanceFormat.kilometers(summary.totalMeters)
+    val averageKm = DistanceFormat.kilometers(summary.averageMeters)
 
     Column(
         modifier =
@@ -204,85 +330,160 @@ private fun StatsList(
                 ),
         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
     ) {
-        OverviewCard(range = range, summary = summary)
-        HoursCard(hours = state.hours)
+        MetricRow(
+            metrics =
+                listOf(
+                    Metric(
+                        value = totalKm,
+                        label = stringResource(R.string.overview_metric_distance),
+                        unit = stringResource(R.string.unit_km),
+                    ),
+                    Metric(
+                        value = summary.activeDays.toString(),
+                        label = stringResource(R.string.overview_metric_days),
+                    ),
+                    Metric(
+                        value = averageKm,
+                        label = stringResource(R.string.overview_metric_daily),
+                        unit = stringResource(R.string.unit_km),
+                    ),
+                ),
+        )
+        RingCard(state = state, totalKm = totalKm, summary = summary)
+        TrendCard(state = state, range = range, summary = summary)
         PlacesCard(
             places = state.topPlaces,
             onOpenPlace = onOpenPlace,
             onOpenPlaces = onOpenPlaces,
         )
+        if (state.hoursAvailable) {
+            HoursCard(hours = state.hours)
+        }
     }
 }
 
-/** 总里程 + 趋势。数字是主角，柱状图是它的脚注。 */
+/** 年轮：一年一圈，一天一根柱。环心是这段时间的总里程。 */
 @Composable
-private fun OverviewCard(
+private fun RingCard(
+    state: OverviewUiState,
+    totalKm: String,
+    summary: TrendSummary,
+) {
+    val rings = state.rings
+    val description =
+        if (rings.isEmpty()) {
+            ""
+        } else {
+            stringResource(
+                R.string.overview_rings_desc,
+                rings.size,
+                summary.activeDays,
+                totalKm,
+            )
+        }
+
+    SectionCard {
+        CardHeader(
+            title = stringResource(R.string.overview_rings_title),
+            note = stringResource(R.string.overview_rings_note),
+        )
+        if (rings.isEmpty()) {
+            Text(
+                text = stringResource(R.string.overview_rings_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@SectionCard
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth().height(232.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            RingChart(
+                years = rings,
+                contentDescription = description,
+                modifier = Modifier.size(228.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = totalKm,
+                        style = TrailType.numericLg,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.overview_rings_center,
+                                stringResource(R.string.unit_km),
+                                summary.activeDays,
+                            ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Text(
+            text = ringsCaption(rings),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(top = TrailSpacing.sm),
+        )
+    }
+}
+
+@Composable
+private fun ringsCaption(rings: List<RingYear>): String =
+    if (rings.size <= 1) {
+        stringResource(R.string.overview_range_year, rings.first().year)
+    } else {
+        stringResource(R.string.overview_rings_caption, rings.first().year, rings.last().year)
+    }
+
+/** 里程趋势。数字是主角，柱状图是它的脚注。 */
+@Composable
+private fun TrendCard(
+    state: OverviewUiState,
     range: StatsRange,
     summary: TrendSummary,
 ) {
-    val period = range.period
-    val endDate = LocalDate.parse(range.end.value)
     val totalKm = DistanceFormat.kilometers(summary.totalMeters)
     val averageKm = DistanceFormat.kilometers(summary.averageMeters)
-    val peak = summary.peak
-    val peakKm = peak?.let { DistanceFormat.kilometers(it.distanceMeters) }.orEmpty()
-    val peakText =
-        if (peak == null) {
-            ""
-        } else {
-            val start = DateLabels.short(LocalDate.parse(peak.start.value))
-            if (period.bucket == StatsBucket.WEEK) {
-                stringResource(R.string.stats_peak_week, peakKm, start)
-            } else {
-                stringResource(R.string.stats_peak_day, peakKm, start)
-            }
-        }
-    val comparison = summary.comparisonPercent
-    val comparisonText =
-        if (comparison == null) {
-            if (summary.previousActiveDays == 0) {
-                stringResource(R.string.stats_compare_none, period.days)
-            } else {
-                stringResource(R.string.stats_compare_no_distance, period.days)
-            }
-        } else if (abs(comparison) <= 3) {
-            stringResource(R.string.stats_compare_same, period.days)
-        } else if (comparison > 0) {
-            stringResource(R.string.stats_compare_more, period.days, comparison)
-        } else {
-            stringResource(R.string.stats_compare_less, period.days, -comparison)
-        }
     val bars =
         summary.points.mapIndexed { index, point ->
             ChartBar(
                 value = point.distanceMeters.toFloat(),
                 missing = !point.hasRecord,
                 zeroStub = point.hasRecord && point.distanceMeters <= 0.0,
-                label = trendLabel(summary.points, index, period.bucket),
+                label = trendLabel(summary.points, index, range.bucket),
+            )
+        }
+    val peak = summary.peak
+    val peakText =
+        if (peak == null) {
+            ""
+        } else {
+            stringResource(
+                R.string.stats_peak_day,
+                DistanceFormat.kilometers(peak.distanceMeters),
+                bucketLabel(peak, range.bucket),
             )
         }
     val description =
         stringResource(
-            R.string.stats_trend_desc,
-            period.days,
+            R.string.overview_trend_desc,
+            range.days,
             summary.activeDays,
-            peakKm.ifEmpty { "0" },
-        )
-    val meta =
-        stringResource(
-            R.string.stats_meta,
-            stringResource(R.string.stats_days_recorded, summary.activeDays),
-            stringResource(R.string.stats_daily_average, averageKm),
+            peakText.ifEmpty { "0" },
         )
 
     SectionCard {
+        CardHeader(
+            title = stringResource(R.string.overview_trend_title),
+            note = trendNote(range.bucket),
+        )
         Text(
-            text =
-                stringResource(
-                    R.string.stats_range_label,
-                    period.days,
-                    DateLabels.short(endDate),
-                ),
+            text = rangeLabel(state.selection),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -308,17 +509,24 @@ private fun OverviewCard(
             )
         }
         Text(
-            text = meta,
+            text =
+                stringResource(
+                    R.string.stats_meta,
+                    stringResource(R.string.stats_days_recorded, summary.activeDays),
+                    stringResource(R.string.stats_daily_average, averageKm),
+                ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = TrailSpacing.xs),
         )
-        Text(
-            text = comparisonText,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = TrailSpacing.hairline),
-        )
+        if (state.selection is OverviewRange.Recent) {
+            Text(
+                text = comparisonText(summary, range),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = TrailSpacing.hairline),
+            )
+        }
 
         BarChart(
             bars = bars,
@@ -342,14 +550,7 @@ private fun OverviewCard(
             )
             Spacer(modifier = Modifier.width(TrailSpacing.xs))
             Text(
-                text =
-                    stringResource(
-                        if (period.bucket == StatsBucket.WEEK) {
-                            R.string.stats_trend_missing_week
-                        } else {
-                            R.string.stats_trend_missing_day
-                        },
-                    ),
+                text = missingNote(range.bucket),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -366,54 +567,99 @@ private fun OverviewCard(
     }
 }
 
-/** 24 小时分布。只算移动时间，停留不占高度。 */
 @Composable
-private fun HoursCard(hours: List<HourBucket>) {
-    val total = hours.sumOf { it.movingMillis }
-    val peak = hours.maxByOrNull { it.movingMillis }?.takeIf { it.movingMillis > 0L }
-    val peakDuration = peak?.let { formatDuration(it.movingMillis / 1000) }.orEmpty()
-    val bars =
-        hours.map { bucket ->
-            ChartBar(
-                value = bucket.movingMillis.toFloat(),
-                label =
-                    when (bucket.hour) {
-                        0, 6, 12, 18, 23 -> bucket.hour.toString()
-                        else -> null
-                    },
-            )
-        }
+private fun comparisonText(
+    summary: TrendSummary,
+    range: StatsRange,
+): String {
+    val days = range.days
+    val comparison = summary.comparisonPercent
+    return when {
+        comparison == null && summary.previousActiveDays == 0 ->
+            stringResource(R.string.stats_compare_none, days)
+        comparison == null -> stringResource(R.string.stats_compare_no_distance, days)
+        abs(comparison) <= 3 -> stringResource(R.string.stats_compare_same, days)
+        comparison > 0 -> stringResource(R.string.stats_compare_more, days, comparison)
+        else -> stringResource(R.string.stats_compare_less, days, -comparison)
+    }
+}
 
-    SectionCard {
-        CardHeader(
-            title = stringResource(R.string.stats_hours_title),
-            note = stringResource(R.string.stats_hours_note),
-        )
-        if (peak == null || total <= 0L) {
-            Text(
-                text = stringResource(R.string.stats_hours_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+@Composable
+private fun rangeLabel(selection: OverviewRange): String =
+    when (selection) {
+        is OverviewRange.Recent -> stringResource(R.string.overview_range_recent, selection.days)
+        is OverviewRange.Year -> stringResource(R.string.overview_range_year, selection.year)
+        is OverviewRange.Quarter ->
+            stringResource(R.string.overview_range_quarter, selection.year, selection.quarter)
+        OverviewRange.All -> stringResource(R.string.overview_range_all)
+    }
+
+@Composable
+private fun trendNote(bucket: StatsBucket): String =
+    stringResource(
+        when (bucket) {
+            StatsBucket.DAY -> R.string.overview_trend_note_day
+            StatsBucket.WEEK -> R.string.overview_trend_note_week
+            StatsBucket.MONTH -> R.string.overview_trend_note_month
+            StatsBucket.YEAR -> R.string.overview_trend_note_year
+        },
+    )
+
+@Composable
+private fun missingNote(bucket: StatsBucket): String =
+    stringResource(
+        when (bucket) {
+            StatsBucket.DAY -> R.string.stats_trend_missing_day
+            StatsBucket.WEEK -> R.string.stats_trend_missing_week
+            StatsBucket.MONTH -> R.string.overview_trend_missing_month
+            StatsBucket.YEAR -> R.string.overview_trend_missing_year
+        },
+    )
+
+@Composable
+private fun bucketLabel(
+    point: TrendPoint,
+    bucket: StatsBucket,
+): String =
+    when (bucket) {
+        StatsBucket.DAY, StatsBucket.WEEK -> DateLabels.short(LocalDate.parse(point.start.value))
+        StatsBucket.MONTH ->
+            stringResource(
+                R.string.overview_axis_month,
+                LocalDate.parse(point.start.value).monthValue,
             )
-        } else {
-            BarChart(
-                bars = bars,
-                contentDescription =
-                    stringResource(
-                        R.string.stats_hours_desc,
-                        peak.hour,
-                        peakDuration,
-                    ),
-                modifier = Modifier.padding(top = TrailSpacing.xs),
-                height = 96.dp,
+        StatsBucket.YEAR ->
+            stringResource(
+                R.string.overview_axis_year,
+                LocalDate.parse(point.start.value).year,
             )
-            Text(
-                text = stringResource(R.string.stats_hours_peak, peak.hour, peakDuration),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = TrailSpacing.xs),
-            )
+    }
+
+/**
+ * 横轴标签。
+ *
+ * 密排时全标会互相压住，反而一个都看不清：按柱子的数量决定每隔几根标一次。
+ */
+@Composable
+private fun trendLabel(
+    points: List<TrendPoint>,
+    index: Int,
+    bucket: StatsBucket,
+): String? {
+    val last = points.lastIndex
+    val step =
+        when (bucket) {
+            StatsBucket.DAY -> if (points.size <= 7) 1 else 5
+            StatsBucket.WEEK -> 3
+            StatsBucket.MONTH, StatsBucket.YEAR -> 1
         }
+    val show = index % step == 0 || (index == last && last % step >= step - 2)
+    if (!show) return null
+    val date = LocalDate.parse(points[index].start.value)
+    return when (bucket) {
+        StatsBucket.DAY, StatsBucket.WEEK -> DateLabels.axis(date)
+        StatsBucket.MONTH -> stringResource(R.string.overview_axis_month, date.monthValue)
+        StatsBucket.YEAR -> stringResource(R.string.overview_axis_year, date.year)
     }
 }
 
@@ -444,7 +690,7 @@ private fun PlacesCard(
             }
         }
         // 地点不再是一级入口，这里必须留一条可发现的通道：
-        // 只有排行前几个地点的话，用户就再也找不到改名/合并的入口了。
+        // 只给排行前几个的话，用户再也找不到改名 / 合并的入口。
         TextButton(onClick = onOpenPlaces) {
             Text(
                 text = stringResource(R.string.overview_places_all),
@@ -503,6 +749,57 @@ private fun PlaceUsageRow(
     }
 }
 
+/** 24 小时分布。只算移动时间，停留不占高度。 */
+@Composable
+private fun HoursCard(hours: List<HourBucket>) {
+    val total = hours.sumOf { it.movingMillis }
+    val peak = hours.maxByOrNull { it.movingMillis }?.takeIf { it.movingMillis > 0L }
+    val peakDuration = peak?.let { formatDuration(it.movingMillis / 1000) }.orEmpty()
+    val bars =
+        hours.map { bucket ->
+            ChartBar(
+                value = bucket.movingMillis.toFloat(),
+                label =
+                    when (bucket.hour) {
+                        0, 6, 12, 18, 23 -> bucket.hour.toString()
+                        else -> null
+                    },
+            )
+        }
+
+    SectionCard {
+        CardHeader(
+            title = stringResource(R.string.stats_hours_title),
+            note = stringResource(R.string.stats_hours_note),
+        )
+        if (peak == null || total <= 0L) {
+            Text(
+                text = stringResource(R.string.stats_hours_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            BarChart(
+                bars = bars,
+                contentDescription =
+                    stringResource(
+                        R.string.stats_hours_desc,
+                        peak.hour,
+                        peakDuration,
+                    ),
+                modifier = Modifier.padding(top = TrailSpacing.xs),
+                height = 96.dp,
+            )
+            Text(
+                text = stringResource(R.string.stats_hours_peak, peak.hour, peakDuration),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = TrailSpacing.xs),
+            )
+        }
+    }
+}
+
 /** 卡片的标题行：标题在左，口径说明在右。 */
 @Composable
 private fun CardHeader(
@@ -526,53 +823,36 @@ private fun CardHeader(
 }
 
 /**
- * 横轴标签。7 天每根都标；30 天每 5 根；90 天按周每 3 根。
- * 密排时全标会互相压住，反而一个都看不清。
+ * 范围选择器里的三个相对区间。
+ *
+ * 选择器传出去的是 `OverviewRange`，页面不直接摆弄区间天数；
+ * 具体折算交给 `OverviewRanges.resolve`，它还会补上年、季度与全部。
  */
-private fun trendLabel(
-    points: List<TrendPoint>,
-    index: Int,
-    bucket: StatsBucket,
-): String? {
-    val last = points.lastIndex
-    val show =
-        when {
-            points.size <= 7 -> true
-            bucket == StatsBucket.WEEK -> index % 3 == 0 || (index == last && last % 3 >= 2)
-            else -> index % 5 == 0 || (index == last && last % 5 >= 3)
-        }
-    if (!show) return null
-    return DateLabels.axis(LocalDate.parse(points[index].start.value))
-}
+private val RECENT_PRESETS = listOf(7, 30, 90)
 
-private fun StatsPeriod.labelRes(): Int =
-    when (this) {
-        StatsPeriod.LAST_7 -> R.string.stats_period_7
-        StatsPeriod.LAST_30 -> R.string.stats_period_30
-        StatsPeriod.LAST_90 -> R.string.stats_period_90
-    }
-
-@Preview(showBackground = true, name = "统计 - 有数据")
+@Preview(showBackground = true, name = "总览 - 有数据")
 @Composable
 private fun OverviewPreview() {
     DayTrailTheme {
-        val range = StatsRanges.endingOn(DayKey("2026-12-09"), StatsPeriod.LAST_30)
+        val today = DayKey("2026-12-14")
+        val selection = OverviewRange.Year(2026)
+        val range = OverviewRanges.resolve(selection, today, DayKey("2023-03-01"))
         val days =
             StatsRanges.days(range).mapIndexed { index, key ->
-                val hasRecord = index % 4 != 0
+                val hasRecord = index % 5 != 0
                 StatsDay(
                     dateKey = key,
-                    distanceMeters = if (hasRecord) (index % 7 + 1) * 800.0 else 0.0,
-                    pointCount = if (hasRecord) 20 else 0,
+                    distanceMeters = if (hasRecord) (index % 9 + 1) * 700.0 else 0.0,
+                    pointCount = if (hasRecord) 24 else 0,
                 )
             }
-        val trend = StatsTrend.build(range, days, emptyList())
         val state =
             OverviewUiState(
-                period = range.period,
+                selection = selection,
                 loading = false,
                 range = range,
-                trend = trend,
+                trend = StatsTrend.build(range, days, emptyList()),
+                rings = LifetimeRings.build(days),
                 hours =
                     List(24) { hour ->
                         HourBucket(
@@ -592,23 +872,24 @@ private fun OverviewPreview() {
                         PlaceUsage(3, "健身房", 7, 9 * 3_600_000L + 10 * 60_000L),
                     ),
                 hasAnyRecord = true,
+                years = OverviewRanges.years(today, DayKey("2023-03-01")),
             )
         OverviewContent(
             state = state,
-            onSelectPeriod = {},
+            onSelectRange = {},
             onOpenPlace = {},
             onOpenPlaces = {},
         )
     }
 }
 
-@Preview(showBackground = true, name = "统计 - 空")
+@Preview(showBackground = true, name = "总览 - 空")
 @Composable
 private fun OverviewEmptyPreview() {
     DayTrailTheme {
         OverviewContent(
             state = OverviewUiState(loading = false, hasAnyRecord = false),
-            onSelectPeriod = {},
+            onSelectRange = {},
             onOpenPlace = {},
             onOpenPlaces = {},
         )

@@ -254,9 +254,6 @@
     <string name="place_visits_open">打开单日详情</string>
 
     <!-- 总览 -->
-    <string name="stats_period_7">近 7 天</string>
-    <string name="stats_period_30">近 30 天</string>
-    <string name="stats_period_90">近 90 天</string>
     <string name="stats_range_label">近 %1$d 天 · 截至 %2$s</string>
     <string name="stats_days_recorded">共 %1$d 天有轨迹</string>
     <string name="stats_daily_average">日均 %1$s km</string>
@@ -285,6 +282,33 @@
     <string name="stats_places_empty">这段时间还没有地点记录</string>
     <string name="stats_places_open">打开地点详情</string>
     <string name="overview_places_all">全部地点</string>
+    <string name="overview_range_recent">近 %1$d 天</string>
+    <string name="overview_range_year">%1$d 年</string>
+    <string name="overview_range_quarter">%1$d 年 Q%2$d</string>
+    <string name="overview_range_all">全部</string>
+    <string name="overview_quarter_all">全年</string>
+    <string name="overview_quarter_short">Q%1$d</string>
+    <string name="overview_metric_distance">总里程</string>
+    <string name="overview_metric_days">记录天数</string>
+    <string name="overview_metric_daily">日均</string>
+    <string name="overview_rings_title">年轮</string>
+    <string name="overview_rings_note">每年一圈 · 一天一根</string>
+    <string name="overview_rings_empty">这段时间还没有轨迹</string>
+    <string name="overview_rings_center">%1$s · %2$d 天</string>
+    <string name="overview_rings_caption">由外向内：%1$d → %2$d</string>
+    <string name="overview_rings_desc">年轮：%1$d 圈，共 %2$d 天有记录，%3$s 公里</string>
+    <string name="overview_trend_title">里程趋势</string>
+    <string name="overview_trend_note_day">按天</string>
+    <string name="overview_trend_note_week">按周合计</string>
+    <string name="overview_trend_note_month">按月合计</string>
+    <string name="overview_trend_note_year">按年合计</string>
+    <string name="overview_trend_missing_month">灰柱 = 这个月无轨迹</string>
+    <string name="overview_trend_missing_year">灰柱 = 这一年无轨迹</string>
+    <string name="overview_trend_desc">%1$d 天的里程柱状图，%2$d 天有轨迹，最高 %3$s</string>
+    <string name="overview_axis_month">%1$d月</string>
+    <string name="overview_axis_year">%1$d年</string>
+    <string name="overview_empty_title">还没有轨迹</string>
+    <string name="overview_empty_body">记录几天之后，这里会有年轮、里程趋势，以及这些年走过的地方。</string>
     <string name="stats_empty_title">这段时间还没有轨迹</string>
     <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 
