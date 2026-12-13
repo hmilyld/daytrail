@@ -1,4 +1,4 @@
-package com.hmilyld.daytrail.ui.screens.stats
+package com.hmilyld.daytrail.ui.screens.overview
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -32,9 +32,9 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
-/** 统计页状态。 */
+/** 总览页状态。 */
 @Immutable
-data class StatsUiState(
+data class OverviewUiState(
     val period: StatsPeriod = StatsPeriod.LAST_30,
     val loading: Boolean = true,
     val range: StatsRange? = null,
@@ -45,7 +45,7 @@ data class StatsUiState(
 )
 
 /**
- * 统计页 ViewModel。
+ * 总览页 ViewModel。
  *
  * 数据分两类：
  * - 指标与趋势读 `track_day`，数据量很小；
@@ -55,12 +55,12 @@ data class StatsUiState(
  * 页面离开后 `WhileSubscribed` 停掉订阅，不在后台扫库。
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class StatsViewModel(
+class OverviewViewModel(
     private val repository: TrackRepository,
 ) : ViewModel() {
     private val period = MutableStateFlow(StatsPeriod.LAST_30)
 
-    val uiState: StateFlow<StatsUiState> =
+    val uiState: StateFlow<OverviewUiState> =
         combine(period, DayKeys.todayChanges()) { selected, today -> selected to today }
             .distinctUntilChanged()
             .flatMapLatest { (selected, today) ->
@@ -86,7 +86,7 @@ class StatsViewModel(
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = StatsUiState(),
+                initialValue = OverviewUiState(),
             )
 
     fun selectPeriod(value: StatsPeriod) {
@@ -96,7 +96,7 @@ class StatsViewModel(
     private fun buildState(
         inputs: StatsInputs,
         samples: List<DatedTrackPointSample>,
-    ): StatsUiState {
+    ): OverviewUiState {
         val days = inputs.days.mapNotNull { it.toStatsDay() }
         val previousDays = inputs.previousDays.mapNotNull { it.toStatsDay() }
         val trend = StatsTrend.build(inputs.range, days, previousDays)
@@ -104,7 +104,7 @@ class StatsViewModel(
         val places = inputs.places.map { it.toPlaceRef() }
         val ranking = PlaceRanking.rank(stays, places, limit = TOP_PLACES)
 
-        return StatsUiState(
+        return OverviewUiState(
             period = inputs.range.period,
             loading = false,
             range = inputs.range,

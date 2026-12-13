@@ -1,4 +1,4 @@
-package com.hmilyld.daytrail.ui.screens.stats
+package com.hmilyld.daytrail.ui.screens.overview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +28,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -76,27 +77,30 @@ import kotlin.math.abs
  * 页面只读本地数据，不发任何网络请求。
  */
 @Composable
-fun StatsScreen(
+fun OverviewScreen(
     container: AppContainer,
     onOpenPlace: (Long) -> Unit,
+    onOpenPlaces: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: StatsViewModel = viewModel(factory = appViewModelFactory(container))
+    val viewModel: OverviewViewModel = viewModel(factory = appViewModelFactory(container))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    StatsContent(
+    OverviewContent(
         state = state,
         onSelectPeriod = viewModel::selectPeriod,
         onOpenPlace = onOpenPlace,
+        onOpenPlaces = onOpenPlaces,
         modifier = modifier,
     )
 }
 
 @Composable
-private fun StatsContent(
-    state: StatsUiState,
+private fun OverviewContent(
+    state: OverviewUiState,
     onSelectPeriod: (StatsPeriod) -> Unit,
     onOpenPlace: (Long) -> Unit,
+    onOpenPlaces: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -119,7 +123,12 @@ private fun StatsContent(
                         body = stringResource(R.string.stats_empty_body),
                         modifier = Modifier.fillMaxSize(),
                     )
-                else -> StatsList(state = state, onOpenPlace = onOpenPlace)
+                else ->
+                    StatsList(
+                        state = state,
+                        onOpenPlace = onOpenPlace,
+                        onOpenPlaces = onOpenPlaces,
+                    )
             }
         }
     }
@@ -148,7 +157,7 @@ private fun StatsHeader(
                     ),
         ) {
             Text(
-                text = stringResource(R.string.stats_title),
+                text = stringResource(R.string.overview_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -172,8 +181,9 @@ private fun StatsHeader(
 
 @Composable
 private fun StatsList(
-    state: StatsUiState,
+    state: OverviewUiState,
     onOpenPlace: (Long) -> Unit,
+    onOpenPlaces: () -> Unit,
 ) {
     val range = state.range ?: return
     val summary = state.trend ?: return
@@ -196,7 +206,11 @@ private fun StatsList(
     ) {
         OverviewCard(range = range, summary = summary)
         HoursCard(hours = state.hours)
-        PlacesCard(places = state.topPlaces, onOpenPlace = onOpenPlace)
+        PlacesCard(
+            places = state.topPlaces,
+            onOpenPlace = onOpenPlace,
+            onOpenPlaces = onOpenPlaces,
+        )
     }
 }
 
@@ -408,6 +422,7 @@ private fun HoursCard(hours: List<HourBucket>) {
 private fun PlacesCard(
     places: List<PlaceUsage>,
     onOpenPlace: (Long) -> Unit,
+    onOpenPlaces: () -> Unit,
 ) {
     SectionCard {
         CardHeader(
@@ -427,6 +442,14 @@ private fun PlacesCard(
                 }
                 PlaceUsageRow(place = place, onOpenPlace = onOpenPlace)
             }
+        }
+        // 地点不再是一级入口，这里必须留一条可发现的通道：
+        // 只有排行前几个地点的话，用户就再也找不到改名/合并的入口了。
+        TextButton(onClick = onOpenPlaces) {
+            Text(
+                text = stringResource(R.string.overview_places_all),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -531,7 +554,7 @@ private fun StatsPeriod.labelRes(): Int =
 
 @Preview(showBackground = true, name = "统计 - 有数据")
 @Composable
-private fun StatsPreview() {
+private fun OverviewPreview() {
     DayTrailTheme {
         val range = StatsRanges.endingOn(DayKey("2026-12-09"), StatsPeriod.LAST_30)
         val days =
@@ -545,7 +568,7 @@ private fun StatsPreview() {
             }
         val trend = StatsTrend.build(range, days, emptyList())
         val state =
-            StatsUiState(
+            OverviewUiState(
                 period = range.period,
                 loading = false,
                 range = range,
@@ -570,22 +593,24 @@ private fun StatsPreview() {
                     ),
                 hasAnyRecord = true,
             )
-        StatsContent(
+        OverviewContent(
             state = state,
             onSelectPeriod = {},
             onOpenPlace = {},
+            onOpenPlaces = {},
         )
     }
 }
 
 @Preview(showBackground = true, name = "统计 - 空")
 @Composable
-private fun StatsEmptyPreview() {
+private fun OverviewEmptyPreview() {
     DayTrailTheme {
-        StatsContent(
-            state = StatsUiState(loading = false, hasAnyRecord = false),
+        OverviewContent(
+            state = OverviewUiState(loading = false, hasAnyRecord = false),
             onSelectPeriod = {},
             onOpenPlace = {},
+            onOpenPlaces = {},
         )
     }
 }

@@ -5,6 +5,7 @@
     <!-- 底部导航 / 导航栏 -->
     <string name="nav_today">今日</string>
     <string name="nav_history">历史</string>
+    <string name="overview_title">总览</string>
 
     <!-- 通用 -->
     <string name="action_back">返回</string>
@@ -252,8 +253,7 @@
     <string name="place_visits_row_desc">%1$s，%2$s，停留 %3$s</string>
     <string name="place_visits_open">打开单日详情</string>
 
-    <!-- 统计 -->
-    <string name="stats_title">统计</string>
+    <!-- 总览 -->
     <string name="stats_period_7">近 7 天</string>
     <string name="stats_period_30">近 30 天</string>
     <string name="stats_period_90">近 90 天</string>
@@ -284,6 +284,7 @@
     <string name="stats_places_row_desc">%1$s，%2$s</string>
     <string name="stats_places_empty">这段时间还没有地点记录</string>
     <string name="stats_places_open">打开地点详情</string>
+    <string name="overview_places_all">全部地点</string>
     <string name="stats_empty_title">这段时间还没有轨迹</string>
     <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 
@@ -499,6 +500,7 @@
     <!-- 我的 -->
     <string name="nav_me">我的</string>
     <string name="mine_overview">概览</string>
+    <string name="mine_places_desc">改名、合并、标记家或公司</string>
 
     <!-- 隐私与同意 -->
     <string name="privacy_section_title">隐私与合规</string>

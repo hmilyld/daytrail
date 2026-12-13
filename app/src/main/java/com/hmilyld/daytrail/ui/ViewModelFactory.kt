@@ -7,11 +7,11 @@ import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailViewModel
 import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsViewModel
 import com.hmilyld.daytrail.ui.screens.history.HistoryViewModel
+import com.hmilyld.daytrail.ui.screens.overview.OverviewViewModel
 import com.hmilyld.daytrail.ui.screens.places.PlaceDetailViewModel
 import com.hmilyld.daytrail.ui.screens.places.PlacesViewModel
 import com.hmilyld.daytrail.ui.screens.push.PushSettingsViewModel
 import com.hmilyld.daytrail.ui.screens.settings.SettingsViewModel
-import com.hmilyld.daytrail.ui.screens.stats.StatsViewModel
 import com.hmilyld.daytrail.ui.screens.today.TodayViewModel
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailViewModel
 import com.hmilyld.daytrail.ui.screens.trip.TripsViewModel
@@ -36,7 +36,7 @@ fun appViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
             HistoryViewModel(repository = container.trackRepository)
         }
         initializer {
-            StatsViewModel(repository = container.trackRepository)
+            OverviewViewModel(repository = container.trackRepository)
         }
         initializer {
             TripsViewModel(repository = container.trackRepository)

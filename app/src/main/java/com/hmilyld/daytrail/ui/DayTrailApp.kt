@@ -41,6 +41,7 @@ import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailScreen
 import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsScreen
 import com.hmilyld.daytrail.ui.screens.history.HistoryScreen
 import com.hmilyld.daytrail.ui.screens.onboarding.OnboardingScreen
+import com.hmilyld.daytrail.ui.screens.overview.OverviewScreen
 import com.hmilyld.daytrail.ui.screens.permission.PermissionScreen
 import com.hmilyld.daytrail.ui.screens.places.PlaceDetailScreen
 import com.hmilyld.daytrail.ui.screens.places.PlacePickerScreen
@@ -48,7 +49,6 @@ import com.hmilyld.daytrail.ui.screens.places.PlacesScreen
 import com.hmilyld.daytrail.ui.screens.push.PushSettingsScreen
 import com.hmilyld.daytrail.ui.screens.settings.AutoBackupScreen
 import com.hmilyld.daytrail.ui.screens.settings.SettingsScreen
-import com.hmilyld.daytrail.ui.screens.stats.StatsScreen
 import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripsScreen
@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.first
  * 应用根组件。
  *
  * 布局策略：
- * - 顶层三页共用同一个导航容器（窄屏底部栏 / 宽屏导航栏）
+ * - 顶层四页共用同一个导航容器（窄屏底部栏 / 宽屏导航栏）
  * - 详情页（单日、行程）全屏展示，隐藏导航区域
  * - 引导页全屏，无导航
  *
@@ -277,10 +277,11 @@ private fun NavHost(
                         },
                     )
                 }
-                entry<Destination.Stats> {
-                    StatsScreen(
+                entry<Destination.Overview> {
+                    OverviewScreen(
                         container = container,
                         onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                        onOpenPlaces = { backStack.add(Destination.Places) },
                     )
                 }
                 entry<Destination.Settings> {
@@ -297,6 +298,9 @@ private fun NavHost(
                         },
                         onOpenAutoBackup = {
                             backStack.add(Destination.AutoBackup)
+                        },
+                        onOpenPlaces = {
+                            backStack.add(Destination.Places)
                         },
                     )
                 }
