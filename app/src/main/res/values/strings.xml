@@ -254,7 +254,6 @@
     <string name="place_visits_open">打开单日详情</string>
 
     <!-- 总览 -->
-    <string name="stats_range_label">近 %1$d 天 · 截至 %2$s</string>
     <string name="stats_days_recorded">共 %1$d 天有轨迹</string>
     <string name="stats_daily_average">日均 %1$s km</string>
     <string name="stats_meta">%1$s · %2$s</string>
@@ -263,13 +262,9 @@
     <string name="stats_compare_same">与上一个 %1$d 天基本持平</string>
     <string name="stats_compare_none">上一个 %1$d 天无轨迹</string>
     <string name="stats_compare_no_distance">上一个 %1$d 天没有里程</string>
-    <string name="stats_trend_title">里程趋势</string>
-    <string name="stats_trend_note_week">按周合计</string>
     <string name="stats_trend_missing_day">灰柱 = 当天无轨迹</string>
     <string name="stats_trend_missing_week">灰柱 = 这一周无轨迹</string>
     <string name="stats_peak_day">最高 %1$s km · %2$s</string>
-    <string name="stats_peak_week">最高 %1$s km · %2$s那周</string>
-    <string name="stats_trend_desc">近 %1$d 天里程柱状图，%2$d 天有轨迹，最高 %3$s km</string>
     <string name="stats_hours_title">出行时段</string>
     <string name="stats_hours_note">只算移动时间</string>
     <string name="stats_hours_peak">移动最多：%1$d 点 · 共 %2$s</string>
@@ -334,8 +329,6 @@
     <string name="counties_unknown">未命名区县</string>
     <string name="counties_empty_title">还没有可以统计的县</string>
     <string name="counties_empty_body">地点补全名称后会自动归类到省、市、县；那一步需要联网一次。</string>
-    <string name="stats_empty_title">这段时间还没有轨迹</string>
-    <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 
     <!-- 诊断日志 -->
     <string name="diagnostics_title">诊断日志</string>
