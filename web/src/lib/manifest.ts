@@ -18,7 +18,7 @@ export const MANIFEST_FORMAT_VERSION = 1;
  * 但闸门仍按「等于当前版本」放行：备份来自更新或更旧的 App 时，
  * 让用户重新导出或更新网页，比赌它能读懂更便宜。
  */
-export const SUPPORTED_DB_VERSION = 7;
+export const SUPPORTED_DB_VERSION = 8;
 
 /** 少一张就说明备份不完整。顺序与 Android 端一致。 */
 export const REQUIRED_TABLES = [
