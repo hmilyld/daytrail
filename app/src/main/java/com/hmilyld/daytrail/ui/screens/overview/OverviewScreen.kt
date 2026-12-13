@@ -40,11 +40,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,6 +66,9 @@ import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.formatDuration
+import com.hmilyld.daytrail.data.export.WallpaperRenderer
+import com.hmilyld.daytrail.data.export.WallpaperStyle
+import com.hmilyld.daytrail.data.export.WallpaperWriter
 import com.hmilyld.daytrail.domain.HourBucket
 import com.hmilyld.daytrail.domain.LifetimeRings
 import com.hmilyld.daytrail.domain.OverviewRange
@@ -77,6 +82,7 @@ import com.hmilyld.daytrail.domain.StatsRanges
 import com.hmilyld.daytrail.domain.StatsTrend
 import com.hmilyld.daytrail.domain.TrendPoint
 import com.hmilyld.daytrail.domain.TrendSummary
+import com.hmilyld.daytrail.domain.WallpaperData
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.BarChart
 import com.hmilyld.daytrail.ui.components.ChartBar
@@ -94,6 +100,9 @@ import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -122,6 +131,7 @@ fun OverviewScreen(
         onOpenPlace = onOpenPlace,
         onOpenPlaces = onOpenPlaces,
         onImmersiveChange = container.chrome::setImmersive,
+        loadWallpaper = viewModel::wallpaperData,
         modifier = modifier,
     )
 }
@@ -133,9 +143,90 @@ private fun OverviewContent(
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
     onImmersiveChange: (Boolean) -> Unit = {},
+    loadWallpaper: suspend () -> WallpaperData? = { null },
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var wallpaperOpen by rememberSaveable { mutableStateOf(false) }
+    var wallpaperStyle by rememberSaveable { mutableStateOf(WallpaperStyle.DEEP) }
+    var wallpaperStatus by remember { mutableStateOf<WallpaperStatus>(WallpaperStatus.Idle) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val wallpaperFolder = stringResource(R.string.overview_wallpaper_folder)
+    val failureText = stringResource(R.string.overview_wallpaper_failed_reason)
+    val range = state.range
+    val trend = state.trend
+    val titleText =
+        if (range == null) {
+            ""
+        } else {
+            val start = LocalDate.parse(range.start.value)
+            val end = LocalDate.parse(range.end.value)
+            stringResource(
+                R.string.overview_wallpaper_caption,
+                start.year,
+                start.monthValue,
+                end.year,
+                end.monthValue,
+            )
+        }
+    val subtitleText =
+        if (trend == null) {
+            ""
+        } else {
+            stringResource(
+                R.string.overview_map_summary,
+                DistanceFormat.kilometers(trend.totalMeters),
+                trend.activeDays,
+            )
+        }
+
+    // 生成一次要读原始点、画整条轨迹、再写相册，全部在一个协程里做完；
+    // 对话框保持打开并显示进度，失败也留在原地说明原因。
+    fun generate(share: Boolean) {
+        if (wallpaperStatus is WallpaperStatus.Working) return
+        scope.launch {
+            wallpaperStatus = WallpaperStatus.Working
+            val data = loadWallpaper()
+            val bitmap =
+                if (data == null || titleText.isEmpty()) {
+                    null
+                } else {
+                    val metrics = context.resources.displayMetrics
+                    val longSide = maxOf(metrics.widthPixels, metrics.heightPixels)
+                    val shortSide =
+                        minOf(metrics.widthPixels, metrics.heightPixels)
+                            .coerceAtLeast(MIN_WALLPAPER_SIDE_PX)
+                    withContext(Dispatchers.Default) {
+                        WallpaperRenderer.render(
+                            data = data,
+                            style = wallpaperStyle,
+                            widthPx = shortSide,
+                            heightPx = longSide,
+                            title = titleText,
+                            subtitle = subtitleText,
+                        )
+                    }
+                }
+            if (bitmap == null) {
+                wallpaperStatus = WallpaperStatus.Failed(failureText)
+                return@launch
+            }
+            WallpaperWriter
+                .save(
+                    context = context,
+                    bitmap = bitmap,
+                    folder = wallpaperFolder,
+                    displayName = "daytrail-${System.currentTimeMillis()}.png",
+                ).onSuccess { uri ->
+                    wallpaperStatus = WallpaperStatus.Saved(uri)
+                    if (share) shareWallpaper(context, uri)
+                }.onFailure { failure ->
+                    wallpaperStatus = WallpaperStatus.Failed(failure.message ?: failureText)
+                }
+        }
+    }
 
     // 全屏时要先退出全屏，而不是直接退出页面。
     BackHandler(enabled = expanded) { expanded = false }
@@ -192,11 +283,33 @@ private fun OverviewContent(
                                 state = state,
                                 onOpenPlace = onOpenPlace,
                                 onOpenPlaces = onOpenPlaces,
+                                onExportWallpaper = { wallpaperOpen = true },
                             )
                     }
                 }
             }
         }
+    }
+
+    if (wallpaperOpen) {
+        WallpaperSheet(
+            style = wallpaperStyle,
+            onStyleChange = { style ->
+                wallpaperStyle = style
+                wallpaperStatus = WallpaperStatus.Idle
+            },
+            status = wallpaperStatus,
+            onSave = { generate(share = false) },
+            onShare = {
+                (wallpaperStatus as? WallpaperStatus.Saved)?.let { saved ->
+                    shareWallpaper(context, saved.uri)
+                }
+            },
+            onDismiss = {
+                wallpaperOpen = false
+                wallpaperStatus = WallpaperStatus.Idle
+            },
+        )
     }
 }
 
@@ -450,6 +563,7 @@ private fun OverviewList(
     state: OverviewUiState,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
+    onExportWallpaper: () -> Unit,
 ) {
     val range = state.range ?: return
     val summary = state.trend ?: return
@@ -491,7 +605,12 @@ private fun OverviewList(
                     ),
                 ),
         )
-        RingCard(state = state, totalKm = totalKm, summary = summary)
+        RingCard(
+            state = state,
+            totalKm = totalKm,
+            summary = summary,
+            onExportWallpaper = onExportWallpaper,
+        )
         TrendCard(state = state, range = range, summary = summary)
         PlacesCard(
             places = state.topPlaces,
@@ -510,6 +629,7 @@ private fun RingCard(
     state: OverviewUiState,
     totalKm: String,
     summary: TrendSummary,
+    onExportWallpaper: () -> Unit,
 ) {
     val rings = state.rings
     val description =
@@ -524,16 +644,22 @@ private fun RingCard(
             )
         }
 
-    SectionCard {
-        CardHeader(
-            title = stringResource(R.string.overview_rings_title),
-            note = stringResource(R.string.overview_rings_note),
+    SectionCard(
+        title = stringResource(R.string.overview_rings_title),
+        actionLabel = stringResource(R.string.overview_wallpaper_open),
+        onAction = onExportWallpaper,
+    ) {
+        Text(
+            text = stringResource(R.string.overview_rings_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (rings.isEmpty()) {
             Text(
                 text = stringResource(R.string.overview_rings_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = TrailSpacing.xs),
             )
             return@SectionCard
         }

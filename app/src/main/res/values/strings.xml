@@ -310,6 +310,19 @@
     <string name="overview_empty_title">还没有轨迹</string>
     <string name="overview_empty_body">记录几天之后，这里会有年轮、里程趋势，以及这些年走过的地方。</string>
     <string name="overview_map_summary">%1$s 公里 · %2$d 天</string>
+    <string name="overview_wallpaper_open">做成壁纸</string>
+    <string name="overview_wallpaper_title">做成壁纸</string>
+    <string name="overview_wallpaper_desc">用当前范围的轨迹生成一张图：不含地图底图，也不含地名。</string>
+    <string name="overview_wallpaper_style_deep">深色</string>
+    <string name="overview_wallpaper_style_paper">浅色</string>
+    <string name="overview_wallpaper_save">保存到相册</string>
+    <string name="overview_wallpaper_share">分享</string>
+    <string name="overview_wallpaper_working">正在生成…</string>
+    <string name="overview_wallpaper_saved">已保存到相册</string>
+    <string name="overview_wallpaper_failed">生成失败：%1$s</string>
+    <string name="overview_wallpaper_failed_reason">相册不可写或空间不足</string>
+    <string name="overview_wallpaper_folder">行迹</string>
+    <string name="overview_wallpaper_caption">%1$d.%2$02d – %3$d.%4$02d</string>
     <string name="stats_empty_title">这段时间还没有轨迹</string>
     <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 
