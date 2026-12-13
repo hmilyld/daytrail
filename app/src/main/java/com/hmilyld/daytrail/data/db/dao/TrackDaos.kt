@@ -52,6 +52,42 @@ interface TrackPointDao {
     @Query("SELECT * FROM track_point WHERE day_key = :dayKey ORDER BY ts ASC")
     fun observePointsOfDay(dayKey: String): Flow<List<TrackPointEntity>>
 
+    /**
+     * 一段时间内所有点的外接框。
+     *
+     * 总览的密度点云要先知道「多大一片地方」才能决定格子多大，
+     * 所以这一步和聚合分成两条查询。没有点时 MIN/MAX 都是 NULL，用可空字段接。
+     */
+    @Query(
+        "SELECT MIN(latitude) AS minLatitude, MAX(latitude) AS maxLatitude, " +
+            "MIN(longitude) AS minLongitude, MAX(longitude) AS maxLongitude, " +
+            "COUNT(*) AS count " +
+            "FROM track_point WHERE ts >= :fromMs AND ts < :toMs",
+    )
+    suspend fun boundsBetween(
+        fromMs: Long,
+        toMs: Long,
+    ): PointBoundsRow
+
+    /**
+     * 按固定步长把点聚成格子。
+     *
+     * `ROUND` 会用到浮点运算，走不了索引；范围过滤仍然靠 `ts` 索引，
+     * 所以全量的代价是一次覆盖该范围的全表扫。这是可以接受的：
+     * 结果只有几千行，而位图渲染本身也要这个数量级。
+     */
+    @Query(
+        "SELECT CAST(ROUND(latitude / :latStep) AS INTEGER) AS rowIndex, " +
+            "CAST(ROUND(longitude / :lonStep) AS INTEGER) AS colIndex, COUNT(*) AS count " +
+            "FROM track_point WHERE ts >= :fromMs AND ts < :toMs GROUP BY rowIndex, colIndex",
+    )
+    suspend fun densityBetween(
+        fromMs: Long,
+        toMs: Long,
+        latStep: Double,
+        lonStep: Double,
+    ): List<DensityCellRow>
+
     /** 观察某天的点数变化，用于今日页实时刷新。 */
     @Query("SELECT COUNT(*) FROM track_point WHERE day_key = :dayKey")
     fun observePointCount(dayKey: String): Flow<Int>
@@ -212,6 +248,27 @@ data class PointSampleRow(
     val longitude: Double,
     @ColumnInfo(name = "accuracy_m")
     val accuracyMeters: Float,
+)
+
+/**
+ * 一段时间的内外接框。没有点时四个极值是 NULL，[count] 为 0。
+ *
+ * 可空是 SQLite 的原始语义：`MIN()` 在空集合上返回 NULL，不是 0。
+ * 声明成非空会被 Room 直接判成「列不存在于结果集」之外的第二类错误。
+ */
+data class PointBoundsRow(
+    val minLatitude: Double?,
+    val maxLatitude: Double?,
+    val minLongitude: Double?,
+    val maxLongitude: Double?,
+    val count: Int,
+)
+
+/** 聚合后的一个格子：行列号与点数。 */
+data class DensityCellRow(
+    val rowIndex: Int,
+    val colIndex: Int,
+    val count: Int,
 )
 
 /** 地点 + 去过的天数。地点页列表用。 */

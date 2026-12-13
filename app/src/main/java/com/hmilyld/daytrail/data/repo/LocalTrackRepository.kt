@@ -23,7 +23,10 @@ import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityPlan
 import com.hmilyld.daytrail.domain.GapDetector
+import com.hmilyld.daytrail.domain.GeoBounds
+import com.hmilyld.daytrail.domain.GridCellCount
 import com.hmilyld.daytrail.domain.PlaceMerge
 import com.hmilyld.daytrail.domain.PlaceResolver
 import com.hmilyld.daytrail.domain.RouteOverride
@@ -246,6 +249,33 @@ class LocalTrackRepository(
                     ),
             )
         }
+
+    override suspend fun pointBounds(
+        from: DayKey,
+        to: DayKey,
+    ): GeoBounds? {
+        val row = pointDao.boundsBetween(DayKeys.startOfDay(from), DayKeys.startOfNextDay(to))
+        if (row.count <= 0) return null
+        return GeoBounds(
+            minLatitude = row.minLatitude ?: return null,
+            maxLatitude = row.maxLatitude ?: return null,
+            minLongitude = row.minLongitude ?: return null,
+            maxLongitude = row.maxLongitude ?: return null,
+        )
+    }
+
+    override suspend fun densityCells(
+        from: DayKey,
+        to: DayKey,
+        plan: DensityPlan,
+    ): List<GridCellCount> =
+        pointDao
+            .densityBetween(
+                fromMs = DayKeys.startOfDay(from),
+                toMs = DayKeys.startOfNextDay(to),
+                latStep = plan.latStep,
+                lonStep = plan.lonStep,
+            ).map { GridCellCount(row = it.rowIndex, col = it.colIndex, count = it.count) }
 
     override fun observePlaceVisits(
         placeId: Long,

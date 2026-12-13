@@ -1,9 +1,11 @@
 package com.hmilyld.daytrail.ui.screens.overview
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,23 +14,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +57,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.amap.api.maps.AMap
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DateLabels
@@ -72,6 +86,11 @@ import com.hmilyld.daytrail.ui.components.MetricRow
 import com.hmilyld.daytrail.ui.components.RingChart
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TrailingChevron
+import com.hmilyld.daytrail.ui.components.map.AmapView
+import com.hmilyld.daytrail.ui.components.map.DensityOverlay
+import com.hmilyld.daytrail.ui.components.map.MapControlButton
+import com.hmilyld.daytrail.ui.components.map.MapUnavailablePlaceholder
+import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
@@ -102,6 +121,7 @@ fun OverviewScreen(
         onSelectRange = viewModel::selectRange,
         onOpenPlace = onOpenPlace,
         onOpenPlaces = onOpenPlaces,
+        onImmersiveChange = container.chrome::setImmersive,
         modifier = modifier,
     )
 }
@@ -112,31 +132,153 @@ private fun OverviewContent(
     onSelectRange: (OverviewRange) -> Unit,
     onOpenPlace: (Long) -> Unit,
     onOpenPlaces: () -> Unit,
+    onImmersiveChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        OverviewHeader(state = state, onSelectRange = onSelectRange)
-        Box(
-            modifier = Modifier.fillMaxSize().weight(1f),
-            contentAlignment = Alignment.TopCenter,
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    // 全屏时要先退出全屏，而不是直接退出页面。
+    BackHandler(enabled = expanded) { expanded = false }
+
+    // 外壳（底部导航 / 导航边栏）跟着一起收起来；离开时必须复位，
+    // 否则回到别的页面导航栏会一直消失（AGENTS.md 6.8.1）。
+    DisposableEffect(expanded) {
+        onImmersiveChange(expanded)
+        onDispose { onImmersiveChange(false) }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val mapHeight = (maxHeight * MAP_HEIGHT_FRACTION).coerceIn(MAP_MIN_HEIGHT, MAP_MAX_HEIGHT)
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (!expanded) {
+                OverviewHeader(state = state, onSelectRange = onSelectRange)
+            }
+
+            OverviewMapCard(
+                state = state,
+                expanded = expanded,
+                onToggleFullscreen = { expanded = !expanded },
+                modifier =
+                    if (expanded) {
+                        Modifier.fillMaxWidth().weight(1f)
+                    } else {
+                        Modifier
+                            .padding(horizontal = TrailSpacing.gutter)
+                            .fillMaxWidth()
+                            .height(mapHeight)
+                            .clip(MaterialTheme.shapes.medium)
+                    },
+            )
+
+            if (!expanded) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    when {
+                        // 首帧要读原始点算时段分布，空等不如给个进度，与历史页一致。
+                        state.loading ->
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        !state.hasAnyRecord ->
+                            EmptyState(
+                                icon = Icons.Outlined.Public,
+                                title = stringResource(R.string.overview_empty_title),
+                                body = stringResource(R.string.overview_empty_body),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        else ->
+                            OverviewList(
+                                state = state,
+                                onOpenPlace = onOpenPlace,
+                                onOpenPlaces = onOpenPlaces,
+                            )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 地图卡：密度点云 + 范围数字。
+ *
+ * 左下角那颗胶囊是「图层自解释」：用户一眼能看到当前范围是多少公里、多少天，
+ * 不用往上滚去读卡片。右上角是全屏——一生视图最常被放大的地方。
+ */
+@Composable
+private fun OverviewMapCard(
+    state: OverviewUiState,
+    expanded: Boolean,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val mapAvailable = rememberAmapAvailable()
+    var amap by remember { mutableStateOf<AMap?>(null) }
+    val summary = state.trend
+
+    Box(modifier = modifier) {
+        if (mapAvailable) {
+            AmapView(
+                modifier = Modifier.fillMaxSize(),
+                onMapCreated = { map -> amap = map },
+            )
+            DensityOverlay(amap = amap, view = state.density, fitKey = state.selection)
+        } else {
+            MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .then(if (expanded) Modifier.statusBarsPadding() else Modifier)
+                    .padding(TrailSpacing.sm),
         ) {
-            when {
-                // 首帧要读原始点算时段分布，空等不如给个进度，与历史页保持一致。
-                state.loading ->
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                !state.hasAnyRecord ->
-                    EmptyState(
-                        icon = Icons.Outlined.Public,
-                        title = stringResource(R.string.overview_empty_title),
-                        body = stringResource(R.string.overview_empty_body),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                else ->
-                    OverviewList(
-                        state = state,
-                        onOpenPlace = onOpenPlace,
-                        onOpenPlaces = onOpenPlaces,
-                    )
+            MapControlButton(
+                icon =
+                    if (expanded) {
+                        Icons.Outlined.FullscreenExit
+                    } else {
+                        Icons.Outlined.Fullscreen
+                    },
+                contentDescription =
+                    stringResource(
+                        if (expanded) {
+                            R.string.map_exit_fullscreen
+                        } else {
+                            R.string.map_fullscreen
+                        },
+                    ),
+                onClick = onToggleFullscreen,
+            )
+        }
+
+        if (summary != null && summary.activeDays > 0) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .then(if (expanded) Modifier.navigationBarsPadding() else Modifier)
+                        .padding(TrailSpacing.sm),
+            ) {
+                Text(
+                    text =
+                        stringResource(
+                            R.string.overview_map_summary,
+                            DistanceFormat.kilometers(summary.totalMeters),
+                            summary.activeDays,
+                        ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier =
+                        Modifier.padding(
+                            horizontal = TrailSpacing.sm,
+                            vertical = TrailSpacing.xs,
+                        ),
+                )
             }
         }
     }
@@ -829,6 +971,12 @@ private fun CardHeader(
  * 具体折算交给 `OverviewRanges.resolve`，它还会补上年、季度与全部。
  */
 private val RECENT_PRESETS = listOf(7, 30, 90)
+
+/** 地图卡占可视高度的比例，与今日页同一档（AGENTS.md 6.8）。 */
+private const val MAP_HEIGHT_FRACTION = 0.42f
+
+private val MAP_MIN_HEIGHT = 200.dp
+private val MAP_MAX_HEIGHT = 360.dp
 
 @Preview(showBackground = true, name = "总览 - 有数据")
 @Composable

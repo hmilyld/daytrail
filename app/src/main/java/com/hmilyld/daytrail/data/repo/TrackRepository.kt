@@ -8,6 +8,9 @@ import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityPlan
+import com.hmilyld.daytrail.domain.GeoBounds
+import com.hmilyld.daytrail.domain.GridCellCount
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -124,6 +127,29 @@ interface TrackRepository {
         from: DayKey,
         to: DayKey,
     ): List<DatedTrackPointSample>
+
+    /**
+     * 区间内采样点的外接框。没有点时返回 null。
+     *
+     * 总览的密度点云靠它决定格子多大：同一片地方在「城市」尺度下用 140 米，
+     * 缩到全国时会自动放大到几公里。
+     */
+    suspend fun pointBounds(
+        from: DayKey,
+        to: DayKey,
+    ): GeoBounds?
+
+    /**
+     * 区间内按 [plan] 的步长聚合出的格子。
+     *
+     * 聚合在 SQL 里做：一天的原始点有几百个，十年的点有几十万，
+     * 把它们全部读进内存再分组既慢又占内存，而界面只需要「哪一格有几个点」。
+     */
+    suspend fun densityCells(
+        from: DayKey,
+        to: DayKey,
+        plan: DensityPlan,
+    ): List<GridCellCount>
 
     /**
      * 某个地点的到访记录，按时间倒序，最多 [limit] 条。

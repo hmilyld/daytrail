@@ -12,6 +12,9 @@ import com.hmilyld.daytrail.data.repo.toSample
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityPlan
+import com.hmilyld.daytrail.domain.GeoBounds
+import com.hmilyld.daytrail.domain.GridCellCount
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -327,6 +330,17 @@ class TrackImporterTest {
             from: DayKey,
             to: DayKey,
         ): List<DatedTrackPointSample> = error("not used")
+
+        override suspend fun pointBounds(
+            from: DayKey,
+            to: DayKey,
+        ): GeoBounds? = null
+
+        override suspend fun densityCells(
+            from: DayKey,
+            to: DayKey,
+            plan: DensityPlan,
+        ): List<GridCellCount> = emptyList()
 
         override fun observePlaceVisits(
             placeId: Long,

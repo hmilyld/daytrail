@@ -309,6 +309,7 @@
     <string name="overview_axis_year">%1$d年</string>
     <string name="overview_empty_title">还没有轨迹</string>
     <string name="overview_empty_body">记录几天之后，这里会有年轮、里程趋势，以及这些年走过的地方。</string>
+    <string name="overview_map_summary">%1$s 公里 · %2$d 天</string>
     <string name="stats_empty_title">这段时间还没有轨迹</string>
     <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
 

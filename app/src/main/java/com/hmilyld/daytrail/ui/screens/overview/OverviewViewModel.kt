@@ -10,7 +10,9 @@ import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.ActivityHours
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityView
 import com.hmilyld.daytrail.domain.HourBucket
+import com.hmilyld.daytrail.domain.LifetimeDensity
 import com.hmilyld.daytrail.domain.LifetimeRings
 import com.hmilyld.daytrail.domain.OverviewRange
 import com.hmilyld.daytrail.domain.OverviewRanges
@@ -52,6 +54,8 @@ data class OverviewUiState(
     val hasAnyRecord: Boolean = false,
     /** 范围选择器里可选的年份，最新在前。 */
     val years: List<Int> = emptyList(),
+    /** 密度点云；这段时间一个点都没有时为 null。 */
+    val density: DensityView? = null,
 )
 
 /**
@@ -123,7 +127,20 @@ class OverviewViewModel(
             topPlaces = ranking,
             hasAnyRecord = trend.activeDays > 0,
             years = years,
+            density = loadDensity(range),
         )
+    }
+
+    /**
+     * 密度点云分两步：先拿外接框决定格子多大，再按这个步长聚合。
+     *
+     * 两步都是 SQL 聚合，返回的只是几千行格子，不会把原始点拉进内存。
+     */
+    private suspend fun loadDensity(range: StatsRange): DensityView? {
+        val bounds = repository.pointBounds(range.start, range.end) ?: return null
+        val plan = LifetimeDensity.plan(bounds)
+        val cells = repository.densityCells(range.start, range.end, plan)
+        return LifetimeDensity.view(cells, plan)
     }
 
     private suspend fun loadSamples(range: StatsRange): List<DatedTrackPointSample> =
