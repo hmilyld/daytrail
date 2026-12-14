@@ -2,9 +2,6 @@ package com.hmilyld.daytrail.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -226,27 +223,18 @@ private fun NavHost(
         // 顶层 Tab 之间如果保留淡入淡出，地图页退出时即使有 TextureView 也仍有残影，
         // 而且底部导航切换加动画本身就是反模式。
         transitionSpec = {
-            if (isTopLevelSwitch(backStack)) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                // 详情页从右侧整屏滑入；下面那页不动、也不淡出。
-                // 淡出会让滑入的页面看起来是半透明的（4.9 的同一类问题）。
-                slideInHorizontally(
-                    animationSpec = tween(TRANSITION_DURATION_MS),
-                    initialOffsetX = { fullWidth -> fullWidth },
-                ) togetherWith ExitTransition.None
-            }
+            // 页面切换一律不做动画。
+            //
+            // 曾经用「滑入 + 淡出」：手指下滑到一半时两页各露一半，用户看到的是
+            // 「文字叠在一起」；淡出还会让滑入的页面看着是半透明的。顶部导航本来
+            // 就没有动画（4.9），详情页也用同一套最省事、最不会看错。
+            EnterTransition.None togetherWith ExitTransition.None
         },
         popTransitionSpec = {
-            EnterTransition.None togetherWith
-                slideOutHorizontally(
-                    animationSpec = tween(TRANSITION_DURATION_MS),
-                    targetOffsetX = { fullWidth -> fullWidth },
-                )
+            EnterTransition.None togetherWith ExitTransition.None
         },
         predictivePopTransitionSpec = {
-            // 手势回退不做预览动画：原来的「淡入 + 半屏位移」在手指拖到一半时
-            // 会让页面看起来是半透明的半退出状态，松手取消后还闪一下。
+            // 手势回退也不做预览：半退出状态下的两页叠加认人以为界面坏了。
             EnterTransition.None togetherWith ExitTransition.None
         },
         entryProvider =
@@ -398,17 +386,6 @@ private fun NavHost(
             },
     )
 }
-
-/** 详情页转场时长。200ms 是 Material 推荐的短距离转场上限。 */
-private const val TRANSITION_DURATION_MS = 200
-
-/**
- * 判断本次转场是否为顶层 Tab 之间的切换。
- *
- * 顶层 Tab 的切换由 [navigateTopLevel] 完成，它保证栈长度始终为 1。
- * 进入详情页时栈长度为 2，因此用目标栈长度即可区分。
- */
-private fun isTopLevelSwitch(backStack: NavBackStack<NavKey>): Boolean = backStack.size <= 1
 
 /**
  * 切换顶层目的地：原地替换栈底，不堆叠返回栈。

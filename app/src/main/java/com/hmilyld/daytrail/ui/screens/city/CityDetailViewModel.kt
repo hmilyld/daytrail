@@ -9,9 +9,13 @@ import com.hmilyld.daytrail.domain.CityTotals
 import com.hmilyld.daytrail.domain.CityUnit
 import com.hmilyld.daytrail.domain.CityVisitDay
 import com.hmilyld.daytrail.domain.CityVisits
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 
 /** 城市详情：单位是地级市全域。 */
@@ -33,33 +37,57 @@ data class CityDetailUiState(
  *
  * 与列表的口径不同：这里的数字是**地市全域**（含下辖县），一天在两个区县
  * 都有停留时只算一天——`observeCityTotals` 用 `COUNT(DISTINCT day_key)` 保证这一点。
+ *
+ * **参数走 [load]，不放进构造函数**：`NavDisplay` 里 `viewModel()` 的容器是宿主
+ * Activity、默认 key 是类名，构造函数里的参数只对第一次打开生效，之后点任何城市
+ * 都会复用第一个实例（见 AGENTS 4.9.1）。`DayDetailScreen` 用的是同一套写法。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CityDetailViewModel(
-    repository: TrackRepository,
-    cityCode: String,
-    private val fallbackName: String,
+    private val repository: TrackRepository,
 ) : ViewModel() {
+    private val target = MutableStateFlow<Target?>(null)
+
     val uiState: StateFlow<CityDetailUiState> =
-        combine(
-            repository.observeCityTotals(cityCode),
-            repository.observeCityUnitsOf(cityCode),
-            repository.observeCityPlaces(cityCode),
-            repository.observeCityVisits(cityCode, RECENT_VISITS),
-        ) { totals, units, places, visits ->
-            CityDetailUiState(
-                loading = false,
-                cityName = units.firstOrNull()?.cityName?.ifBlank { fallbackName } ?: fallbackName,
-                provinceName = units.firstOrNull()?.provinceName.orEmpty(),
-                totals = totals,
-                units = units,
-                places = places,
-                visits = CityVisits.byDay(visits),
+        target
+            .filterNotNull()
+            .flatMapLatest { current ->
+                combine(
+                    repository.observeCityTotals(current.code),
+                    repository.observeCityUnitsOf(current.code),
+                    repository.observeCityPlaces(current.code),
+                    repository.observeCityVisits(current.code, RECENT_VISITS),
+                ) { totals, units, places, visits ->
+                    CityDetailUiState(
+                        loading = false,
+                        cityName =
+                            units.firstOrNull()?.cityName?.ifBlank { current.name }
+                                ?: current.name,
+                        provinceName = units.firstOrNull()?.provinceName.orEmpty(),
+                        totals = totals,
+                        units = units,
+                        places = places,
+                        visits = CityVisits.byDay(visits),
+                    )
+                }
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = CityDetailUiState(),
             )
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = CityDetailUiState(),
-        )
+
+    fun load(
+        cityCode: String,
+        cityName: String,
+    ) {
+        if (target.value?.code == cityCode) return
+        target.value = Target(cityCode, cityName)
+    }
+
+    private data class Target(
+        val code: String,
+        val name: String,
+    )
 
     private companion object {
         const val RECENT_VISITS = 20

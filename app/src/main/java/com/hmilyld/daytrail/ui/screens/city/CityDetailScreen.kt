@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,14 +38,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.amap.api.maps.AMap
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.domain.CityUnit
 import com.hmilyld.daytrail.domain.CityVisitDay
+import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.MapBadge
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.map.AmapView
@@ -73,19 +73,11 @@ fun CityDetailScreen(
     onOpenDay: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewModel: CityDetailViewModel =
-        viewModel(
-            // 必须带 key：NavDisplay 里的 ViewModel 归宿主 Activity 管，
-            // 不带 key 的话 class 就是 key —— 打开第二个城市会复用第一个的实例。
-            key = "city-$cityCode",
-            factory =
-                viewModelFactory {
-                    initializer {
-                        CityDetailViewModel(container.trackRepository, cityCode, cityName)
-                    }
-                },
-        )
+    val viewModel: CityDetailViewModel = viewModel(factory = appViewModelFactory(container))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // 参数变化时重新加载；ViewModel 本身是共享的（见 4.9.1 的说明）。
+    LaunchedEffect(cityCode) { viewModel.load(cityCode, cityName) }
 
     CityDetailContent(
         state = state,
