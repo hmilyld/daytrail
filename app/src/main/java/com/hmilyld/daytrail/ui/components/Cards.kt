@@ -36,11 +36,16 @@ import com.hmilyld.daytrail.ui.theme.TrailType
  * 这是全应用唯一的分组容器：标题 + 可选右侧动作 + 内容。
  * 不用阴影：`surfaceContainerLow` 与页面底色已经拉开一档，
  * 再叠阴影会让长列表看起来发灰。
+ *
+ * [note] 是标题右侧的口径说明（「按累计停留」「每年一圈」）。放在这里而不是
+ * 每页各写一个 `CardHeader`：同一个应用里出现过两套卡头（一套带 note 的
+ * 自绘、一套用本组件的 title），于是同一页里字号与基线都对不齐。
  */
 @Composable
 fun SectionCard(
     modifier: Modifier = Modifier,
     title: String? = null,
+    note: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -65,9 +70,19 @@ fun SectionCard(
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
+                    if (note != null) {
+                        Text(
+                            text = note,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (actionLabel != null && onAction != null) {
                         TextButton(onClick = onAction) {
-                            Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = actionLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                     }
                 }

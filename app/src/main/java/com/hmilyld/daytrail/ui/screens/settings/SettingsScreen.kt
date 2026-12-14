@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Storage
@@ -105,6 +106,7 @@ fun SettingsScreen(
     onOpenDiagnostics: () -> Unit,
     onOpenPush: () -> Unit,
     onOpenAutoBackup: () -> Unit,
+    onOpenPlaces: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SettingsViewModel = viewModel(factory = appViewModelFactory(container))
@@ -320,6 +322,7 @@ fun SettingsScreen(
         onOpenPermissions = onOpenPermissions,
         onOpenDiagnostics = onOpenDiagnostics,
         onOpenPush = onOpenPush,
+        onOpenPlaces = onOpenPlaces,
         onOpenLocationSettings = { Permissions.openAppSettings(context) },
         onOpenNotificationSettings = { Permissions.openNotificationSettings(context) },
         onOpenBatterySettings = { Permissions.openBatteryOptimizationSettings(context) },
@@ -613,6 +616,7 @@ private fun SettingsContent(
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenPush: () -> Unit,
+    onOpenPlaces: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -677,6 +681,15 @@ private fun SettingsContent(
                         PermissionHealthSummary(
                             onOpen = onOpenPermissions,
                             modifier = Modifier.padding(TrailSpacing.sm),
+                        )
+                        // 地点不再是底部导航的一级入口：浏览面收进了总览，
+                        // 但改名 / 合并 / 标「家」「公司」这些配置动作必须留一个
+                        // 随时找得到的入口，否则就会回到「用户从不命名地点」。
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Place,
+                            title = stringResource(R.string.places_title),
+                            subtitle = stringResource(R.string.mine_places_desc),
+                            onClick = onOpenPlaces,
                         )
                     }
                 }
@@ -968,6 +981,7 @@ private fun SettingsLightPreview() {
             onOpenPermissions = {},
             onOpenDiagnostics = {},
             onOpenPush = {},
+            onOpenPlaces = {},
             onOpenLocationSettings = {},
             onOpenNotificationSettings = {},
             onOpenBatterySettings = {},
@@ -996,6 +1010,7 @@ private fun SettingsDarkPreview() {
             onOpenPermissions = {},
             onOpenDiagnostics = {},
             onOpenPush = {},
+            onOpenPlaces = {},
             onOpenLocationSettings = {},
             onOpenNotificationSettings = {},
             onOpenBatterySettings = {},

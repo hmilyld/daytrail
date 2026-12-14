@@ -35,7 +35,7 @@ TZ = timezone(timedelta(hours=8))
 
 # 夹具对应的 Room schema 版本。与 app/schemas/<version>.json 对齐：
 # 改了 schema 就要同时改这里、SCHEMA/INDEXES、以及 manifest.dbVersion。
-DB_VERSION = 7
+DB_VERSION = 8
 
 # 这份夹具的「App 版本」，只用于展示，不参与闸门判断。
 APP_VERSION_NAME = "0.13.0"
@@ -66,7 +66,9 @@ SCHEMA = [
         `longitude` REAL NOT NULL, `radius_m` REAL NOT NULL, `label` TEXT,
         `label_source` TEXT NOT NULL, `first_seen_ms` INTEGER NOT NULL,
         `last_seen_ms` INTEGER NOT NULL, `suppressed` INTEGER NOT NULL,
-        `place_role` TEXT NOT NULL)""",
+        `place_role` TEXT NOT NULL,
+        `province_code` TEXT, `province_name` TEXT, `city_code` TEXT, `city_name` TEXT,
+        `county_code` TEXT, `county_name` TEXT)""",
     """CREATE TABLE IF NOT EXISTS route_override (
         `day_key` TEXT NOT NULL, `start_ts` INTEGER NOT NULL, `end_ts` INTEGER NOT NULL,
         `points` TEXT NOT NULL, `distance_m` REAL NOT NULL, `created_at` INTEGER NOT NULL,
@@ -79,7 +81,7 @@ SCHEMA = [
         `updated_at` INTEGER NOT NULL, PRIMARY KEY(`day_key`))""",
 ]
 
-# 与 app/schemas/7.json 里的索引一一对应。夹具不带索引也能被 web 查，
+# 与 app/schemas/8.json 里的索引一一对应。夹具不带索引也能被 web 查，
 # 但带上才是一份「和真备份同构」的样本。
 INDEXES = [
     "CREATE INDEX IF NOT EXISTS index_track_point_day_key_ts ON track_point (day_key, ts)",

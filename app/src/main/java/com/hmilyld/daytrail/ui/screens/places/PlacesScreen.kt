@@ -87,9 +87,8 @@ fun PlacesScreen(
     container: AppContainer,
     onOpenPlace: (Long) -> Unit,
     onAddPlace: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 一级入口进入时为 null：没有「上一页」可回。 */
-    onBack: (() -> Unit)? = null,
 ) {
     val viewModel: PlacesViewModel = viewModel(factory = appViewModelFactory(container))
     val places by viewModel.places.collectAsStateWithLifecycle()
@@ -97,7 +96,8 @@ fun PlacesScreen(
     val naming by viewModel.naming.collectAsStateWithLifecycle()
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
 
-    val unnamedCount = places.count { it.place.label.isNullOrBlank() }
+    val needsBackfillCount =
+        places.count { it.place.label.isNullOrBlank() || it.place.countyCode == null }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showExportDialog by rememberSaveable { mutableStateOf(false) }
@@ -180,18 +180,19 @@ fun PlacesScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.places_title)) },
                 navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back),
-                            )
-                        }
+                    // 地点已不是底部导航的一级入口（总览 / 我的都会 push 进来），
+                    // 始终要有可见的返回箭头，不能只依赖系统返回手势。
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
-                    // 只在还有未命名地点时出现：没有可补的就别占位
-                    if (unnamedCount > 0) {
+                    // 名字或行政区归属缺任意一项就出现：只判「未命名」会让
+                    // 已命名但没有区县的老地点永远补不上归属（城市列表因此恒为 0）。
+                    if (needsBackfillCount > 0) {
                         TextButton(
                             onClick = { viewModel.backfillNames() },
                             enabled = !naming && viewModel.canBackfill,
@@ -203,7 +204,7 @@ fun PlacesScreen(
                     Box {
                         IconButton(
                             onClick = {
-                                if (unnamedCount >
+                                if (needsBackfillCount >
                                     0
                                 ) {
                                     showOverflow = true
@@ -215,7 +216,7 @@ fun PlacesScreen(
                         ) {
                             Icon(
                                 imageVector =
-                                    if (unnamedCount > 0) {
+                                    if (needsBackfillCount > 0) {
                                         Icons.Outlined.MoreVert
                                     } else {
                                         Icons.Outlined.FileDownload
@@ -281,7 +282,7 @@ fun PlacesScreen(
                     ) {
                         // 没配 Web Key 时按钮是灰的，必须在页面上看得见原因，
                         // 否则用户只会以为「补全名称」坏了。文案与「补全路线」的 Key 检查对齐。
-                        if (unnamedCount > 0 && !viewModel.canBackfill) {
+                        if (needsBackfillCount > 0 && !viewModel.canBackfill) {
                             item(key = "naming_no_key_hint") {
                                 Card(
                                     colors =

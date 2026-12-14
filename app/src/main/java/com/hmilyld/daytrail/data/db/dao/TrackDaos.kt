@@ -52,6 +52,42 @@ interface TrackPointDao {
     @Query("SELECT * FROM track_point WHERE day_key = :dayKey ORDER BY ts ASC")
     fun observePointsOfDay(dayKey: String): Flow<List<TrackPointEntity>>
 
+    /**
+     * 一段时间内所有点的外接框。
+     *
+     * 总览的密度点云要先知道「多大一片地方」才能决定格子多大，
+     * 所以这一步和聚合分成两条查询。没有点时 MIN/MAX 都是 NULL，用可空字段接。
+     */
+    @Query(
+        "SELECT MIN(latitude) AS minLatitude, MAX(latitude) AS maxLatitude, " +
+            "MIN(longitude) AS minLongitude, MAX(longitude) AS maxLongitude, " +
+            "COUNT(*) AS count " +
+            "FROM track_point WHERE ts >= :fromMs AND ts < :toMs",
+    )
+    suspend fun boundsBetween(
+        fromMs: Long,
+        toMs: Long,
+    ): PointBoundsRow
+
+    /**
+     * 按固定步长把点聚成格子。
+     *
+     * `ROUND` 会用到浮点运算，走不了索引；范围过滤仍然靠 `ts` 索引，
+     * 所以全量的代价是一次覆盖该范围的全表扫。这是可以接受的：
+     * 结果只有几千行，而位图渲染本身也要这个数量级。
+     */
+    @Query(
+        "SELECT CAST(ROUND(latitude / :latStep) AS INTEGER) AS rowIndex, " +
+            "CAST(ROUND(longitude / :lonStep) AS INTEGER) AS colIndex, COUNT(*) AS count " +
+            "FROM track_point WHERE ts >= :fromMs AND ts < :toMs GROUP BY rowIndex, colIndex",
+    )
+    suspend fun densityBetween(
+        fromMs: Long,
+        toMs: Long,
+        latStep: Double,
+        lonStep: Double,
+    ): List<DensityCellRow>
+
     /** 观察某天的点数变化，用于今日页实时刷新。 */
     @Query("SELECT COUNT(*) FROM track_point WHERE day_key = :dayKey")
     fun observePointCount(dayKey: String): Flow<Int>
@@ -214,6 +250,57 @@ data class PointSampleRow(
     val accuracyMeters: Float,
 )
 
+/**
+ * 一段时间的内外接框。没有点时四个极值是 NULL，[count] 为 0。
+ *
+ * 可空是 SQLite 的原始语义：`MIN()` 在空集合上返回 NULL，不是 0。
+ * 声明成非空会被 Room 直接判成「列不存在于结果集」之外的第二类错误。
+ */
+data class PointBoundsRow(
+    val minLatitude: Double?,
+    val maxLatitude: Double?,
+    val minLongitude: Double?,
+    val maxLongitude: Double?,
+    val count: Int,
+)
+
+/** 聚合后的一个格子：行列号与点数。 */
+data class DensityCellRow(
+    val rowIndex: Int,
+    val colIndex: Int,
+    val count: Int,
+)
+
+/** 一个县和它的到访统计。 */
+data class CityUnitRow(
+    val unitCode: String,
+    /** 只有县级单位有；市辖区归到地级市时为 null。 */
+    val countyName: String?,
+    val provinceCode: String?,
+    val provinceName: String?,
+    val cityCode: String?,
+    val cityName: String?,
+    val visitDays: Int,
+    val stayCount: Int,
+    val lastMs: Long,
+)
+
+/** 一个地级市的全域汇总。[lastMs] 在没有任何停顿时为 null。 */
+data class CityTotalsRow(
+    val visitDays: Int,
+    val stayCount: Int,
+    val lastMs: Long?,
+)
+
+/** 城市详情里的一条到访。 */
+data class CityVisitRow(
+    val dayKey: String,
+    val startMs: Long,
+    val endMs: Long,
+    val countyName: String?,
+    val cityName: String?,
+)
+
 /** 地点 + 去过的天数。地点页列表用。 */
 data class PlaceSummary(
     @Embedded val place: PlaceEntity,
@@ -305,9 +392,58 @@ interface PlaceDao {
         source: String,
     )
 
-    /** 未命名且未被删除的地点，供「补全名称」使用。 */
-    @Query("SELECT * FROM place WHERE suppressed = 0 AND (label IS NULL OR label = '')")
-    suspend fun unnamed(): List<PlaceEntity>
+    /**
+     * 合并时把源地点的归属搬到目标：**无条件写**，调用方自己判断目标是否为空。
+     *
+     * 与 [setRegionIfEmpty] 分开：自动补县不能覆盖已有归属，而合并不搬就会让
+     * 某个县从统计里消失——而且很难复现。
+     */
+    @Query(
+        "UPDATE place SET province_code = :provinceCode, province_name = :provinceName, " +
+            "city_code = :cityCode, city_name = :cityName, " +
+            "county_code = :countyCode, county_name = :countyName WHERE id = :id",
+    )
+    suspend fun setRegion(
+        id: Long,
+        provinceCode: String?,
+        provinceName: String?,
+        cityCode: String?,
+        cityName: String?,
+        countyCode: String?,
+        countyName: String?,
+    )
+
+    /**
+     * 自动补县。只写还没有归属的行：已经补过一次、或用户手动改过归属的地点，
+     * 不会被下一次请求改写。
+     */
+    @Query(
+        "UPDATE place SET province_code = :provinceCode, province_name = :provinceName, " +
+            "city_code = :cityCode, city_name = :cityName, " +
+            "county_code = :countyCode, county_name = :countyName " +
+            "WHERE id = :id AND county_code IS NULL",
+    )
+    suspend fun setRegionIfEmpty(
+        id: Long,
+        provinceCode: String?,
+        provinceName: String?,
+        cityCode: String?,
+        cityName: String?,
+        countyCode: String?,
+        countyName: String?,
+    )
+
+    /**
+     * 需要补名字或补归属的地点。
+     *
+     * **不能只查 `label IS NULL`**：v8 之前创建的地点都已经有名字，
+     * 只查未命名的会让老用户的县列表永远是空的，看起来就是功能没做。
+     */
+    @Query(
+        "SELECT * FROM place WHERE suppressed = 0 " +
+            "AND (label IS NULL OR label = '' OR county_code IS NULL)",
+    )
+    suspend fun needsBackfill(): List<PlaceEntity>
 
     /** 「删除」只是隐藏：行留着参与匹配，见 [PlaceEntity.suppressed]。 */
     @Query("UPDATE place SET suppressed = 1 WHERE id = :id")
@@ -337,6 +473,90 @@ interface PlaceDao {
 
     @Query("SELECT COUNT(*) FROM place")
     suspend fun count(): Int
+
+    /**
+     * 去过的城市：按「到访单位」聚合停留段。
+     *
+     * 单位 = 县 / 县级市 / 旗 / 林区 / 特区本身，否则是它所属的地级市。
+     * 判定只用名称后缀：没有行政区划码表可查，也不引入任何边界数据。
+     *
+     * 不建派生表：十年停留记录是万级，一次查询毫秒级，而且改名 / 合并 / 删除地点
+     * 之后列表自动正确，没有第二份真相要维护。
+     *
+     * 口径：有停留段才算到访。没有县界就枚举不出「途经」，过境不计入。
+     */
+    @Query(
+        "SELECT CASE WHEN p.county_name LIKE '%市' OR p.county_name LIKE '%县' " +
+            "OR p.county_name LIKE '%旗' OR p.county_name LIKE '%林区' " +
+            "OR p.county_name LIKE '%特区' " +
+            "THEN p.county_code ELSE p.city_code END AS unitCode, " +
+            "MAX(CASE WHEN p.county_name LIKE '%市' OR p.county_name LIKE '%县' " +
+            "OR p.county_name LIKE '%旗' OR p.county_name LIKE '%林区' " +
+            "OR p.county_name LIKE '%特区' THEN p.county_name END) AS countyName, " +
+            "MAX(p.province_code) AS provinceCode, MAX(p.province_name) AS provinceName, " +
+            "MAX(p.city_code) AS cityCode, MAX(p.city_name) AS cityName, " +
+            "COUNT(DISTINCT s.day_key) AS visitDays, " +
+            "COUNT(*) AS stayCount, MAX(s.end_ts) AS lastMs " +
+            "FROM stay_segment s JOIN place p ON s.place_id = p.id " +
+            "WHERE p.suppressed = 0 AND p.city_code IS NOT NULL AND p.county_code IS NOT NULL " +
+            "GROUP BY unitCode " +
+            "ORDER BY visitDays DESC, lastMs DESC",
+    )
+    fun observeCityUnits(): Flow<List<CityUnitRow>>
+
+    /** 一个地级市范围内的到访单位，城市详情页的区县列表用。 */
+    @Query(
+        "SELECT CASE WHEN p.county_name LIKE '%市' OR p.county_name LIKE '%县' " +
+            "OR p.county_name LIKE '%旗' OR p.county_name LIKE '%林区' " +
+            "OR p.county_name LIKE '%特区' " +
+            "THEN p.county_code ELSE p.city_code END AS unitCode, " +
+            "MAX(CASE WHEN p.county_name LIKE '%市' OR p.county_name LIKE '%县' " +
+            "OR p.county_name LIKE '%旗' OR p.county_name LIKE '%林区' " +
+            "OR p.county_name LIKE '%特区' THEN p.county_name END) AS countyName, " +
+            "MAX(p.province_code) AS provinceCode, MAX(p.province_name) AS provinceName, " +
+            "MAX(p.city_code) AS cityCode, MAX(p.city_name) AS cityName, " +
+            "COUNT(DISTINCT s.day_key) AS visitDays, " +
+            "COUNT(*) AS stayCount, MAX(s.end_ts) AS lastMs " +
+            "FROM stay_segment s JOIN place p ON s.place_id = p.id " +
+            "WHERE p.suppressed = 0 AND p.city_code = :cityCode " +
+            "GROUP BY unitCode " +
+            "ORDER BY visitDays DESC, lastMs DESC",
+    )
+    fun observeCityUnitsOf(cityCode: String): Flow<List<CityUnitRow>>
+
+    /**
+     * 一个地级市的全域汇总。
+     *
+     * 不能用各区县天数相加：同一天在两个单位都有停留时会被算两次。
+     * `COUNT(DISTINCT day_key)` 才是「这个市去过多少天」。
+     */
+    @Query(
+        "SELECT COUNT(DISTINCT s.day_key) AS visitDays, COUNT(*) AS stayCount, " +
+            "MAX(s.end_ts) AS lastMs " +
+            "FROM stay_segment s JOIN place p ON s.place_id = p.id " +
+            "WHERE p.suppressed = 0 AND p.city_code = :cityCode",
+    )
+    fun observeCityTotals(cityCode: String): Flow<CityTotalsRow>
+
+    /** 一个市里的地点，用作详情页地图上的标记。 */
+    @Query(
+        "SELECT * FROM place WHERE suppressed = 0 AND city_code = :cityCode " +
+            "ORDER BY last_seen_ms DESC",
+    )
+    fun observeCityPlaces(cityCode: String): Flow<List<PlaceEntity>>
+
+    /** 一个市里最近的停留，时间倒序。 */
+    @Query(
+        "SELECT s.day_key AS dayKey, s.start_ts AS startMs, s.end_ts AS endMs, " +
+            "p.county_name AS countyName, p.city_name AS cityName " +
+            "FROM stay_segment s JOIN place p ON s.place_id = p.id " +
+            "WHERE p.suppressed = 0 AND p.city_code = :cityCode AND s.place_id IS NOT NULL " +
+            "ORDER BY s.start_ts DESC LIMIT :limit",
+    )
+    fun observeCityVisits(
+        cityCode: String,
+        limit: Int,
+    ): Flow<List<CityVisitRow>>
 
     @Query("DELETE FROM place")
     suspend fun deleteAll()

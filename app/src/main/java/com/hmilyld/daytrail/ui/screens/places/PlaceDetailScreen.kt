@@ -70,6 +70,7 @@ import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
+import com.hmilyld.daytrail.data.db.entity.PlaceEntity
 import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.domain.StaySpan
@@ -129,7 +130,17 @@ fun PlaceDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(place?.place?.label ?: stringResource(R.string.places_unnamed))
+                    Column {
+                        Text(place?.place?.label ?: stringResource(R.string.places_unnamed))
+                        val region = place?.place?.regionLabel()
+                        if (!region.isNullOrBlank()) {
+                            Text(
+                                text = region,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -682,4 +693,15 @@ private fun PlaceVisitsPreview() {
             )
         }
     }
+}
+
+/** 省 · 市 · 县，去掉重复（直辖市省市同名）。没有归属时返回 null。 */
+internal fun PlaceEntity.regionLabel(): String? {
+    val parts =
+        listOf(provinceName, cityName, countyName)
+            .filterNotNull()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

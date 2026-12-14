@@ -5,6 +5,7 @@
     <!-- 底部导航 / 导航栏 -->
     <string name="nav_today">今日</string>
     <string name="nav_history">历史</string>
+    <string name="overview_title">总览</string>
 
     <!-- 通用 -->
     <string name="action_back">返回</string>
@@ -208,7 +209,7 @@
     <string name="places_rename">重命名地点</string>
     <string name="places_never_visited">还没记录到停留</string>
     <string name="places_last_seen">最近 %1$d月%2$d日</string>
-    <string name="places_autoname">补全名称</string>
+    <string name="places_autoname">补全名称与归属</string>
     <string name="places_autoname_running">补全中…</string>
     <string name="places_autoname_done">已补全 %1$d 个地点</string>
     <string name="places_autoname_failed">没能补全：这些位置查不到名字，或网络暂时不可用</string>
@@ -252,12 +253,7 @@
     <string name="place_visits_row_desc">%1$s，%2$s，停留 %3$s</string>
     <string name="place_visits_open">打开单日详情</string>
 
-    <!-- 统计 -->
-    <string name="stats_title">统计</string>
-    <string name="stats_period_7">近 7 天</string>
-    <string name="stats_period_30">近 30 天</string>
-    <string name="stats_period_90">近 90 天</string>
-    <string name="stats_range_label">近 %1$d 天 · 截至 %2$s</string>
+    <!-- 总览 -->
     <string name="stats_days_recorded">共 %1$d 天有轨迹</string>
     <string name="stats_daily_average">日均 %1$s km</string>
     <string name="stats_meta">%1$s · %2$s</string>
@@ -266,13 +262,9 @@
     <string name="stats_compare_same">与上一个 %1$d 天基本持平</string>
     <string name="stats_compare_none">上一个 %1$d 天无轨迹</string>
     <string name="stats_compare_no_distance">上一个 %1$d 天没有里程</string>
-    <string name="stats_trend_title">里程趋势</string>
-    <string name="stats_trend_note_week">按周合计</string>
     <string name="stats_trend_missing_day">灰柱 = 当天无轨迹</string>
     <string name="stats_trend_missing_week">灰柱 = 这一周无轨迹</string>
     <string name="stats_peak_day">最高 %1$s km · %2$s</string>
-    <string name="stats_peak_week">最高 %1$s km · %2$s那周</string>
-    <string name="stats_trend_desc">近 %1$d 天里程柱状图，%2$d 天有轨迹，最高 %3$s km</string>
     <string name="stats_hours_title">出行时段</string>
     <string name="stats_hours_note">只算移动时间</string>
     <string name="stats_hours_peak">移动最多：%1$d 点 · 共 %2$s</string>
@@ -284,8 +276,82 @@
     <string name="stats_places_row_desc">%1$s，%2$s</string>
     <string name="stats_places_empty">这段时间还没有地点记录</string>
     <string name="stats_places_open">打开地点详情</string>
-    <string name="stats_empty_title">这段时间还没有轨迹</string>
-    <string name="stats_empty_body">记录几天之后，这里会显示里程趋势、出行时段和常去地点。</string>
+    <string name="overview_places_all">全部地点</string>
+    <string name="overview_range_recent">近 %1$d 天</string>
+    <string name="overview_range_year">%1$d 年</string>
+    <string name="overview_range_quarter">%1$d 年 Q%2$d</string>
+    <string name="overview_range_all">全部</string>
+    <string name="overview_quarter_all">全年</string>
+    <string name="overview_quarter_short">Q%1$d</string>
+    <string name="overview_metric_days">记录天数</string>
+    <string name="overview_metric_daily">日均</string>
+    <string name="overview_rings_title">年轮</string>
+    <string name="overview_rings_note">每年一圈 · 一天一根</string>
+    <string name="overview_rings_center">%1$s · %2$d 天</string>
+    <string name="overview_rings_caption">由外向内：%1$d → %2$d</string>
+    <string name="overview_rings_desc">年轮：%1$d 圈，共 %2$d 天有记录，%3$s 公里</string>
+    <string name="overview_trend_title">里程趋势</string>
+    <string name="overview_trend_note_day">按天</string>
+    <string name="overview_trend_note_week">按周合计</string>
+    <string name="overview_trend_note_month">按月合计</string>
+    <string name="overview_trend_note_year">按年合计</string>
+    <string name="overview_trend_missing_month">灰柱 = 这个月无轨迹</string>
+    <string name="overview_trend_missing_year">灰柱 = 这一年无轨迹</string>
+    <string name="overview_trend_desc">%1$d 天的里程柱状图，%2$d 天有轨迹，最高 %3$s</string>
+    <string name="overview_axis_month">%1$d月</string>
+    <string name="overview_axis_year">%1$d年</string>
+    <string name="overview_empty_title">还没有轨迹</string>
+    <string name="overview_empty_body">记录几天之后，这里会有年轮、里程趋势，以及这些年走过的地方。</string>
+    <string name="overview_map_summary">%1$s 公里 · %2$d 天</string>
+    <string name="overview_map_title">地图</string>
+    <string name="overview_map_open">看全部轨迹</string>
+    <string name="overview_map_empty">这段时间还没有轨迹</string>
+    <string name="overview_metric_cities">去过的城市</string>
+    <string name="overview_metric_cities_unit">座</string>
+    <string name="overview_rings_starter">已记录 %1$d 天</string>
+    <string name="overview_rings_starter_body">再记录几天，这里会出现按天的年轮。</string>
+    <string name="overview_month_arc_desc">月度分布：%1$d 天有记录，共 %2$s 公里</string>
+    <string name="overview_month_arc_caption">1–12 月 · 弧长 = 当月有记录的天数</string>
+    <string name="overview_years_title">年份</string>
+    <string name="overview_years_note">点一年看那一年</string>
+    <string name="overview_years_bar_desc">%1$d 年，%2$s 公里，%3$d 天有记录</string>
+    <string name="overview_map_desc">地图，%1$s，共 %2$s 公里、%3$d 天有记录</string>
+    <string name="overview_range_empty_title">这段时间还没有轨迹</string>
+    <string name="overview_range_empty_body">换一个时间范围看看。</string>
+
+    <!-- 去过的城市 -->
+    <string name="cities_title">去过的城市</string>
+    <string name="cities_open">全部城市</string>
+    <string name="cities_summary">%1$d 座城市</string>
+    <string name="cities_card_value">%1$d 座</string>
+    <string name="cities_note">在某个城市有停留才算；高铁、自驾路过不计入。</string>
+    <string name="cities_note_empty">地点还没有行政区归属，补全后这里会自动归类。</string>
+    <string name="cities_note_partial">还有 %1$d 个地点没有归属，补全后才会算进来。</string>
+    <string name="cities_direct">省直辖</string>
+    <string name="cities_go_backfill">去补全</string>
+    <string name="cities_days">%1$d 天</string>
+    <string name="cities_units">%1$d 座</string>
+    <string name="cities_city_subtitle">%1$d 天 · %2$d 个县</string>
+    <string name="cities_expand">展开</string>
+    <string name="cities_collapse">收起</string>
+    <string name="cities_unknown">未知</string>
+    <string name="cities_empty_title">还没有可以统计的城市</string>
+    <string name="cities_empty_body">地点补全名称后会自动归类到省、市、县；那一步需要联网一次。</string>
+
+    <!-- 城市详情 -->
+    <string name="city_detail_scope">%1$s · 全域</string>
+    <string name="city_detail_places">%1$d 处地点 · %2$d 个区县</string>
+    <string name="city_detail_counties">区县</string>
+    <string name="city_detail_recent">最近到访</string>
+    <string name="city_detail_empty">这里还没有记录</string>
+    <string name="city_detail_metric_days">去过</string>
+    <string name="city_detail_metric_stays">停留</string>
+    <string name="city_detail_metric_last">最近一次</string>
+    <string name="city_detail_unit_days">天</string>
+    <string name="city_detail_unit_stays">次</string>
+    <string name="city_detail_unit_days_stays">%1$d 天 · %2$d 次</string>
+    <string name="city_detail_visit_time">%1$s–%2$s</string>
+    <string name="city_detail_stay_count">%1$d 次停留</string>
 
     <!-- 诊断日志 -->
     <string name="diagnostics_title">诊断日志</string>
@@ -499,6 +565,7 @@
     <!-- 我的 -->
     <string name="nav_me">我的</string>
     <string name="mine_overview">概览</string>
+    <string name="mine_places_desc">改名、合并、标记家或公司</string>
 
     <!-- 隐私与同意 -->
     <string name="privacy_section_title">隐私与合规</string>

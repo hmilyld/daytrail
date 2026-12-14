@@ -6,6 +6,7 @@ import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.db.DayTrailDatabase
+import com.hmilyld.daytrail.data.db.dao.CityUnitRow
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.LabelSource
@@ -19,11 +20,19 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.domain.CityLookup
+import com.hmilyld.daytrail.domain.CityPlace
+import com.hmilyld.daytrail.domain.CityTotals
+import com.hmilyld.daytrail.domain.CityUnit
+import com.hmilyld.daytrail.domain.CityUnitRules
+import com.hmilyld.daytrail.domain.CityVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityPlan
 import com.hmilyld.daytrail.domain.GapDetector
+import com.hmilyld.daytrail.domain.GeoBounds
+import com.hmilyld.daytrail.domain.GridCellCount
 import com.hmilyld.daytrail.domain.PlaceMerge
 import com.hmilyld.daytrail.domain.PlaceResolver
 import com.hmilyld.daytrail.domain.RouteOverride
@@ -247,6 +256,33 @@ class LocalTrackRepository(
             )
         }
 
+    override suspend fun pointBounds(
+        from: DayKey,
+        to: DayKey,
+    ): GeoBounds? {
+        val row = pointDao.boundsBetween(DayKeys.startOfDay(from), DayKeys.startOfNextDay(to))
+        if (row.count <= 0) return null
+        return GeoBounds(
+            minLatitude = row.minLatitude ?: return null,
+            maxLatitude = row.maxLatitude ?: return null,
+            minLongitude = row.minLongitude ?: return null,
+            maxLongitude = row.maxLongitude ?: return null,
+        )
+    }
+
+    override suspend fun densityCells(
+        from: DayKey,
+        to: DayKey,
+        plan: DensityPlan,
+    ): List<GridCellCount> =
+        pointDao
+            .densityBetween(
+                fromMs = DayKeys.startOfDay(from),
+                toMs = DayKeys.startOfNextDay(to),
+                latStep = plan.latStep,
+                lonStep = plan.lonStep,
+            ).map { GridCellCount(row = it.rowIndex, col = it.colIndex, count = it.count) }
+
     override fun observePlaceVisits(
         placeId: Long,
         limit: Int,
@@ -285,6 +321,49 @@ class LocalTrackRepository(
     override suspend fun lastPoint(): TrackPointEntity? = pointDao.lastPoint()
 
     override fun observePlaces(): Flow<List<PlaceSummary>> = placeDao.observeSummaries()
+
+    override fun observeCityUnits(): Flow<List<CityUnit>> =
+        placeDao.observeCityUnits().map { rows -> rows.map { it.toCityUnit() } }
+
+    override fun observeCityUnitsOf(cityCode: String): Flow<List<CityUnit>> =
+        placeDao.observeCityUnitsOf(cityCode).map { rows -> rows.map { it.toCityUnit() } }
+
+    override fun observeCityTotals(cityCode: String): Flow<CityTotals> =
+        placeDao.observeCityTotals(cityCode).map { row ->
+            CityTotals(visitDays = row.visitDays, stayCount = row.stayCount, lastMs = row.lastMs)
+        }
+
+    override fun observeCityPlaces(cityCode: String): Flow<List<CityPlace>> =
+        placeDao.observeCityPlaces(cityCode).map { rows ->
+            rows.map { place ->
+                CityPlace(
+                    id = place.id,
+                    label = place.label,
+                    latitude = place.latitude,
+                    longitude = place.longitude,
+                )
+            }
+        }
+
+    override fun observeCityVisits(
+        cityCode: String,
+        limit: Int,
+    ): Flow<List<CityVisit>> =
+        placeDao.observeCityVisits(cityCode, limit).map { rows ->
+            rows.map { row ->
+                CityVisit(
+                    dayKey = DayKey(row.dayKey),
+                    startMs = row.startMs,
+                    endMs = row.endMs,
+                    unitName =
+                        CityUnitRules.unitName(
+                            district = row.countyName,
+                            city = row.cityName,
+                            province = null,
+                        ),
+                )
+            }
+        }
 
     override suspend fun renamePlace(
         id: Long,
@@ -365,6 +444,19 @@ class LocalTrackRepository(
                 placeDao.clearRole(from.role, to.id)
                 placeDao.setRole(to.id, from.role)
             }
+            // 行政区归属同理：目标没有县时从源行搬过来。
+            // 不搬的话，合并之后那个县会从「去过的县」里凭空消失，而且很难复现。
+            if (to.countyCode == null && from.countyCode != null) {
+                placeDao.setRegion(
+                    id = to.id,
+                    provinceCode = from.provinceCode,
+                    provinceName = from.provinceName,
+                    cityCode = from.cityCode,
+                    cityName = from.cityName,
+                    countyCode = from.countyCode,
+                    countyName = from.countyName,
+                )
+            }
             placeDao.touch(to.id, maxOf(to.lastSeenMs, from.lastSeenMs))
             placeDao.delete(from.id)
             true
@@ -378,16 +470,22 @@ class LocalTrackRepository(
         label: String,
     ): Long {
         val now = System.currentTimeMillis()
-        return placeDao.insert(
-            PlaceEntity(
-                latitude = point.latitude,
-                longitude = point.longitude,
-                label = label.trim(),
-                labelSource = LabelSource.MANUAL,
-                firstSeenMs = now,
-                lastSeenMs = now,
-            ),
-        )
+        val id =
+            placeDao.insert(
+                PlaceEntity(
+                    latitude = point.latitude,
+                    longitude = point.longitude,
+                    label = label.trim(),
+                    labelSource = LabelSource.MANUAL,
+                    firstSeenMs = now,
+                    lastSeenMs = now,
+                ),
+            )
+        // 手动新增的地点也必须补归属：`enrich` 只在 label 为空时改名，
+        // 所以这里不会动用户起的名字，但会把省 / 市 / 县写进去。
+        // 少了这一步，手动加的地点永远缺席县级统计。
+        autoNamer?.enrich(id, point)
+        return id
     }
 
     override fun observeRoute(dayKey: DayKey): Flow<RouteOverride?> =
@@ -689,3 +787,20 @@ internal fun StaySpan.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay
 
 /** 今天（本地时区）的日期键。 */
 fun todayKey(): DayKey = DayKeys.of(System.currentTimeMillis())
+
+/** 到访城市：数据库行 → 领域模型。名称回退与后缀判定都走 [CityUnitRules]。 */
+internal fun CityUnitRow.toCityUnit(): CityUnit {
+    val province = provinceName.orEmpty()
+    val city = CityUnitRules.cityName(cityName, province)
+    return CityUnit(
+        unitCode = unitCode,
+        unitName = CityUnitRules.unitName(district = countyName, city = city, province = province),
+        cityCode = cityCode.orEmpty(),
+        cityName = city,
+        provinceCode = provinceCode.orEmpty(),
+        provinceName = province,
+        visitDays = visitDays,
+        stayCount = stayCount,
+        lastMs = lastMs,
+    )
+}

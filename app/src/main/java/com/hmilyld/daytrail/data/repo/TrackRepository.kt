@@ -5,9 +5,16 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
+import com.hmilyld.daytrail.domain.CityPlace
+import com.hmilyld.daytrail.domain.CityTotals
+import com.hmilyld.daytrail.domain.CityUnit
+import com.hmilyld.daytrail.domain.CityVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityPlan
+import com.hmilyld.daytrail.domain.GeoBounds
+import com.hmilyld.daytrail.domain.GridCellCount
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -126,6 +133,29 @@ interface TrackRepository {
     ): List<DatedTrackPointSample>
 
     /**
+     * 区间内采样点的外接框。没有点时返回 null。
+     *
+     * 总览的密度点云靠它决定格子多大：同一片地方在「城市」尺度下用 140 米，
+     * 缩到全国时会自动放大到几公里。
+     */
+    suspend fun pointBounds(
+        from: DayKey,
+        to: DayKey,
+    ): GeoBounds?
+
+    /**
+     * 区间内按 [plan] 的步长聚合出的格子。
+     *
+     * 聚合在 SQL 里做：一天的原始点有几百个，十年的点有几十万，
+     * 把它们全部读进内存再分组既慢又占内存，而界面只需要「哪一格有几个点」。
+     */
+    suspend fun densityCells(
+        from: DayKey,
+        to: DayKey,
+        plan: DensityPlan,
+    ): List<GridCellCount>
+
+    /**
      * 某个地点的到访记录，按时间倒序，最多 [limit] 条。
      *
      * 每段停留是一行，跨午夜会被拆成两行——和单日时间轴的口径一致。
@@ -181,6 +211,31 @@ interface TrackRepository {
      * 每天都是同一个坐标。
      */
     fun observePlaces(): Flow<List<PlaceSummary>>
+
+    /**
+     * 去过的城市，按到访天数倒序。
+     *
+     * 单位是「县 / 县级市 / 旗 / 林区 / 特区本身，否则是所属地级市」。
+     * 口径是「在该单位有停留」：没有县界数据就枚举不出途经，过境不计入。
+     * 只在有区县代码的地点上统计——未联网取名的新地点不参与，
+     * 界面要把这一点说清楚，而不是给出一个偏小的数字让人以为丢数据。
+     */
+    fun observeCityUnits(): Flow<List<CityUnit>>
+
+    /** 一个地级市范围内的到访单位，城市详情的区县列表用。 */
+    fun observeCityUnitsOf(cityCode: String): Flow<List<CityUnit>>
+
+    /** 一个地级市的全域汇总（按天去重）。 */
+    fun observeCityTotals(cityCode: String): Flow<CityTotals>
+
+    /** 一个市里的地点，用作详情页地图标记。 */
+    fun observeCityPlaces(cityCode: String): Flow<List<CityPlace>>
+
+    /** 一个市里最近的到访。 */
+    fun observeCityVisits(
+        cityCode: String,
+        limit: Int,
+    ): Flow<List<CityVisit>>
 
     /** 给地点改名。写入后所有引用这个地点的停留一起显示新名字。 */
     suspend fun renamePlace(

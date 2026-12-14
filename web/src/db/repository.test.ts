@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { SUPPORTED_DB_VERSION } from "../lib/manifest";
 import type { SqlDriver } from "./driver";
 import {
   listDays,
@@ -38,8 +39,9 @@ function driver(): SqlDriver {
 describe("readUserVersion", () => {
   it("夹具报告的版本与当前 Room schema 一致", () => {
     // 与 lib/manifest.ts 的 SUPPORTED_DB_VERSION 同源：夹具由 tools/make_fixture.py
-    // 按 app/schemas/<version>.json 生成，schema 升级时两边一起改。
-    expect(readUserVersion(driver())).toBe(7);
+    // 按 app/schemas/<version>.json 生成。这里直接引用常量，避免升级 schema 时
+    // 只改了一处，留下一条「夹具是新的、页面还按旧版本收」的假绿灯。
+    expect(readUserVersion(driver())).toBe(SUPPORTED_DB_VERSION);
   });
 });
 

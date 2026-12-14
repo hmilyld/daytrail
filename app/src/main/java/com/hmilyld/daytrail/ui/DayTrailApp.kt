@@ -2,11 +2,6 @@ package com.hmilyld.daytrail.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,12 +30,17 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
+import com.hmilyld.daytrail.domain.OverviewRangeCodec
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
+import com.hmilyld.daytrail.ui.screens.city.CityDetailScreen
+import com.hmilyld.daytrail.ui.screens.city.CityListScreen
 import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailScreen
 import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsScreen
 import com.hmilyld.daytrail.ui.screens.history.HistoryScreen
+import com.hmilyld.daytrail.ui.screens.map.TrackMapScreen
 import com.hmilyld.daytrail.ui.screens.onboarding.OnboardingScreen
+import com.hmilyld.daytrail.ui.screens.overview.OverviewScreen
 import com.hmilyld.daytrail.ui.screens.permission.PermissionScreen
 import com.hmilyld.daytrail.ui.screens.places.PlaceDetailScreen
 import com.hmilyld.daytrail.ui.screens.places.PlacePickerScreen
@@ -48,7 +48,6 @@ import com.hmilyld.daytrail.ui.screens.places.PlacesScreen
 import com.hmilyld.daytrail.ui.screens.push.PushSettingsScreen
 import com.hmilyld.daytrail.ui.screens.settings.AutoBackupScreen
 import com.hmilyld.daytrail.ui.screens.settings.SettingsScreen
-import com.hmilyld.daytrail.ui.screens.stats.StatsScreen
 import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripsScreen
@@ -59,7 +58,7 @@ import kotlinx.coroutines.flow.first
  * 应用根组件。
  *
  * 布局策略：
- * - 顶层三页共用同一个导航容器（窄屏底部栏 / 宽屏导航栏）
+ * - 顶层四页共用同一个导航容器（窄屏底部栏 / 宽屏导航栏）
  * - 详情页（单日、行程）全屏展示，隐藏导航区域
  * - 引导页全屏，无导航
  *
@@ -218,35 +217,20 @@ private fun NavHost(
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
-        // 转场策略：
-        // - 顶层 Tab 之间切换用无动画（Material 规范：底部导航切换不滑动、不淡入）
-        // - 进入详情页用水平滑入，返回用水平滑出，符合层级关系的空间连续性
-        // 顶层 Tab 之间如果保留淡入淡出，地图页退出时即使有 TextureView 也仍有残影，
-        // 而且底部导航切换加动画本身就是反模式。
+        // 转场策略：**所有**页面切换都不做动画——顶层 Tab 与进入 / 返回详情页一致。
+        //
+        // 曾经用「滑入 + 淡出」：手指下滑到一半时两页各露一半，用户看到的是
+        // 「文字叠在一起」；淡出还会让滑入的页面看着是半透明的。底部导航切换
+        // 加动画本身就是反模式，地图页退出时即使有 TextureView 也仍有残影。
         transitionSpec = {
-            if (isTopLevelSwitch(backStack)) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                slideInHorizontally(
-                    animationSpec = tween(TRANSITION_DURATION_MS),
-                    initialOffsetX = { fullWidth -> fullWidth / 4 },
-                ) togetherWith
-                    fadeOut(animationSpec = tween(TRANSITION_DURATION_MS))
-            }
+            EnterTransition.None togetherWith ExitTransition.None
         },
         popTransitionSpec = {
-            fadeIn(animationSpec = tween(TRANSITION_DURATION_MS)) togetherWith
-                slideOutHorizontally(
-                    animationSpec = tween(TRANSITION_DURATION_MS),
-                    targetOffsetX = { fullWidth -> fullWidth / 4 },
-                )
+            EnterTransition.None togetherWith ExitTransition.None
         },
         predictivePopTransitionSpec = {
-            fadeIn(animationSpec = tween(TRANSITION_DURATION_MS)) togetherWith
-                slideOutHorizontally(
-                    animationSpec = tween(TRANSITION_DURATION_MS),
-                    targetOffsetX = { fullWidth -> fullWidth / 4 },
-                )
+            // 手势回退也不做预览：半退出状态下的两页叠加认人以为界面坏了。
+            EnterTransition.None togetherWith ExitTransition.None
         },
         entryProvider =
             entryProvider {
@@ -277,10 +261,43 @@ private fun NavHost(
                         },
                     )
                 }
-                entry<Destination.Stats> {
-                    StatsScreen(
+                entry<Destination.Overview> {
+                    OverviewScreen(
                         container = container,
                         onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                        onOpenPlaces = { backStack.add(Destination.Places) },
+                        onOpenCities = { backStack.add(Destination.Cities) },
+                        onOpenMap = { range ->
+                            backStack.add(
+                                Destination.TrackMap(OverviewRangeCodec.encode(range)),
+                            )
+                        },
+                    )
+                }
+                entry<Destination.Cities> {
+                    CityListScreen(
+                        container = container,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenCity = { code, name ->
+                            backStack.add(Destination.CityDetail(code, name))
+                        },
+                        onOpenPlaces = { backStack.add(Destination.Places) },
+                    )
+                }
+                entry<Destination.CityDetail> { key ->
+                    CityDetailScreen(
+                        container = container,
+                        cityCode = key.cityCode,
+                        cityName = key.cityName,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
+                    )
+                }
+                entry<Destination.TrackMap> { key ->
+                    TrackMapScreen(
+                        container = container,
+                        rangeText = key.range,
+                        onBack = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<Destination.Settings> {
@@ -297,6 +314,9 @@ private fun NavHost(
                         },
                         onOpenAutoBackup = {
                             backStack.add(Destination.AutoBackup)
+                        },
+                        onOpenPlaces = {
+                            backStack.add(Destination.Places)
                         },
                     )
                 }
@@ -324,6 +344,7 @@ private fun NavHost(
                         container = container,
                         onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
                         onAddPlace = { backStack.add(Destination.PlacePicker) },
+                        onBack = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<Destination.PlaceDetail> { key ->
@@ -361,17 +382,6 @@ private fun NavHost(
             },
     )
 }
-
-/** 详情页转场时长。200ms 是 Material 推荐的短距离转场上限。 */
-private const val TRANSITION_DURATION_MS = 200
-
-/**
- * 判断本次转场是否为顶层 Tab 之间的切换。
- *
- * 顶层 Tab 的切换由 [navigateTopLevel] 完成，它保证栈长度始终为 1。
- * 进入详情页时栈长度为 2，因此用目标栈长度即可区分。
- */
-private fun isTopLevelSwitch(backStack: NavBackStack<NavKey>): Boolean = backStack.size <= 1
 
 /**
  * 切换顶层目的地：原地替换栈底，不堆叠返回栈。

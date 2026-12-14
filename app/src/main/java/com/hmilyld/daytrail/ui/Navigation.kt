@@ -1,11 +1,10 @@
 package com.hmilyld.daytrail.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -26,14 +25,16 @@ import com.hmilyld.daytrail.ui.nav.TopLevelDestination
  *
  * 「我的」用人物图标而不是齿轮：这一页除了设置还有数据概览，
  * 齿轮会让人以为只能改开关。
+ *
+ * 「总览」用地球而不是柱状图：这一页的主角是地图与轨迹，
+ * 柱状图会把它窄化成「又一个统计页」。
  */
 internal val TopLevelDestination.icon: ImageVector
     get() =
         when (this) {
             TopLevelDestination.TODAY -> Icons.Outlined.Map
             TopLevelDestination.HISTORY -> Icons.Outlined.History
-            TopLevelDestination.STATS -> Icons.Outlined.BarChart
-            TopLevelDestination.PLACES -> Icons.Outlined.Place
+            TopLevelDestination.OVERVIEW -> Icons.Outlined.Public
             TopLevelDestination.ME -> Icons.Outlined.Person
         }
 

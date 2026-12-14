@@ -178,6 +178,28 @@ data class PlaceEntity(
      */
     @ColumnInfo(name = "place_role")
     val role: String = PlaceRole.NONE,
+    /**
+     * 行政区归属。来自逆地理编码的 `addressComponent`，不是边界计算。
+     *
+     * 只存代码与名字，不存任何边界几何：adcode 前 2 位是省、前 4 位是市、
+     * 第 6 位是县，层级直接由代码推出，所以不需要行政区划边界数据，
+     * 也就不涉及地图审核。
+     *
+     * 三对字段同生同灭：补县时一起写，合并时一起搬。全部可空——
+     * 没联网取名的新地点就是没有归属，界面必须容忍。
+     */
+    @ColumnInfo(name = "province_code")
+    val provinceCode: String? = null,
+    @ColumnInfo(name = "province_name")
+    val provinceName: String? = null,
+    @ColumnInfo(name = "city_code")
+    val cityCode: String? = null,
+    @ColumnInfo(name = "city_name")
+    val cityName: String? = null,
+    @ColumnInfo(name = "county_code")
+    val countyCode: String? = null,
+    @ColumnInfo(name = "county_name")
+    val countyName: String? = null,
 )
 
 /**

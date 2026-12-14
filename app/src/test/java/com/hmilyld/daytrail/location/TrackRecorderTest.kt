@@ -7,9 +7,16 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
+import com.hmilyld.daytrail.domain.CityPlace
+import com.hmilyld.daytrail.domain.CityTotals
+import com.hmilyld.daytrail.domain.CityUnit
+import com.hmilyld.daytrail.domain.CityVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
+import com.hmilyld.daytrail.domain.DensityPlan
+import com.hmilyld.daytrail.domain.GeoBounds
+import com.hmilyld.daytrail.domain.GridCellCount
 import com.hmilyld.daytrail.domain.RouteOverride
 import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.domain.TrackEdit
@@ -83,6 +90,17 @@ internal class FakeTrackRepository : TrackRepository {
         to: DayKey,
     ): List<DatedTrackPointSample> = emptyList()
 
+    override suspend fun pointBounds(
+        from: DayKey,
+        to: DayKey,
+    ): GeoBounds? = null
+
+    override suspend fun densityCells(
+        from: DayKey,
+        to: DayKey,
+        plan: DensityPlan,
+    ): List<GridCellCount> = emptyList()
+
     override fun observePlaceVisits(
         placeId: Long,
         limit: Int,
@@ -106,6 +124,20 @@ internal class FakeTrackRepository : TrackRepository {
     override suspend fun lastPoint(): TrackPointEntity? = lastPointEntity
 
     override fun observePlaces(): Flow<List<PlaceSummary>> = flowOf(emptyList())
+
+    override fun observeCityUnits(): Flow<List<CityUnit>> = flowOf(emptyList())
+
+    override fun observeCityUnitsOf(cityCode: String): Flow<List<CityUnit>> = flowOf(emptyList())
+
+    override fun observeCityTotals(cityCode: String): Flow<CityTotals> =
+        flowOf(CityTotals(visitDays = 0, stayCount = 0, lastMs = null))
+
+    override fun observeCityPlaces(cityCode: String): Flow<List<CityPlace>> = flowOf(emptyList())
+
+    override fun observeCityVisits(
+        cityCode: String,
+        limit: Int,
+    ): Flow<List<CityVisit>> = flowOf(emptyList())
 
     override suspend fun renamePlace(
         id: Long,

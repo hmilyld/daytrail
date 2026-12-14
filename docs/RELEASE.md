@@ -19,6 +19,15 @@
 
 签名密钥必须与已发布版本保持一致。更换 keystore 会导致无法覆盖安装，用户需卸载重装并丢失数据。`release.jks` 与 `keystore.properties` 必须在仓库之外另行备份。
 
+### 网页版必须先行
+
+`web/src/lib/manifest.ts` 的 `SUPPORTED_DB_VERSION` 会**拒收比它新的备份**。
+App 的数据库版本一旦提升（v8 起有这个风险），必须先把网页版更新到同一版本并上线，
+再发 App；反过来，用户当天就会看到「数据库版本 v8 高于网页版支持的 v7」。
+
+顺序：`web/` 里 `pnpm typecheck; pnpm test; pnpm build` → 部署 → 再走下面的 App 发布步骤。
+夹具也要跟着重建：`python web/tools/make_fixture.py` 与 `make_empty_fixture.py`。
+
 ## 1. 修改版本号
 
 版本号唯一来源为 `gradle.properties`：
