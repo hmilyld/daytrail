@@ -119,20 +119,30 @@ object LifetimeDensity {
         return DensityView(grid = grid(counts, plan), bounds = bounds)
     }
 
-    /** 一个格子在地图上占的经纬度范围，用来给覆盖层定边界。 */
+    /**
+     * 一个格子在地图上占的经纬度范围，用来给覆盖层定边界。
+     *
+     * 行号 / 列号是**格子中心**：SQL 用 `ROUND(latitude / latStep)` 聚合，
+     * 落进同一格的点在中心两侧各半格内。所以外接框也要各让出半格。
+     * 少让这半格，整片点云会整体偏移半个格子——140 米格子时约 70 米，
+     * 放大到街道级别就能看出与底图错位。
+     */
     fun boundsOf(
         counts: List<GridCellCount>,
         plan: DensityPlan,
     ): GeoBounds? {
         if (counts.isEmpty()) return null
         return GeoBounds(
-            minLatitude = counts.minOf { it.row } * plan.latStep,
-            maxLatitude = (counts.maxOf { it.row } + 1) * plan.latStep,
-            minLongitude = counts.minOf { it.col } * plan.lonStep,
-            maxLongitude = (counts.maxOf { it.col } + 1) * plan.lonStep,
+            minLatitude = (counts.minOf { it.row } - HALF_CELL) * plan.latStep,
+            maxLatitude = (counts.maxOf { it.row } + HALF_CELL) * plan.latStep,
+            minLongitude = (counts.minOf { it.col } - HALF_CELL) * plan.lonStep,
+            maxLongitude = (counts.maxOf { it.col } + HALF_CELL) * plan.lonStep,
         )
     }
 
     private fun metersPerDegreeLongitude(latitude: Double): Double =
         METERS_PER_DEGREE * max(cos(Math.toRadians(latitude)), 0.05)
+
+    /** 格子占中心两侧各半格，见 [boundsOf]。 */
+    private const val HALF_CELL = 0.5
 }

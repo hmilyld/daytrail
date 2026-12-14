@@ -93,7 +93,7 @@ class LifetimeDensityTest {
     }
 
     @Test
-    fun `bounds cover the whole cells including their far edge`() {
+    fun `bounds cover half a cell around the outermost centres`() {
         val plan = DensityPlan(cellMeters = 140.0, latStep = 0.001, lonStep = 0.001)
         val bounds =
             LifetimeDensity.boundsOf(
@@ -104,9 +104,10 @@ class LifetimeDensityTest {
                 plan,
             )
 
-        assertEquals(0.010, bounds?.minLatitude ?: 0.0, 1e-9)
-        assertEquals(0.013, bounds?.maxLatitude ?: 0.0, 1e-9)
-        assertEquals(0.020, bounds?.minLongitude ?: 0.0, 1e-9)
-        assertEquals(0.026, bounds?.maxLongitude ?: 0.0, 1e-9)
+        // 行号是格子中心：10 号格占 0.0095–0.0105，12 号格占 0.0115–0.0125。
+        assertEquals(0.0095, bounds?.minLatitude ?: 0.0, 1e-9)
+        assertEquals(0.0125, bounds?.maxLatitude ?: 0.0, 1e-9)
+        assertEquals(0.0195, bounds?.minLongitude ?: 0.0, 1e-9)
+        assertEquals(0.0255, bounds?.maxLongitude ?: 0.0, 1e-9)
     }
 }

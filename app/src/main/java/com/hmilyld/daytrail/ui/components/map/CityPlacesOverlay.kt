@@ -61,13 +61,43 @@ fun CityPlacesOverlay(
 
     LaunchedEffect(amap, fitKey, places) {
         val map = amap ?: return@LaunchedEffect
-        if (places.isEmpty()) return@LaunchedEffect
+        val first = places.firstOrNull() ?: return@LaunchedEffect
+        // 一个地点（或所有地点重合）时外接框是零面积，`newLatLngBounds` 会失败。
+        // 地图是全局单例，失败后镜头会停在别的页面留下的位置，标记就在视野外——
+        // 看到的是一张空白底图。退回到固定缩放，至少把那个点放在正中间。
+        val samePoint =
+            places.all {
+                it.latitude == first.latitude && it.longitude == first.longitude
+            }
+        if (places.size == 1 || samePoint) {
+            runCatching {
+                map.moveCamera(
+                    CameraUpdateFactory.newLatLngZoom(
+                        LatLng(first.latitude, first.longitude),
+                        PLACE_ZOOM,
+                    ),
+                )
+            }
+            return@LaunchedEffect
+        }
+
         val bounds =
             LatLngBounds(
                 LatLng(places.minOf { it.latitude }, places.minOf { it.longitude }),
                 LatLng(places.maxOf { it.latitude }, places.maxOf { it.longitude }),
             )
         runCatching { map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx)) }
+            .onFailure {
+                // 几乎重合但仍不相等的一对点也会让外接框退化。
+                runCatching {
+                    map.moveCamera(
+                        CameraUpdateFactory.newLatLngZoom(
+                            LatLng(first.latitude, first.longitude),
+                            PLACE_ZOOM,
+                        ),
+                    )
+                }
+            }
     }
 
     DisposableEffect(amap) {
@@ -77,3 +107,6 @@ fun CityPlacesOverlay(
         }
     }
 }
+
+/** 地点重合、无法拟合外接框时的缩放级别。 */
+private const val PLACE_ZOOM = 15f
