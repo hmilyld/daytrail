@@ -7,7 +7,8 @@ import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.CityPlace
 import com.hmilyld.daytrail.domain.CityTotals
 import com.hmilyld.daytrail.domain.CityUnit
-import com.hmilyld.daytrail.domain.CityVisit
+import com.hmilyld.daytrail.domain.CityVisitDay
+import com.hmilyld.daytrail.domain.CityVisits
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,7 +24,8 @@ data class CityDetailUiState(
     /** 全域拆到各区县；直辖市与省直辖的条目也在里面。 */
     val units: List<CityUnit> = emptyList(),
     val places: List<CityPlace> = emptyList(),
-    val visits: List<CityVisit> = emptyList(),
+    /** 最近到访：一天一行，不是一段停留一行。 */
+    val visits: List<CityVisitDay> = emptyList(),
 )
 
 /**
@@ -51,7 +53,7 @@ class CityDetailViewModel(
                 totals = totals,
                 units = units,
                 places = places,
-                visits = visits,
+                visits = CityVisits.byDay(visits),
             )
         }.stateIn(
             scope = viewModelScope,

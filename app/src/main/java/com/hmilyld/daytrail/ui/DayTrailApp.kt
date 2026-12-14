@@ -3,8 +3,6 @@ package com.hmilyld.daytrail.ui
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -231,26 +229,25 @@ private fun NavHost(
             if (isTopLevelSwitch(backStack)) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
+                // 详情页从右侧整屏滑入；下面那页不动、也不淡出。
+                // 淡出会让滑入的页面看起来是半透明的（4.9 的同一类问题）。
                 slideInHorizontally(
                     animationSpec = tween(TRANSITION_DURATION_MS),
-                    initialOffsetX = { fullWidth -> fullWidth / 4 },
-                ) togetherWith
-                    fadeOut(animationSpec = tween(TRANSITION_DURATION_MS))
+                    initialOffsetX = { fullWidth -> fullWidth },
+                ) togetherWith ExitTransition.None
             }
         },
         popTransitionSpec = {
-            fadeIn(animationSpec = tween(TRANSITION_DURATION_MS)) togetherWith
+            EnterTransition.None togetherWith
                 slideOutHorizontally(
                     animationSpec = tween(TRANSITION_DURATION_MS),
-                    targetOffsetX = { fullWidth -> fullWidth / 4 },
+                    targetOffsetX = { fullWidth -> fullWidth },
                 )
         },
         predictivePopTransitionSpec = {
-            fadeIn(animationSpec = tween(TRANSITION_DURATION_MS)) togetherWith
-                slideOutHorizontally(
-                    animationSpec = tween(TRANSITION_DURATION_MS),
-                    targetOffsetX = { fullWidth -> fullWidth / 4 },
-                )
+            // 手势回退不做预览动画：原来的「淡入 + 半屏位移」在手指拖到一半时
+            // 会让页面看起来是半透明的半退出状态，松手取消后还闪一下。
+            EnterTransition.None togetherWith ExitTransition.None
         },
         entryProvider =
             entryProvider {

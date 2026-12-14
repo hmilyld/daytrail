@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,7 +44,7 @@ import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DateLabels
 import com.hmilyld.daytrail.domain.CityUnit
-import com.hmilyld.daytrail.domain.CityVisit
+import com.hmilyld.daytrail.domain.CityVisitDay
 import com.hmilyld.daytrail.ui.components.MapBadge
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.map.AmapView
@@ -74,6 +75,9 @@ fun CityDetailScreen(
 ) {
     val viewModel: CityDetailViewModel =
         viewModel(
+            // 必须带 key：NavDisplay 里的 ViewModel 归宿主 Activity 管，
+            // 不带 key 的话 class 就是 key —— 打开第二个城市会复用第一个的实例。
+            key = "city-$cityCode",
             factory =
                 viewModelFactory {
                     initializer {
@@ -308,7 +312,7 @@ private fun UnitsCard(units: List<CityUnit>) {
 
 @Composable
 private fun VisitsCard(
-    visits: List<CityVisit>,
+    visits: List<CityVisitDay>,
     onOpenDay: (String) -> Unit,
 ) {
     SectionCard(title = stringResource(R.string.city_detail_recent)) {
@@ -329,7 +333,7 @@ private fun VisitsCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 52.dp)
                         .clickable { onOpenDay(visit.dayKey.value) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -339,12 +343,26 @@ private fun VisitsCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(64.dp),
                 )
-                Text(
-                    text = visit.unitName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = visit.units.joinToString("、"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (visit.stayCount > 1) {
+                        Text(
+                            text =
+                                stringResource(
+                                    R.string.city_detail_stay_count,
+                                    visit.stayCount,
+                                ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Text(
                     text =
                         stringResource(

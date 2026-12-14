@@ -1,5 +1,6 @@
 package com.hmilyld.daytrail.domain
 
+import com.hmilyld.daytrail.core.DayKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -130,5 +131,29 @@ class CityCatalogTest {
         // 省直辖县级市给的名字不能用，否则列表里会出现「省直辖县级行政区划」。
         assertEquals("河南省", CityUnitRules.cityName("省直辖县级行政区划", "河南省"))
         assertEquals("苏州市", CityUnitRules.cityName("苏州市", "江苏省"))
+    }
+
+    @Test
+    fun `stays of the same day collapse into one row`() {
+        val first = DayKey("2026-03-12")
+        val second = DayKey("2026-03-11")
+        val days =
+            CityVisits.byDay(
+                listOf(
+                    CityVisit(first, 100, 200, "昆山市"),
+                    CityVisit(first, 300, 400, "昆山市"),
+                    CityVisit(first, 50, 60, "苏州市"),
+                    CityVisit(second, 10, 20, "昆山市"),
+                ),
+            )
+
+        assertEquals(2, days.size)
+        assertEquals(first, days.first().dayKey)
+        // 单位去重、保持出现顺序；起止取全天极值。
+        assertEquals(listOf("昆山市", "苏州市"), days.first().units)
+        assertEquals(50, days.first().startMs)
+        assertEquals(400, days.first().endMs)
+        assertEquals(3, days.first().stayCount)
+        assertEquals(1, days.last().stayCount)
     }
 }

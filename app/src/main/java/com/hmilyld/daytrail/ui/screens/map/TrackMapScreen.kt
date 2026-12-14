@@ -55,6 +55,8 @@ fun TrackMapScreen(
 ) {
     val viewModel: TrackMapViewModel =
         viewModel(
+            // 同 CityDetail：不带 key 会一直复用第一次打开时那个范围的实例。
+            key = "track-map-$rangeText",
             factory =
                 viewModelFactory {
                     initializer {

@@ -360,6 +360,7 @@
     <string name="city_detail_unit_stays">次</string>
     <string name="city_detail_unit_days_stays">%1$d 天 · %2$d 次</string>
     <string name="city_detail_visit_time">%1$s–%2$s</string>
+    <string name="city_detail_stay_count">%1$d 次停留</string>
 
     <!-- 诊断日志 -->
     <string name="diagnostics_title">诊断日志</string>

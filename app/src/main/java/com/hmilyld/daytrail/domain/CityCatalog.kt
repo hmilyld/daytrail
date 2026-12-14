@@ -129,6 +129,37 @@ object CityUnitRules {
     }
 }
 
+/** 城市详情里的一天。同一天多次停留合成一行。 */
+data class CityVisitDay(
+    val dayKey: DayKey,
+    /** 这一天停留过的单位，去重后保持出现顺序。 */
+    val units: List<String>,
+    val startMs: Long,
+    val endMs: Long,
+    val stayCount: Int,
+)
+
+object CityVisits {
+    /**
+     * 按天聚合，最新的在前。
+     *
+     * 城市详情里一天常有「公司 → 家」两次停留，逐条列出来只是把同一件事
+     * 说两遍；合成一行后日期、地点范围与整天的起止时间才读得出来。
+     */
+    fun byDay(visits: List<CityVisit>): List<CityVisitDay> =
+        visits
+            .groupBy { it.dayKey }
+            .map { (day, rows) ->
+                CityVisitDay(
+                    dayKey = day,
+                    units = rows.map { it.unitName }.filter { it.isNotBlank() }.distinct(),
+                    startMs = rows.minOf { it.startMs },
+                    endMs = rows.maxOf { it.endMs },
+                    stayCount = rows.size,
+                )
+            }.sortedByDescending { it.dayKey.value }
+}
+
 /**
  * 到访城市的整理规则。
  *
