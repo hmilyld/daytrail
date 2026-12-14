@@ -188,7 +188,15 @@ private fun CityBody(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = stringResource(R.string.cities_note),
+                    text =
+                        if (state.missingRegionCount > 0) {
+                            stringResource(
+                                R.string.cities_note_partial,
+                                state.missingRegionCount,
+                            )
+                        } else {
+                            stringResource(R.string.cities_note)
+                        },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = TrailSpacing.xs),

@@ -37,9 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -396,6 +398,7 @@ private fun OverviewList(
         )
         CitiesCard(
             count = state.cityCount,
+            missingRegionCount = state.missingRegionCount,
             onOpenCities = onOpenCities,
             onOpenPlaces = onOpenPlaces,
         )
@@ -642,7 +645,7 @@ private fun YearsCard(
                     year = year,
                     selected = year.year == selectedYear,
                     fraction = (year.distanceMeters / maxMeters).toFloat(),
-                    onClick = { onSelect(OverviewRange.Year(year.year)) },
+                    onSelect = { onSelect(OverviewRange.Year(year.year)) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -655,7 +658,7 @@ private fun YearBar(
     year: YearTotal,
     selected: Boolean,
     fraction: Float,
-    onClick: () -> Unit,
+    onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val barColor =
@@ -664,13 +667,30 @@ private fun YearBar(
         } else {
             MaterialTheme.colorScheme.primaryContainer
         }
+    // 两根数字（26）+ 一根柱子对读屏没有信息量，整根合成一句：
+    // 「2026 年，1234 公里，86 天有记录」；点击动作带「切换到 2026 年」。
+    val spoken =
+        stringResource(
+            R.string.overview_years_bar_desc,
+            year.year,
+            DistanceFormat.kilometers(year.distanceMeters),
+            year.activeDays,
+        )
+    val openLabel = stringResource(R.string.overview_range_year, year.year)
     Column(
         modifier =
             modifier
                 .fillMaxSize()
                 .clip(MaterialTheme.shapes.extraSmall)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 2.dp),
+                .clickable(onClick = onSelect)
+                .clearAndSetSemantics {
+                    contentDescription = spoken
+                    role = Role.Button
+                    onClick(label = openLabel) {
+                        onSelect()
+                        true
+                    }
+                }.padding(horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Bottom,
     ) {
@@ -874,6 +894,16 @@ private fun MapThumbnailCard(
     state: OverviewUiState,
     onOpenMap: () -> Unit,
 ) {
+    val summary =
+        state.trend?.let { trend ->
+            stringResource(
+                R.string.overview_map_desc,
+                overviewRangeLabel(state.selection),
+                DistanceFormat.kilometers(trend.totalMeters),
+                trend.activeDays,
+            )
+        } ?: overviewRangeLabel(state.selection)
+
     SectionCard(
         title = stringResource(R.string.overview_map_title),
         note = overviewRangeLabel(state.selection),
@@ -881,6 +911,7 @@ private fun MapThumbnailCard(
         DensityPreview(
             view = state.density,
             onClick = onOpenMap,
+            summary = summary,
             label = stringResource(R.string.overview_map_open),
             modifier =
                 Modifier
@@ -977,6 +1008,7 @@ private fun PlaceUsageRow(
 @Composable
 private fun CitiesCard(
     count: Int,
+    missingRegionCount: Int,
     onOpenCities: () -> Unit,
     onOpenPlaces: () -> Unit,
 ) {
@@ -999,7 +1031,16 @@ private fun CitiesCard(
                 },
         )
         Text(
-            text = stringResource(if (empty) R.string.cities_note_empty else R.string.cities_note),
+            text =
+                when {
+                    empty -> stringResource(R.string.cities_note_empty)
+                    // 数字偏小不是「没去过」：还有地点没补归属，必须当场说明，
+                    // 否则用户会把它当成丢数据（见 `TrackRepository.observeCityUnits`）。
+                    missingRegionCount > 0 ->
+                        stringResource(R.string.cities_note_partial, missingRegionCount)
+
+                    else -> stringResource(R.string.cities_note)
+                },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = TrailSpacing.xs),

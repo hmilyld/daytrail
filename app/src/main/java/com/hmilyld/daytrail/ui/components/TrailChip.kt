@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
 /**
@@ -71,6 +70,3 @@ fun TrailChip(
 
 /** 胶囊之间的间距，调用方在 Row/LazyRow 里统一取这个值。 */
 val TrailChipSpacing = TrailSpacing.sm
-
-/** 供预览与调试：胶囊的最小高度。 */
-internal val TrailChipMinHeight = 48.dp

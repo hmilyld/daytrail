@@ -314,6 +314,8 @@
     <string name="overview_month_arc_caption">1–12 月 · 弧长 = 当月有记录的天数</string>
     <string name="overview_years_title">年份</string>
     <string name="overview_years_note">点一年看那一年</string>
+    <string name="overview_years_bar_desc">%1$d 年，%2$s 公里，%3$d 天有记录</string>
+    <string name="overview_map_desc">地图，%1$s，共 %2$s 公里、%3$d 天有记录</string>
     <string name="overview_range_empty_title">这段时间还没有轨迹</string>
     <string name="overview_range_empty_body">换一个时间范围看看。</string>
 
@@ -324,6 +326,7 @@
     <string name="cities_card_value">%1$d 座</string>
     <string name="cities_note">在某个城市有停留才算；高铁、自驾路过不计入。</string>
     <string name="cities_note_empty">地点还没有行政区归属，补全后这里会自动归类。</string>
+    <string name="cities_note_partial">还有 %1$d 个地点没有归属，补全后才会算进来。</string>
     <string name="cities_direct">省直辖</string>
     <string name="cities_go_backfill">去补全</string>
     <string name="cities_days">%1$d 天</string>

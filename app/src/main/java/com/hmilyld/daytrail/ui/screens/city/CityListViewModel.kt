@@ -20,13 +20,16 @@ data class CityListUiState(
     val unitCount: Int = 0,
     /** 展开的地级市 code。默认全收起：县行只占少数，全展开会把列表拉得很长。 */
     val expandedCities: Set<String> = emptySet(),
+    /** 还没有行政区归属的地点：不参与统计，列表必须说明这一点。 */
+    val missingRegionCount: Int = 0,
 )
 
 /**
  * 到访城市列表。
  *
- * 只有一条流：城市是**派生数据**，由停留段 join 地点实时算出来，
- * 没有自己的表，也就不需要「什么时候重算」这类问题。
+ * 城市是**派生数据**：由停留段 join 地点实时算出来，没有自己的表，
+ * 也就没有「什么时候重算」的问题。`place` 也一起订阅——地点补归属之后
+ * 单位集合与「还有几个地点没归属」的提示必须同时变。
  */
 class CityListViewModel(
     repository: TrackRepository,
@@ -34,12 +37,17 @@ class CityListViewModel(
     private val expanded = MutableStateFlow<Set<String>>(emptySet())
 
     val uiState: StateFlow<CityListUiState> =
-        combine(repository.observeCityUnits(), expanded) { units, expandedCities ->
+        combine(
+            repository.observeCityUnits(),
+            repository.observePlaces(),
+            expanded,
+        ) { units, places, expandedCities ->
             CityListUiState(
                 loading = false,
                 provinces = CityCatalog.group(units),
                 unitCount = units.size,
                 expandedCities = expandedCities,
+                missingRegionCount = places.count { it.place.countyCode == null },
             )
         }.stateIn(
             scope = viewModelScope,

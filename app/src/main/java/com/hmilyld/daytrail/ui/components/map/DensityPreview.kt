@@ -38,11 +38,15 @@ import kotlinx.coroutines.withContext
  *
  * 位图与全屏页共用 `DensityBitmap.render`，不二次渲染：范围不变时同一个
  * `DensityView` 只会算一次。
+ *
+ * [summary] 是读屏摘要（范围、里程、天数）。点云本身不可读，只给「看全部轨迹」
+ * 这类动作名等于把内容全部丢掉。
  */
 @Composable
 fun DensityPreview(
     view: DensityView?,
     onClick: () -> Unit,
+    summary: String,
     modifier: Modifier = Modifier,
     label: String,
 ) {
@@ -54,7 +58,13 @@ fun DensityPreview(
                     view?.let { density -> DensityBitmap.render(density, color).asImageBitmap() }
                 }
         }
-    val description = stringResource(R.string.overview_map_open)
+    // 点云本身对读屏只是一张图，必须换成文字：范围、里程、天数写在 summary 里。
+    val description =
+        if (view == null) {
+            stringResource(R.string.overview_map_empty)
+        } else {
+            summary
+        }
 
     Box(
         modifier =

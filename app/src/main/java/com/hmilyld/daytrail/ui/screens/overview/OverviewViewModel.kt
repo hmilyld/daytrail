@@ -8,6 +8,7 @@ import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.domain.ActivityHours
+import com.hmilyld.daytrail.domain.CityUnit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.DensityView
@@ -35,7 +36,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -67,6 +67,8 @@ data class OverviewUiState(
     val density: DensityView? = null,
     /** 去过的城市数量。与时间范围无关，是累计资产。 */
     val cityCount: Int = 0,
+    /** 还没有行政区归属的地点，见 [cityCount]：它们不参与城市统计。 */
+    val missingRegionCount: Int = 0,
 )
 
 /**
@@ -91,7 +93,14 @@ class OverviewViewModel(
         combine(selection, DayKeys.todayChanges()) { selected, today -> selected to today }
             .distinctUntilChanged()
             .flatMapLatest { (selected, today) ->
-                repository.observeDaysWithData().map { days -> Snapshot(selected, today, days) }
+                // 地点表与城市单位也进 combine：补全归属、改名、合并都只改 `place`，
+                // 不在 `track_day` 里。只订阅日汇总的话，总览的城市数 / 地点名
+                // 会停在 `WhileSubscribed` 宽限期内的旧值（城市页却是新的）。
+                combine(
+                    repository.observeDaysWithData(),
+                    repository.observePlaces(),
+                    repository.observeCityUnits(),
+                ) { days, places, units -> Snapshot(selected, today, days, places, units) }
             }.mapLatest { snapshot ->
                 withContext(Dispatchers.Default) { buildState(snapshot) }
             }.stateIn(
@@ -119,13 +128,14 @@ class OverviewViewModel(
         val shape = RingShapes.choose(rings.size, trend.activeDays)
 
         val stays = repository.observeStaysRange(range.start, range.end).first()
-        val places = repository.observePlaces().first()
+        val places = snapshot.places
         val ranking =
             PlaceRanking.rank(
                 stays.mapNotNull {
                     it.toPlaceStay()
                 },
                 places.map { it.toPlaceRef() },
+                limit = TOP_PLACES,
             )
 
         val samples = loadSamples(range)
@@ -145,7 +155,8 @@ class OverviewViewModel(
             hasAnyRecordInDb = allDays.isNotEmpty(),
             years = years,
             density = repository.densityOf(range),
-            cityCount = repository.observeCityUnits().first().size,
+            cityCount = snapshot.cityUnits.size,
+            missingRegionCount = places.count { it.place.countyCode == null },
         )
     }
 
@@ -160,6 +171,8 @@ class OverviewViewModel(
         val selection: OverviewRange,
         val today: DayKey,
         val days: List<DaySummary>,
+        val places: List<PlaceSummary>,
+        val cityUnits: List<CityUnit>,
     )
 
     private fun PlaceSummary.toPlaceRef(): PlaceRef =
