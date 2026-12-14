@@ -149,28 +149,6 @@ class OverviewViewModel(
         )
     }
 
-    /**
-     * 生成壁纸所需的轨迹。范围取当前选择，分段沿用地图的判据，
-     * 再按点数上限抽稀——「全部」范围可能有几十万个点。
-     */
-    suspend fun wallpaperData(): com.hmilyld.daytrail.domain.WallpaperData? {
-        val current = uiState.value
-        val range = current.range ?: return null
-        val trend = current.trend ?: return null
-        val samples = repository.pointSamples(range.start, range.end).map { it.sample }
-        return com.hmilyld.daytrail.domain.WallpaperData(
-            segments =
-                com.hmilyld.daytrail.domain.WallpaperSketch.thin(
-                    com.hmilyld.daytrail.domain.TrackSegmenter
-                        .segment(samples),
-                ),
-            totalMeters = trend.totalMeters,
-            activeDays = trend.activeDays,
-            firstDay = range.start,
-            lastDay = range.end,
-        )
-    }
-
     private suspend fun loadSamples(range: StatsRange): List<DatedTrackPointSample> =
         if (range.days > MAX_SAMPLE_DAYS) {
             emptyList()
