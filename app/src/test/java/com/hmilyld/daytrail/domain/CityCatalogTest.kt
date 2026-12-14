@@ -86,6 +86,29 @@ class CityCatalogTest {
     }
 
     @Test
+    fun `direct administered county stays at the province when other cities exist`() {
+        // 河南同时有郑州与济源：济源那一组的市名同样是省名，不能画成
+        // 「河南省 → 河南省」，必须直接挂在省下面。
+        val zhengzhou =
+            unit("410100", "郑州市", "410100", "郑州市", "410000", "河南省", days = 8)
+        val jiyuan =
+            unit("419001", "济源市", "419000", "河南省", "410000", "河南省", days = 3)
+        val groups = CityCatalog.group(listOf(zhengzhou, jiyuan))
+
+        val province = groups.single()
+        assertEquals("河南省", province.name)
+        assertNull(province.selfDays)
+        assertEquals(listOf("郑州市"), province.cities.map { it.name })
+        assertEquals(listOf("济源市"), province.counties.map { it.unitName })
+
+        val rows = CityCatalog.rows(groups, emptySet())
+        assertEquals(3, rows.size)
+        assertEquals("河南省", (rows[0] as CityRow.Province).name)
+        assertEquals("郑州市", (rows[1] as CityRow.City).name)
+        assertEquals("济源市", (rows[2] as CityRow.County).name)
+    }
+
+    @Test
     fun `rows show cities and hide counties until expanded`() {
         val groups = CityCatalog.group(listOf(jiangsuSuzhou(), jiangsuKunshan()))
 

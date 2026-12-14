@@ -62,6 +62,7 @@ import java.time.ZoneId
  *
  * 单位是**地级市全域**：标题写「苏州市」，数字与区县卡把昆山、常熟都算进来。
  * 列表里的市行只算市区，这里算全域，两处口径不同，页面上用副标题「全域」标明。
+ * 省直辖县级市没有所属地级市，标题改为「省直辖」，副标题只写省名。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,14 +107,28 @@ private fun CityDetailContent(
             TopAppBar(
                 title = {
                     Column {
-                        Text(text = state.cityName)
-                        if (state.provinceName.isNotBlank()) {
-                            Text(
-                                text =
+                        Text(
+                            text =
+                                if (state.directAdministrative) {
+                                    stringResource(R.string.cities_direct)
+                                } else {
+                                    state.cityName
+                                },
+                        )
+                        val scope =
+                            when {
+                                state.directAdministrative -> state.provinceName
+                                state.provinceName.isNotBlank() ->
                                     stringResource(
                                         R.string.city_detail_scope,
                                         state.provinceName,
-                                    ),
+                                    )
+
+                                else -> ""
+                            }
+                        if (scope.isNotBlank()) {
+                            Text(
+                                text = scope,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
