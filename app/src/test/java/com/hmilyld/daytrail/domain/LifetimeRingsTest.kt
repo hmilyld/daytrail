@@ -90,4 +90,45 @@ class LifetimeRingsTest {
         assertEquals(1, rings.size)
         assertEquals(2026, rings.single().year)
     }
+
+    @Test
+    fun `ring shape degrades when there is not enough data`() {
+        assertEquals(RingShape.STARTER, RingShapes.choose(years = 1, activeDays = 29))
+        assertEquals(RingShape.MONTH_ARC, RingShapes.choose(years = 1, activeDays = 30))
+        assertEquals(RingShape.RINGS, RingShapes.choose(years = 2, activeDays = 400))
+        assertEquals(RingShape.MONTH_ARC, RingShapes.choose(years = 0, activeDays = 60))
+    }
+
+    @Test
+    fun `months count active days per month`() {
+        val months =
+            LifetimeRings.months(
+                listOf(
+                    day("2026-01-05", 100.0),
+                    day("2026-01-06", 100.0),
+                    day("2026-12-01", 100.0),
+                    day("2026-02-01", 0.0, points = 0),
+                ),
+            )
+
+        assertEquals(12, months.size)
+        assertEquals(2, months[0])
+        assertEquals(0, months[1])
+        assertEquals(1, months[11])
+    }
+
+    @Test
+    fun `yearly totals keep one row per year`() {
+        val years =
+            LifetimeRings.yearly(
+                listOf(
+                    day("2025-12-31", 100.0),
+                    day("2026-01-01", 200.0),
+                ),
+            )
+
+        assertEquals(listOf(2025, 2026), years.map { it.year })
+        assertEquals(1, years.first().activeDays)
+        assertEquals(200.0, years.last().distanceMeters, 0.001)
+    }
 }

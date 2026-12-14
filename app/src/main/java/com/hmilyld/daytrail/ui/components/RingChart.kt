@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,7 +40,7 @@ fun RingChart(
     modifier: Modifier = Modifier,
     center: @Composable () -> Unit = {},
 ) {
-    val ringColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val ringColor = MaterialTheme.colorScheme.outline
     val barColor = MaterialTheme.colorScheme.primary
     val maxCount = years.maxOfOrNull { ring -> ring.days.maxOfOrNull { it.pointCount } ?: 0 } ?: 0
 
@@ -57,7 +58,7 @@ fun RingChart(
             val rings = years.takeLast(MAX_RINGS)
             val slot = (outerRadius - holeRadius) / rings.size
             val band = (slot - 2.dp.toPx()).coerceAtLeast(1.5.dp.toPx())
-            val stroke = 1.2.dp.toPx()
+            val stroke = 1.6.dp.toPx()
 
             rings.forEachIndexed { index, year ->
                 val outer = outerRadius - index * slot
@@ -100,3 +101,60 @@ fun RingChart(
  * 取最近的若干年：用户最常看的是最近这几年，更早的年份在趋势卡里仍然有数据。
  */
 private const val MAX_RINGS = 20
+
+/**
+ * 月度弧：只有一年数据时用。
+ *
+ * 12 个扇区，每个扇区的弧长 = 当月有记录的天数 / 最多的那个月。
+ * 一天一根柱在「只有 26 天」时 93% 的环是空的；按月时每个扇区都能对上
+ * 「这个月出没过几次」，空环的问题自然消失。
+ */
+@Composable
+fun MonthArcChart(
+    months: List<Int>,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    center: @Composable () -> Unit = {},
+) {
+    val trackColor = MaterialTheme.colorScheme.outline
+    val barColor = MaterialTheme.colorScheme.primary
+    val maxCount = months.maxOrNull() ?: 0
+
+    Box(
+        modifier = modifier.clearAndSetSemantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            if (months.isEmpty() || maxCount <= 0) return@Canvas
+
+            val mid = Offset(size.width / 2f, size.height / 2f)
+            val outerRadius = (minOf(size.width, size.height) / 2f) - 2.dp.toPx()
+            val band = outerRadius * 0.16f
+            val radius = outerRadius - band / 2f
+
+            drawCircle(
+                color = trackColor,
+                radius = radius,
+                center = mid,
+                style = Stroke(width = band),
+            )
+
+            val sectors = months.size
+            val gap = 1.5f
+            months.forEachIndexed { index, count ->
+                if (count <= 0) return@forEachIndexed
+                val ratio = count.toFloat() / maxCount
+                drawArc(
+                    color = barColor.copy(alpha = 0.35f + 0.65f * ratio),
+                    startAngle = -90f + index * (360f / sectors) + gap,
+                    sweepAngle = (360f / sectors) * ratio - gap * 2,
+                    useCenter = false,
+                    topLeft = Offset(mid.x - radius, mid.y - radius),
+                    size = Size(radius * 2f, radius * 2f),
+                    style = Stroke(width = band, cap = StrokeCap.Round),
+                )
+            }
+        }
+        center()
+    }
+}

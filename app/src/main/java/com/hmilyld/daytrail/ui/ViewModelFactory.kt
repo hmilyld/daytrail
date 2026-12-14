@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hmilyld.daytrail.AppContainer
-import com.hmilyld.daytrail.ui.screens.counties.CountiesViewModel
+import com.hmilyld.daytrail.ui.screens.city.CityListViewModel
 import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailViewModel
 import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsViewModel
 import com.hmilyld.daytrail.ui.screens.history.HistoryViewModel
@@ -40,7 +40,7 @@ fun appViewModelFactory(container: AppContainer): ViewModelProvider.Factory =
             OverviewViewModel(repository = container.trackRepository)
         }
         initializer {
-            CountiesViewModel(repository = container.trackRepository)
+            CityListViewModel(repository = container.trackRepository)
         }
         initializer {
             TripsViewModel(repository = container.trackRepository)

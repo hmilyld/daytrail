@@ -6,7 +6,7 @@ import com.hmilyld.daytrail.core.DayKeys
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.distanceMeters
 import com.hmilyld.daytrail.data.db.DayTrailDatabase
-import com.hmilyld.daytrail.data.db.dao.CountyVisitRow
+import com.hmilyld.daytrail.data.db.dao.CityUnitRow
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.db.entity.DayGapEntity
 import com.hmilyld.daytrail.data.db.entity.LabelSource
@@ -20,7 +20,11 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
 import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.geocode.PlaceAutoNamer
 import com.hmilyld.daytrail.domain.CityLookup
-import com.hmilyld.daytrail.domain.CountyVisit
+import com.hmilyld.daytrail.domain.CityPlace
+import com.hmilyld.daytrail.domain.CityTotals
+import com.hmilyld.daytrail.domain.CityUnit
+import com.hmilyld.daytrail.domain.CityUnitRules
+import com.hmilyld.daytrail.domain.CityVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayAggregator
 import com.hmilyld.daytrail.domain.DayGap
@@ -318,8 +322,48 @@ class LocalTrackRepository(
 
     override fun observePlaces(): Flow<List<PlaceSummary>> = placeDao.observeSummaries()
 
-    override fun observeCountyVisits(): Flow<List<CountyVisit>> =
-        placeDao.observeCountyVisits().map { rows -> rows.map { it.toCountyVisit() } }
+    override fun observeCityUnits(): Flow<List<CityUnit>> =
+        placeDao.observeCityUnits().map { rows -> rows.map { it.toCityUnit() } }
+
+    override fun observeCityUnitsOf(cityCode: String): Flow<List<CityUnit>> =
+        placeDao.observeCityUnitsOf(cityCode).map { rows -> rows.map { it.toCityUnit() } }
+
+    override fun observeCityTotals(cityCode: String): Flow<CityTotals> =
+        placeDao.observeCityTotals(cityCode).map { row ->
+            CityTotals(visitDays = row.visitDays, stayCount = row.stayCount, lastMs = row.lastMs)
+        }
+
+    override fun observeCityPlaces(cityCode: String): Flow<List<CityPlace>> =
+        placeDao.observeCityPlaces(cityCode).map { rows ->
+            rows.map { place ->
+                CityPlace(
+                    id = place.id,
+                    label = place.label,
+                    latitude = place.latitude,
+                    longitude = place.longitude,
+                )
+            }
+        }
+
+    override fun observeCityVisits(
+        cityCode: String,
+        limit: Int,
+    ): Flow<List<CityVisit>> =
+        placeDao.observeCityVisits(cityCode, limit).map { rows ->
+            rows.map { row ->
+                CityVisit(
+                    dayKey = DayKey(row.dayKey),
+                    startMs = row.startMs,
+                    endMs = row.endMs,
+                    unitName =
+                        CityUnitRules.unitName(
+                            district = row.countyName,
+                            city = row.cityName,
+                            province = null,
+                        ),
+                )
+            }
+        }
 
     override suspend fun renamePlace(
         id: Long,
@@ -744,16 +788,19 @@ internal fun StaySpan.toMarkerStay(places: List<PlaceSummary>): StayMarkers.Stay
 /** 今天（本地时区）的日期键。 */
 fun todayKey(): DayKey = DayKeys.of(System.currentTimeMillis())
 
-/** 到访县：数据库行 → 领域模型。名字可能为空，界面负责兜底。 */
-internal fun CountyVisitRow.toCountyVisit() =
-    CountyVisit(
-        countyCode = countyCode,
-        countyName = countyName.orEmpty(),
-        cityCode = cityCode,
-        cityName = cityName.orEmpty(),
-        provinceCode = provinceCode,
-        provinceName = provinceName.orEmpty(),
+/** 到访城市：数据库行 → 领域模型。名称回退与后缀判定都走 [CityUnitRules]。 */
+internal fun CityUnitRow.toCityUnit(): CityUnit {
+    val province = provinceName.orEmpty()
+    val city = CityUnitRules.cityName(cityName, province)
+    return CityUnit(
+        unitCode = unitCode,
+        unitName = CityUnitRules.unitName(district = countyName, city = city, province = province),
+        cityCode = cityCode.orEmpty(),
+        cityName = city,
+        provinceCode = provinceCode.orEmpty(),
+        provinceName = province,
         visitDays = visitDays,
         stayCount = stayCount,
         lastMs = lastMs,
     )
+}

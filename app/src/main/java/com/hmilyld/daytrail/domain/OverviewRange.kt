@@ -95,3 +95,50 @@ object OverviewRanges {
         )
     }
 }
+
+/**
+ * 范围与导航参数之间的编码。
+ *
+ * domain 里没有任何 `@Serializable`，而「按当前范围打开全屏地图页」需要把范围
+ * 塞进 NavKey。用一条短字符串承载，比给整个 sealed 层级加序列化注解干净。
+ */
+object OverviewRangeCodec {
+    private const val ALL = "all"
+    private const val RECENT_PREFIX = "recent:"
+    private const val QUARTER_SEPARATOR = "-q"
+    private const val MIN_YEAR = 1970
+    private const val MAX_YEAR = 2200
+
+    fun encode(selection: OverviewRange): String =
+        when (selection) {
+            OverviewRange.All -> ALL
+            is OverviewRange.Recent -> "$RECENT_PREFIX${selection.days}"
+            is OverviewRange.Year -> selection.year.toString()
+            is OverviewRange.Quarter -> "${selection.year}$QUARTER_SEPARATOR${selection.quarter}"
+        }
+
+    /** 解析失败一律退到「全部」：宁可少一次筛选，也不要因为一个坏参数崩掉页面。 */
+    fun decode(text: String): OverviewRange {
+        val normalized = text.trim().lowercase()
+        if (normalized == ALL) return OverviewRange.All
+
+        if (normalized.startsWith(RECENT_PREFIX)) {
+            val days = normalized.removePrefix(RECENT_PREFIX).toIntOrNull()
+            return if (days != null && days > 0) OverviewRange.Recent(days) else OverviewRange.All
+        }
+
+        val quarterIndex = normalized.indexOf(QUARTER_SEPARATOR)
+        if (quarterIndex > 0) {
+            val year = normalized.substring(0, quarterIndex).toIntOrNull()
+            val quarter =
+                normalized.substring(quarterIndex + QUARTER_SEPARATOR.length).toIntOrNull()
+            if (year != null && quarter != null && quarter in 1..4) {
+                return OverviewRange.Quarter(year, quarter)
+            }
+        }
+
+        val year = normalized.toIntOrNull()
+        if (year != null && year in MIN_YEAR..MAX_YEAR) return OverviewRange.Year(year)
+        return OverviewRange.All
+    }
+}

@@ -9,7 +9,10 @@ import com.hmilyld.daytrail.data.geocode.NamingResult
 import com.hmilyld.daytrail.data.repo.DayImportBatch
 import com.hmilyld.daytrail.data.repo.TrackRepository
 import com.hmilyld.daytrail.data.repo.toSample
-import com.hmilyld.daytrail.domain.CountyVisit
+import com.hmilyld.daytrail.domain.CityPlace
+import com.hmilyld.daytrail.domain.CityTotals
+import com.hmilyld.daytrail.domain.CityUnit
+import com.hmilyld.daytrail.domain.CityVisit
 import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DayGap
 import com.hmilyld.daytrail.domain.DaySummary
@@ -367,7 +370,18 @@ class TrackImporterTest {
 
         override fun observePlaces(): Flow<List<PlaceSummary>> = error("not used")
 
-        override fun observeCountyVisits(): Flow<List<CountyVisit>> = error("not used")
+        override fun observeCityUnits(): Flow<List<CityUnit>> = error("not used")
+
+        override fun observeCityUnitsOf(cityCode: String): Flow<List<CityUnit>> = error("not used")
+
+        override fun observeCityTotals(cityCode: String): Flow<CityTotals> = error("not used")
+
+        override fun observeCityPlaces(cityCode: String): Flow<List<CityPlace>> = error("not used")
+
+        override fun observeCityVisits(
+            cityCode: String,
+            limit: Int,
+        ): Flow<List<CityVisit>> = error("not used")
 
         override suspend fun renamePlace(
             id: Long,

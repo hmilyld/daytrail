@@ -1,6 +1,7 @@
 package com.hmilyld.daytrail.ui.components.map
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -63,16 +64,19 @@ fun DensityOverlay(
             amap.moveCamera(
                 CameraUpdateFactory.newLatLngBounds(target.bounds.toLatLngBounds(), paddingPx),
             )
-        }
+        }.onFailure { Log.d(TAG, "镜头落点失败：${it.message}") }
     }
 
     LaunchedEffect(amap, view, color) {
         overlay?.remove()
         overlay = null
-        if (amap == null || view == null) return@LaunchedEffect
+        if (amap == null || view == null) {
+            Log.d(TAG, "跳过：amap=${amap != null} view=${view != null}")
+            return@LaunchedEffect
+        }
 
         val bitmap = withContext(Dispatchers.Default) { DensityBitmap.render(view, color) }
-        overlay =
+        val result =
             runCatching {
                 amap.addGroundOverlay(
                     GroundOverlayOptions()
@@ -80,7 +84,17 @@ fun DensityOverlay(
                         .positionFromBounds(view.bounds.toLatLngBounds())
                         .zIndex(OVERLAY_Z_INDEX),
                 )
-            }.getOrNull()
+            }
+        overlay = result.getOrNull()
+        if (overlay == null) {
+            Log.d(TAG, "覆盖层添加失败：${result.exceptionOrNull()?.message}")
+        } else {
+            Log.d(
+                TAG,
+                "覆盖层已添加：cells=${view.grid.cells.size} max=${view.grid.maxCount} " +
+                    "bounds=${view.bounds} bitmap=${bitmap.width}x${bitmap.height}",
+            )
+        }
     }
 
     DisposableEffect(amap) {
@@ -93,6 +107,8 @@ fun DensityOverlay(
 
 /** 覆盖层压在其他覆盖物之上，但它自己不接收点击。 */
 private const val OVERLAY_Z_INDEX = 1f
+
+private const val TAG = "DensityOverlay"
 
 private fun GeoBounds.toLatLngBounds(): LatLngBounds =
     LatLngBounds(

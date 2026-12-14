@@ -67,9 +67,22 @@ sealed interface Destination : NavKey {
     @Serializable
     data object Trips : Destination
 
-    /** 去过的县。从总览进入。 */
+    /** 去过的城市。从总览进入。 */
     @Serializable
-    data object Counties : Destination
+    data object Cities : Destination
+
+    /** 某个地级市的详情，单位是地市全域。 */
+    @Serializable
+    data class CityDetail(
+        val cityCode: String,
+        val cityName: String,
+    ) : Destination
+
+    /** 全屏地图：按某个时间范围看密度点云。范围用 [com.hmilyld.daytrail.domain.OverviewRangeCodec] 编码。 */
+    @Serializable
+    data class TrackMap(
+        val range: String,
+    ) : Destination
 
     /** 行程详情；用起始日作为派生行程的稳定标识。 */
     @Serializable

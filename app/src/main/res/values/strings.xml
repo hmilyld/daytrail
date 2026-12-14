@@ -283,12 +283,10 @@
     <string name="overview_range_all">全部</string>
     <string name="overview_quarter_all">全年</string>
     <string name="overview_quarter_short">Q%1$d</string>
-    <string name="overview_metric_distance">总里程</string>
     <string name="overview_metric_days">记录天数</string>
     <string name="overview_metric_daily">日均</string>
     <string name="overview_rings_title">年轮</string>
     <string name="overview_rings_note">每年一圈 · 一天一根</string>
-    <string name="overview_rings_empty">这段时间还没有轨迹</string>
     <string name="overview_rings_center">%1$s · %2$d 天</string>
     <string name="overview_rings_caption">由外向内：%1$d → %2$d</string>
     <string name="overview_rings_desc">年轮：%1$d 圈，共 %2$d 天有记录，%3$s 公里</string>
@@ -305,6 +303,19 @@
     <string name="overview_empty_title">还没有轨迹</string>
     <string name="overview_empty_body">记录几天之后，这里会有年轮、里程趋势，以及这些年走过的地方。</string>
     <string name="overview_map_summary">%1$s 公里 · %2$d 天</string>
+    <string name="overview_map_title">地图</string>
+    <string name="overview_map_open">看全部轨迹</string>
+    <string name="overview_map_empty">这段时间还没有轨迹</string>
+    <string name="overview_metric_cities">去过的城市</string>
+    <string name="overview_metric_cities_unit">座</string>
+    <string name="overview_rings_starter">已记录 %1$d 天</string>
+    <string name="overview_rings_starter_body">再记录几天，这里会出现按天的年轮。</string>
+    <string name="overview_month_arc_desc">月度分布：%1$d 天有记录，共 %2$s 公里</string>
+    <string name="overview_month_arc_caption">1–12 月 · 弧长 = 当月有记录的天数</string>
+    <string name="overview_years_title">年份</string>
+    <string name="overview_years_note">点一年看那一年</string>
+    <string name="overview_range_empty_title">这段时间还没有轨迹</string>
+    <string name="overview_range_empty_body">换一个时间范围看看。</string>
     <string name="overview_wallpaper_open">做成壁纸</string>
     <string name="overview_wallpaper_title">做成壁纸</string>
     <string name="overview_wallpaper_desc">用当前范围的轨迹生成一张图：不含地图底图，也不含地名。</string>
@@ -319,16 +330,34 @@
     <string name="overview_wallpaper_folder">行迹</string>
     <string name="overview_wallpaper_caption">%1$d.%2$02d – %3$d.%4$02d</string>
 
-    <!-- 去过的县 -->
-    <string name="counties_title">去过的县</string>
-    <string name="counties_open">全部县</string>
-    <string name="counties_summary">%1$d / %2$d 个县级行政区</string>
-    <string name="counties_note">在某个县有停留才算；高铁、自驾路过不计入。</string>
-    <string name="counties_province">%1$s · %2$d 个县</string>
-    <string name="counties_row_detail">去过 %1$d 天 · 停留 %2$d 次 · 最近 %3$s</string>
-    <string name="counties_unknown">未命名区县</string>
-    <string name="counties_empty_title">还没有可以统计的县</string>
-    <string name="counties_empty_body">地点补全名称后会自动归类到省、市、县；那一步需要联网一次。</string>
+    <!-- 去过的城市 -->
+    <string name="cities_title">去过的城市</string>
+    <string name="cities_open">全部城市</string>
+    <string name="cities_summary">%1$d 座城市</string>
+    <string name="cities_card_value">%1$d 座</string>
+    <string name="cities_note">在某个城市有停留才算；高铁、自驾路过不计入。</string>
+    <string name="cities_days">%1$d 天</string>
+    <string name="cities_units">%1$d 座</string>
+    <string name="cities_city_subtitle">%1$d 天 · %2$d 个县</string>
+    <string name="cities_expand">展开</string>
+    <string name="cities_collapse">收起</string>
+    <string name="cities_unknown">未知</string>
+    <string name="cities_empty_title">还没有可以统计的城市</string>
+    <string name="cities_empty_body">地点补全名称后会自动归类到省、市、县；那一步需要联网一次。</string>
+
+    <!-- 城市详情 -->
+    <string name="city_detail_scope">%1$s · 全域</string>
+    <string name="city_detail_places">%1$d 处地点 · %2$d 个区县</string>
+    <string name="city_detail_counties">区县</string>
+    <string name="city_detail_recent">最近到访</string>
+    <string name="city_detail_empty">这里还没有记录</string>
+    <string name="city_detail_metric_days">去过</string>
+    <string name="city_detail_metric_stays">停留</string>
+    <string name="city_detail_metric_last">最近一次</string>
+    <string name="city_detail_unit_days">天</string>
+    <string name="city_detail_unit_stays">次</string>
+    <string name="city_detail_unit_days_stays">%1$d 天 · %2$d 次</string>
+    <string name="city_detail_visit_time">%1$s–%2$s</string>
 
     <!-- 诊断日志 -->
     <string name="diagnostics_title">诊断日志</string>

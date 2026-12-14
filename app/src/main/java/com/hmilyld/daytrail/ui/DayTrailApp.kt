@@ -35,12 +35,15 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
+import com.hmilyld.daytrail.domain.OverviewRangeCodec
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
-import com.hmilyld.daytrail.ui.screens.counties.CountyListScreen
+import com.hmilyld.daytrail.ui.screens.city.CityDetailScreen
+import com.hmilyld.daytrail.ui.screens.city.CityListScreen
 import com.hmilyld.daytrail.ui.screens.daydetail.DayDetailScreen
 import com.hmilyld.daytrail.ui.screens.diagnostics.DiagnosticsScreen
 import com.hmilyld.daytrail.ui.screens.history.HistoryScreen
+import com.hmilyld.daytrail.ui.screens.map.TrackMapScreen
 import com.hmilyld.daytrail.ui.screens.onboarding.OnboardingScreen
 import com.hmilyld.daytrail.ui.screens.overview.OverviewScreen
 import com.hmilyld.daytrail.ui.screens.permission.PermissionScreen
@@ -283,12 +286,36 @@ private fun NavHost(
                         container = container,
                         onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
                         onOpenPlaces = { backStack.add(Destination.Places) },
-                        onOpenCounties = { backStack.add(Destination.Counties) },
+                        onOpenCities = { backStack.add(Destination.Cities) },
+                        onOpenMap = { range ->
+                            backStack.add(
+                                Destination.TrackMap(OverviewRangeCodec.encode(range)),
+                            )
+                        },
                     )
                 }
-                entry<Destination.Counties> {
-                    CountyListScreen(
+                entry<Destination.Cities> {
+                    CityListScreen(
                         container = container,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenCity = { code, name ->
+                            backStack.add(Destination.CityDetail(code, name))
+                        },
+                    )
+                }
+                entry<Destination.CityDetail> { key ->
+                    CityDetailScreen(
+                        container = container,
+                        cityCode = key.cityCode,
+                        cityName = key.cityName,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
+                    )
+                }
+                entry<Destination.TrackMap> { key ->
+                    TrackMapScreen(
+                        container = container,
+                        rangeText = key.range,
                         onBack = { backStack.removeLastOrNull() },
                     )
                 }

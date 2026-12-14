@@ -12,22 +12,20 @@ import com.hmilyld.daytrail.domain.DatedTrackPointSample
 import com.hmilyld.daytrail.domain.DaySummary
 import com.hmilyld.daytrail.domain.DensityView
 import com.hmilyld.daytrail.domain.HourBucket
-import com.hmilyld.daytrail.domain.LifetimeDensity
 import com.hmilyld.daytrail.domain.LifetimeRings
 import com.hmilyld.daytrail.domain.OverviewRange
 import com.hmilyld.daytrail.domain.OverviewRanges
 import com.hmilyld.daytrail.domain.PlaceRanking
 import com.hmilyld.daytrail.domain.PlaceRef
 import com.hmilyld.daytrail.domain.PlaceUsage
+import com.hmilyld.daytrail.domain.RingShape
+import com.hmilyld.daytrail.domain.RingShapes
 import com.hmilyld.daytrail.domain.RingYear
-import com.hmilyld.daytrail.domain.StatsDay
 import com.hmilyld.daytrail.domain.StatsRange
 import com.hmilyld.daytrail.domain.StatsRanges
 import com.hmilyld.daytrail.domain.StatsTrend
-import com.hmilyld.daytrail.domain.TrackSegmenter
 import com.hmilyld.daytrail.domain.TrendSummary
-import com.hmilyld.daytrail.domain.WallpaperData
-import com.hmilyld.daytrail.domain.WallpaperSketch
+import com.hmilyld.daytrail.domain.YearTotal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,17 +48,25 @@ data class OverviewUiState(
     val range: StatsRange? = null,
     val trend: TrendSummary? = null,
     val rings: List<RingYear> = emptyList(),
+    /** 月度弧的数据；只有 [shape] 为 MONTH_ARC 时才画。 */
+    val months: List<Int> = emptyList(),
+    val shape: RingShape = RingShape.STARTER,
+    /** 年份条：全库每年的总量，**不随范围变化**，否则点一年就看不到别的年份。 */
+    val allYears: List<YearTotal> = emptyList(),
     val hours: List<HourBucket> = emptyList(),
     /** 范围太大时不读原始点，时段分布整块隐藏，而不是给一张空图。 */
     val hoursAvailable: Boolean = true,
     val topPlaces: List<PlaceUsage> = emptyList(),
+    /** 当前范围有没有轨迹。 */
     val hasAnyRecord: Boolean = false,
+    /** 全库有没有轨迹。两个空态要分开：全库空才隐藏范围控件。 */
+    val hasAnyRecordInDb: Boolean = false,
     /** 范围选择器里可选的年份，最新在前。 */
     val years: List<Int> = emptyList(),
     /** 密度点云；这段时间一个点都没有时为 null。 */
     val density: DensityView? = null,
-    /** 去过的县数量。与时间范围无关，是累计资产。 */
-    val countyCount: Int = 0,
+    /** 去过的城市数量。与时间范围无关，是累计资产。 */
+    val cityCount: Int = 0,
 )
 
 /**
@@ -99,16 +105,18 @@ class OverviewViewModel(
     }
 
     private suspend fun buildState(snapshot: Snapshot): OverviewUiState {
-        val earliest = snapshot.days.minByOrNull { it.dateKey }?.let { DayKeys.parse(it.dateKey) }
+        val allDays = snapshot.days
+        val earliest = allDays.earliestDay()
         val range = OverviewRanges.resolve(snapshot.selection, snapshot.today, earliest)
         val years = OverviewRanges.years(snapshot.today, earliest)
 
         val previousRange = StatsRanges.previous(range)
-        val inRange = snapshot.days.filterIn(range)
-        val previousDays = snapshot.days.filterIn(previousRange).mapNotNull { it.toStatsDay() }
+        val inRange = allDays.inRange(range)
+        val previousDays = allDays.inRange(previousRange).mapNotNull { it.toStatsDay() }
         val statsDays = inRange.mapNotNull { it.toStatsDay() }
         val trend = StatsTrend.build(range, statsDays, previousDays)
         val rings = LifetimeRings.build(statsDays)
+        val shape = RingShapes.choose(rings.size, trend.activeDays)
 
         val stays = repository.observeStaysRange(range.start, range.end).first()
         val places = repository.observePlaces().first()
@@ -127,39 +135,35 @@ class OverviewViewModel(
             range = range,
             trend = trend,
             rings = rings,
+            months = LifetimeRings.months(statsDays),
+            shape = shape,
+            allYears = LifetimeRings.yearly(allDays.mapNotNull { it.toStatsDay() }),
             hours = ActivityHours.buckets(samples),
             hoursAvailable = range.days <= MAX_SAMPLE_DAYS,
             topPlaces = ranking,
             hasAnyRecord = trend.activeDays > 0,
+            hasAnyRecordInDb = allDays.isNotEmpty(),
             years = years,
-            density = loadDensity(range),
-            countyCount = repository.observeCountyVisits().first().size,
+            density = repository.densityOf(range),
+            cityCount = repository.observeCityUnits().first().size,
         )
-    }
-
-    /**
-     * 密度点云分两步：先拿外接框决定格子多大，再按这个步长聚合。
-     *
-     * 两步都是 SQL 聚合，返回的只是几千行格子，不会把原始点拉进内存。
-     */
-    private suspend fun loadDensity(range: StatsRange): DensityView? {
-        val bounds = repository.pointBounds(range.start, range.end) ?: return null
-        val plan = LifetimeDensity.plan(bounds)
-        val cells = repository.densityCells(range.start, range.end, plan)
-        return LifetimeDensity.view(cells, plan)
     }
 
     /**
      * 生成壁纸所需的轨迹。范围取当前选择，分段沿用地图的判据，
      * 再按点数上限抽稀——「全部」范围可能有几十万个点。
      */
-    suspend fun wallpaperData(): WallpaperData? {
+    suspend fun wallpaperData(): com.hmilyld.daytrail.domain.WallpaperData? {
         val current = uiState.value
         val range = current.range ?: return null
         val trend = current.trend ?: return null
         val samples = repository.pointSamples(range.start, range.end).map { it.sample }
-        return WallpaperData(
-            segments = WallpaperSketch.thin(TrackSegmenter.segment(samples)),
+        return com.hmilyld.daytrail.domain.WallpaperData(
+            segments =
+                com.hmilyld.daytrail.domain.WallpaperSketch.thin(
+                    com.hmilyld.daytrail.domain.TrackSegmenter
+                        .segment(samples),
+                ),
             totalMeters = trend.totalMeters,
             activeDays = trend.activeDays,
             firstDay = range.start,
@@ -179,24 +183,6 @@ class OverviewViewModel(
         val today: DayKey,
         val days: List<DaySummary>,
     )
-
-    /**
-     * 用字符串比较筛日期。
-     *
-     * `yyyy-MM-dd` 的字典序与时间顺序一致（零填充、定长），所以不需要逐个解析成
-     * `LocalDate`——十年 3650 行，每次范围切换都解析一遍纯属浪费。
-     */
-    private fun List<DaySummary>.filterIn(range: StatsRange): List<DaySummary> =
-        filter { it.dateKey >= range.start.value && it.dateKey <= range.end.value }
-
-    private fun DaySummary.toStatsDay(): StatsDay? {
-        val key = DayKeys.parse(dateKey) ?: return null
-        return StatsDay(
-            dateKey = key,
-            distanceMeters = distanceMeters,
-            pointCount = pointCount,
-        )
-    }
 
     private fun PlaceSummary.toPlaceRef(): PlaceRef =
         PlaceRef(

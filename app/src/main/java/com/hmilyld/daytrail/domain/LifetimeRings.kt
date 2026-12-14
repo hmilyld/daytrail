@@ -29,6 +29,43 @@ data class RingYear(
 )
 
 /**
+ * 一年在年份条上的样子。与 [RingYear] 的区别：这里不带每一天的细节，
+ * 只保留画柱子需要的三个数，十年也只有十行。
+ */
+data class YearTotal(
+    val year: Int,
+    val distanceMeters: Double,
+    val activeDays: Int,
+)
+
+/** 年轮在数据量不足时的三种形态。 */
+enum class RingShape {
+    /** 一年一圈、一天一根。 */
+    RINGS,
+
+    /** 只有一年：环分 12 个月，柱是当月有记录的天数。 */
+    MONTH_ARC,
+
+    /** 不足 30 天：不画环，给一句说明。 */
+    STARTER,
+}
+
+object RingShapes {
+    /** 少于这么多天时不画环——26 天画在 365 个位置上，93% 的环是空的。 */
+    const val STARTER_MAX_DAYS = 30
+
+    fun choose(
+        years: Int,
+        activeDays: Int,
+    ): RingShape =
+        when {
+            activeDays < STARTER_MAX_DAYS -> RingShape.STARTER
+            years <= 1 -> RingShape.MONTH_ARC
+            else -> RingShape.RINGS
+        }
+}
+
+/**
  * 把每天的汇总折成「一年一圈」。
  *
  * 这是长版「档案图」的唯一数据来源：一圈一年，由外向内是从早到晚，
@@ -63,4 +100,32 @@ object LifetimeRings {
                 )
             }
     }
+
+    /** 年份条的数据：每年一行，升序。 */
+    fun yearly(days: Iterable<StatsDay>): List<YearTotal> =
+        build(days).map { ring ->
+            YearTotal(
+                year = ring.year,
+                distanceMeters = ring.distanceMeters,
+                activeDays = ring.activeDays,
+            )
+        }
+
+    /**
+     * 月度弧的数据：12 个月各自「有记录的天数」。
+     *
+     * 只有一年数据时，按月比按天诚实：一天一根柱时 365 个位置里只有几十根，
+     * 按月时每个月的弧长都能对上「这个月出没过几次」。
+     */
+    fun months(days: Iterable<StatsDay>): List<Int> {
+        val counts = IntArray(MONTHS)
+        for (day in days) {
+            if (day.pointCount <= 0) continue
+            val month = LocalDate.parse(day.dateKey.value).monthValue - 1
+            counts[month] += 1
+        }
+        return counts.toList()
+    }
+
+    private const val MONTHS = 12
 }

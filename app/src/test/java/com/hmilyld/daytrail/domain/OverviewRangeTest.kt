@@ -107,4 +107,26 @@ class OverviewRangeTest {
         assertEquals(StatsBucket.MONTH, StatsRanges.bucketFor(1800))
         assertEquals(StatsBucket.YEAR, StatsRanges.bucketFor(1801))
     }
+
+    @Test
+    fun `range codec round trips every shape`() {
+        val shapes =
+            listOf(
+                OverviewRange.All,
+                OverviewRange.Recent(30),
+                OverviewRange.Year(2026),
+                OverviewRange.Quarter(2026, 4),
+            )
+
+        shapes.forEach { shape ->
+            assertEquals(shape, OverviewRangeCodec.decode(OverviewRangeCodec.encode(shape)))
+        }
+    }
+
+    @Test
+    fun `range codec falls back to all on garbage`() {
+        listOf("", "nonsense", "recent:0", "2026-q9", "-1").forEach { text ->
+            assertEquals(OverviewRange.All, OverviewRangeCodec.decode(text))
+        }
+    }
 }
