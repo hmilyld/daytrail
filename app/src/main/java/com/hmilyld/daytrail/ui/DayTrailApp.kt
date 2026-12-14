@@ -217,17 +217,12 @@ private fun NavHost(
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
-        // 转场策略：
-        // - 顶层 Tab 之间切换用无动画（Material 规范：底部导航切换不滑动、不淡入）
-        // - 进入详情页用水平滑入，返回用水平滑出，符合层级关系的空间连续性
-        // 顶层 Tab 之间如果保留淡入淡出，地图页退出时即使有 TextureView 也仍有残影，
-        // 而且底部导航切换加动画本身就是反模式。
+        // 转场策略：**所有**页面切换都不做动画——顶层 Tab 与进入 / 返回详情页一致。
+        //
+        // 曾经用「滑入 + 淡出」：手指下滑到一半时两页各露一半，用户看到的是
+        // 「文字叠在一起」；淡出还会让滑入的页面看着是半透明的。底部导航切换
+        // 加动画本身就是反模式，地图页退出时即使有 TextureView 也仍有残影。
         transitionSpec = {
-            // 页面切换一律不做动画。
-            //
-            // 曾经用「滑入 + 淡出」：手指下滑到一半时两页各露一半，用户看到的是
-            // 「文字叠在一起」；淡出还会让滑入的页面看着是半透明的。顶部导航本来
-            // 就没有动画（4.9），详情页也用同一套最省事、最不会看错。
             EnterTransition.None togetherWith ExitTransition.None
         },
         popTransitionSpec = {
@@ -349,6 +344,7 @@ private fun NavHost(
                         container = container,
                         onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
                         onAddPlace = { backStack.add(Destination.PlacePicker) },
+                        onBack = { backStack.removeLastOrNull() },
                     )
                 }
                 entry<Destination.PlaceDetail> { key ->

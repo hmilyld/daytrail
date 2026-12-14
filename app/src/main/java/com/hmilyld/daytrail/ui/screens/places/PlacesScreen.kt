@@ -87,9 +87,8 @@ fun PlacesScreen(
     container: AppContainer,
     onOpenPlace: (Long) -> Unit,
     onAddPlace: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 一级入口进入时为 null：没有「上一页」可回。 */
-    onBack: (() -> Unit)? = null,
 ) {
     val viewModel: PlacesViewModel = viewModel(factory = appViewModelFactory(container))
     val places by viewModel.places.collectAsStateWithLifecycle()
@@ -181,13 +180,13 @@ fun PlacesScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.places_title)) },
                 navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back),
-                            )
-                        }
+                    // 地点已不是底部导航的一级入口（总览 / 我的都会 push 进来），
+                    // 始终要有可见的返回箭头，不能只依赖系统返回手势。
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
