@@ -209,7 +209,7 @@
     <string name="places_rename">重命名地点</string>
     <string name="places_never_visited">还没记录到停留</string>
     <string name="places_last_seen">最近 %1$d月%2$d日</string>
-    <string name="places_autoname">补全名称</string>
+    <string name="places_autoname">补全名称与归属</string>
     <string name="places_autoname_running">补全中…</string>
     <string name="places_autoname_done">已补全 %1$d 个地点</string>
     <string name="places_autoname_failed">没能补全：这些位置查不到名字，或网络暂时不可用</string>
@@ -336,6 +336,8 @@
     <string name="cities_summary">%1$d 座城市</string>
     <string name="cities_card_value">%1$d 座</string>
     <string name="cities_note">在某个城市有停留才算；高铁、自驾路过不计入。</string>
+    <string name="cities_note_empty">地点还没有行政区归属，补全后这里会自动归类。</string>
+    <string name="cities_go_backfill">去补全</string>
     <string name="cities_days">%1$d 天</string>
     <string name="cities_units">%1$d 座</string>
     <string name="cities_city_subtitle">%1$d 天 · %2$d 个县</string>

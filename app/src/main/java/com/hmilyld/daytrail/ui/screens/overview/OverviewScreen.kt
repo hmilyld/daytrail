@@ -514,7 +514,11 @@ private fun OverviewList(
             onOpenPlace = onOpenPlace,
             onOpenPlaces = onOpenPlaces,
         )
-        CitiesCard(count = state.cityCount, onOpenCities = onOpenCities)
+        CitiesCard(
+            count = state.cityCount,
+            onOpenCities = onOpenCities,
+            onOpenPlaces = onOpenPlaces,
+        )
         if (state.hoursAvailable) {
             HoursCard(hours = state.hours)
         }
@@ -1097,11 +1101,15 @@ private fun PlaceUsageRow(
 private fun CitiesCard(
     count: Int,
     onOpenCities: () -> Unit,
+    onOpenPlaces: () -> Unit,
 ) {
+    val empty = count == 0
+
     SectionCard(
         title = stringResource(R.string.cities_title),
-        actionLabel = stringResource(R.string.cities_open),
-        onAction = onOpenCities,
+        actionLabel =
+            stringResource(if (empty) R.string.cities_go_backfill else R.string.cities_open),
+        onAction = if (empty) onOpenPlaces else onOpenCities,
     ) {
         Text(
             text = stringResource(R.string.cities_card_value, count),
@@ -1114,7 +1122,7 @@ private fun CitiesCard(
                 },
         )
         Text(
-            text = stringResource(R.string.cities_note),
+            text = stringResource(if (empty) R.string.cities_note_empty else R.string.cities_note),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = TrailSpacing.xs),

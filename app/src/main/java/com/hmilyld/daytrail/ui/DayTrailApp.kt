@@ -301,6 +301,7 @@ private fun NavHost(
                         onOpenCity = { code, name ->
                             backStack.add(Destination.CityDetail(code, name))
                         },
+                        onOpenPlaces = { backStack.add(Destination.Places) },
                     )
                 }
                 entry<Destination.CityDetail> { key ->

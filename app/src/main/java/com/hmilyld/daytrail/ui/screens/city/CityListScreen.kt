@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -60,6 +61,7 @@ fun CityListScreen(
     container: AppContainer,
     onBack: () -> Unit,
     onOpenCity: (String, String) -> Unit,
+    onOpenPlaces: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: CityListViewModel = viewModel(factory = appViewModelFactory(container))
@@ -70,6 +72,7 @@ fun CityListScreen(
         onBack = onBack,
         onToggleCity = viewModel::toggleCity,
         onOpenCity = onOpenCity,
+        onOpenPlaces = onOpenPlaces,
         modifier = modifier,
     )
 }
@@ -80,6 +83,7 @@ private fun CityListContent(
     onBack: () -> Unit,
     onToggleCity: (String) -> Unit,
     onOpenCity: (String, String) -> Unit,
+    onOpenPlaces: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -93,12 +97,26 @@ private fun CityListContent(
                 state.loading ->
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 state.unitCount == 0 ->
-                    EmptyState(
-                        icon = Icons.Outlined.Place,
-                        title = stringResource(R.string.cities_empty_title),
-                        body = stringResource(R.string.cities_empty_body),
+                    Column(
                         modifier = Modifier.fillMaxSize(),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        EmptyState(
+                            icon = Icons.Outlined.Place,
+                            title = stringResource(R.string.cities_empty_title),
+                            body = stringResource(R.string.cities_empty_body),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // 0 座城市通常不是「没去过」，而是地点还没有行政区归属。
+                        // 直接给一条去补全的路，别让用户自己找。
+                        TextButton(onClick = onOpenPlaces) {
+                            Text(
+                                text = stringResource(R.string.cities_go_backfill),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
                 else ->
                     CityBody(
                         state = state,
