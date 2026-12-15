@@ -33,6 +33,7 @@ import com.hmilyld.daytrail.domain.DensityPlan
 import com.hmilyld.daytrail.domain.GapDetector
 import com.hmilyld.daytrail.domain.GeoBounds
 import com.hmilyld.daytrail.domain.GridCellCount
+import com.hmilyld.daytrail.domain.ParkingSpans
 import com.hmilyld.daytrail.domain.PlaceMerge
 import com.hmilyld.daytrail.domain.PlaceResolver
 import com.hmilyld.daytrail.domain.RouteOverride
@@ -166,6 +167,9 @@ class LocalTrackRepository(
             }
 
         val stats = DayAggregator.aggregate(samples)
+        // 停放证据由 addParkingSpan 写入、由重算读取；这里的 upsert 必须原样保留，
+        // 否则每次落点后的重算都会把当天的停放区间清空。
+        val parkingRaw = dayDao.findByKey(dayKey.value)?.parkingSpans ?: ""
         dayDao.upsert(
             TrackDayEntity(
                 dateKey = dayKey.value,
@@ -175,13 +179,21 @@ class LocalTrackRepository(
                 pointCount = stats.pointCount,
                 startedAt = stats.startedAt,
                 endedAt = stats.endedAt,
+                parkingSpans = parkingRaw,
             ),
         )
 
         // 停留段与断点都是「按天全量重算」，先清后写，避免累积脏数据
         stayDao.deleteDay(dayKey.value)
-        val detected =
-            stayDetector.detect(samples.map { StayDetector.TimedPoint(it.timestampMs, it.point) })
+        // 停放区间转成两点证据一起参与停留识别（不写 track_point）。
+        // 跨天停放已在写入时按日界拆开，所以这里只会看到落在当天的那一段。
+        val parkingSpans = ParkingSpans.decode(parkingRaw)
+        val stayInput =
+            (
+                samples.map { StayDetector.TimedPoint(it.timestampMs, it.point) } +
+                    ParkingSpans.evidencePoints(parkingSpans)
+            ).sortedBy { it.timestampMs }
+        val detected = stayDetector.detect(stayInput)
         val knownPlaces = placeDao.all().toMutableList()
         val stays =
             detected.map { stay ->
@@ -216,6 +228,27 @@ class LocalTrackRepository(
             }
         if (gaps.isNotEmpty()) {
             gapDao.insertAll(gaps)
+        }
+    }
+
+    override suspend fun addParkingSpan(
+        startMs: Long,
+        endMs: Long,
+        point: GeoPoint,
+    ) {
+        val slices = ParkingSpans.splitByDay(startMs, endMs, point)
+        if (slices.isEmpty()) return
+        database.withTransaction {
+            slices.forEach { slice ->
+                val existing = dayDao.findByKey(slice.dayKey.value)
+                val current = ParkingSpans.decode(existing?.parkingSpans ?: "")
+                val merged = ParkingSpans.merge(current + slice.span)
+                dayDao.upsert(
+                    (existing ?: TrackDayEntity(dateKey = slice.dayKey.value))
+                        .copy(parkingSpans = ParkingSpans.encode(merged)),
+                )
+                recomputeDay(slice.dayKey)
+            }
         }
     }
 

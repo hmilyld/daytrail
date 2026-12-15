@@ -31,6 +31,14 @@ data class TrackDayEntity(
     /** 归属的行程，未归入行程时为 null。M3 填充。 */
     @ColumnInfo(name = "trip_id")
     val tripId: Long? = null,
+    /**
+     * 当天的 WiFi 停放区间（JSON，见 [com.hmilyld.daytrail.domain.ParkingSpans]）。
+     *
+     * 不是轨迹数据：只作为停留识别的证据，决定停留与地点是否被记录；
+     * 不进点数、里程、回放与导出轨迹。
+     */
+    @ColumnInfo(name = "parking_spans")
+    val parkingSpans: String = "",
 )
 
 /**
