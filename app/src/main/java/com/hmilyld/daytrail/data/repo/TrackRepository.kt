@@ -81,6 +81,19 @@ interface TrackRepository {
     /** 重算某天的汇总与停留段，并写入断点。 */
     suspend fun recomputeDay(dayKey: DayKey)
 
+    /**
+     * 记录一段 WiFi 停放，作为停留与地点的证据。
+     *
+     * **不写 `track_point`**：轨迹、点数、里程、回放与导出轨迹都不受影响。
+     * 区间会按本地日界拆到每一天，写入 `track_day.parking_spans` 并重算那些天，
+     * 让「在 WiFi 里待了很久」也能形成停留、归到地点。
+     */
+    suspend fun addParkingSpan(
+        startMs: Long,
+        endMs: Long,
+        point: GeoPoint,
+    )
+
     // ---- 读取 ----
 
     /** 某天的汇总。返回的是界面模型，不是 Room 实体。 */

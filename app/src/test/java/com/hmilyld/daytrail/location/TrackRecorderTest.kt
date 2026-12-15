@@ -70,6 +70,12 @@ internal class FakeTrackRepository : TrackRepository {
         recomputed += dayKey
     }
 
+    override suspend fun addParkingSpan(
+        startMs: Long,
+        endMs: Long,
+        point: GeoPoint,
+    ) = Unit
+
     override fun observeDay(dayKey: DayKey): Flow<DaySummary?> = flowOf(null)
 
     override suspend fun pointsOfDay(dayKey: DayKey): List<TrackPointSample> = emptyList()

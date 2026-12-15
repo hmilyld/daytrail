@@ -41,6 +41,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
  * - v6：place 新增 place_role（家 / 公司 / 无，用户自己标，重算不动它）
  * - v7：给 track_point(ts) 与 stay_segment(place_id) 补索引，只加索引不动数据
  * - v8：place 新增省 / 市 / 县三对代码与名称（县级到访统计用，不涉及边界数据）
+ * - v9：track_day 新增 parking_spans（WiFi 停放区间，作为停留证据；不写轨迹点）
  */
 @Database(
     entities = [
@@ -54,7 +55,7 @@ import com.hmilyld.daytrail.data.db.entity.TrackPointEntity
         TrackEditEntity::class,
     ],
     // 必须与 companion 里的 DB_VERSION 保持一致（KSP 不认类内 const 作为注解实参）。
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class DayTrailDatabase : RoomDatabase() {
@@ -86,7 +87,7 @@ abstract class DayTrailDatabase : RoomDatabase() {
     companion object {
         /** 备份模块要知道库文件名与版本才能校验/替换，但这里不能改 schema。 */
         internal const val NAME = "daytrail.db"
-        internal const val DB_VERSION = 8
+        internal const val DB_VERSION = 9
 
         /** v1 → v2：只加一张表，不动已有数据。 */
         private val MIGRATION_1_2 =
@@ -223,6 +224,21 @@ abstract class DayTrailDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * v8 → v9：`track_day` 加一列 WiFi 停放区间。
+         *
+         * **只加列，不新建表**：`BackupManifest.TABLES` 一个字都不用改，旧备份仍可恢复。
+         * 停放期间不采 `track_point`；没有这条证据，跨天停放不会生成停留与地点。
+         */
+        internal val MIGRATION_8_9: Migration =
+            object : Migration(8, 9) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `track_day` ADD COLUMN `parking_spans` TEXT NOT NULL DEFAULT ''",
+                    )
+                }
+            }
+
         /** 地区列名。迁移与合并逻辑共用同一份清单，避免两边写歪。 */
         internal val REGION_COLUMNS =
             listOf(
@@ -244,6 +260,7 @@ abstract class DayTrailDatabase : RoomDatabase() {
                 MIGRATION_5_6,
                 MIGRATION_6_7,
                 MIGRATION_7_8,
+                MIGRATION_8_9,
             )
 
         fun create(context: Context): DayTrailDatabase =

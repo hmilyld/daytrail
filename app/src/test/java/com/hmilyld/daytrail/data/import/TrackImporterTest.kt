@@ -319,6 +319,12 @@ class TrackImporterTest {
 
         override suspend fun recomputeDay(dayKey: DayKey) = error("not used")
 
+        override suspend fun addParkingSpan(
+            startMs: Long,
+            endMs: Long,
+            point: GeoPoint,
+        ) = Unit
+
         override fun observePoints(dayKey: DayKey): Flow<List<TrackPointSample>> = error("not used")
 
         override suspend fun staysOfDay(dayKey: DayKey): List<StaySpan> = error("not used")

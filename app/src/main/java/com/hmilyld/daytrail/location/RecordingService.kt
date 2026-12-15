@@ -152,6 +152,15 @@ class RecordingService : Service() {
     /** 停放判定的采集器。连上与断开都在这里收口。 */
     private var parkingJob: Job? = null
 
+    /**
+     * 当前这段停放的开始时间与位置（进入停放时的最后已知位置）。
+     *
+     * `0L` / `null` 表示没有待收尾的停放。停放期间不采点，这段区间是停留与地点的
+     * 唯一证据（见 `docs/wifi-parking.md`）。
+     */
+    private var parkingStartedAtMs = 0L
+    private var parkingPoint: GeoPoint? = null
+
     private fun newNetworkProbe(): NetworkProbe =
         NetworkProbe(
             source = systemSource,
@@ -237,6 +246,8 @@ class RecordingService : Service() {
         // 新会话：清掉上一次的异常状态
         tempo.reset()
         parkingPolicy.reset()
+        parkingStartedAtMs = 0L
+        parkingPoint = null
         lastFixAtMs = System.currentTimeMillis()
         lastNotificationText = null
         appContainer.recordingState.setLocationIssue(null)
@@ -447,6 +458,10 @@ class RecordingService : Service() {
      * 恢复订阅、补一个点、再降回去，比一直睡着更费电，还会留下一堆无意义的点。
      */
     private suspend fun enterParking() {
+        // 停放期间不采点，进入时的最后位置就是这段时间唯一的位置证据。
+        parkingStartedAtMs = System.currentTimeMillis()
+        parkingPoint = appContainer.recordingState.lastFix.value
+
         // 先置位再悬挂订阅：flatMapLatest 的取消是异步的，队列里可能还有在途的点，
         // onFix 的守卫要能看到 parked = true。
         appContainer.recordingState.setParked(true)
@@ -485,6 +500,8 @@ class RecordingService : Service() {
     private suspend fun exitParking() {
         appContainer.recordingState.setParked(false)
         appContainer.recordingState.setFixStale(false)
+        // 把这段停放作为停留证据写入（不写轨迹点）；跨天会按日界拆开。
+        recordParkingSpan()
         log("parking", "WiFi 断开，恢复采样")
 
         val issue = currentIssue()
@@ -508,6 +525,52 @@ class RecordingService : Service() {
         watchdog = newWatchdog().also { it.start() }
     }
 
+    /** 一段待写入的停放区间（进入位置 + 起止时间）。 */
+    private data class PendingParkingSpan(
+        val startMs: Long,
+        val endMs: Long,
+        val point: GeoPoint,
+    )
+
+    /** 收尾当前停放区间并写入。用于 `exitParking`。 */
+    private suspend fun recordParkingSpan() {
+        val span = takePendingParkingSpan() ?: return
+        writeParkingSpan(span)
+    }
+
+    /**
+     * 取出并清空待收尾的停放区间。
+     *
+     * 位置取进入停放时的最后已知位置（不出门时它就是所在的地点），不额外请求定位。
+     * 没有位置（进入停放前一个点都没采到）或时长非正就返回 null。
+     */
+    private fun takePendingParkingSpan(): PendingParkingSpan? {
+        val start = parkingStartedAtMs
+        val point = parkingPoint
+        parkingStartedAtMs = 0L
+        parkingPoint = null
+        if (start <= 0L || point == null) return null
+        val end = System.currentTimeMillis()
+        if (end <= start) return null
+        return PendingParkingSpan(start, end, point)
+    }
+
+    /**
+     * 写库失败不能影响恢复采样：只记日志。
+     *
+     * 取消要原样抛出——`pauseRecording` / `stopRecording` 在应用级 scope 里调用它，
+     * 被吞掉会让 `finish()` 与收尾顺序错乱。
+     */
+    private suspend fun writeParkingSpan(span: PendingParkingSpan) {
+        try {
+            appContainer.trackRepository.addParkingSpan(span.startMs, span.endMs, span.point)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "停放区间写入失败：${error.message}")
+        }
+    }
+
     /**
      * 探针之后的收尾。
      *
@@ -521,6 +584,8 @@ class RecordingService : Service() {
     }
 
     private fun pauseRecording() {
+        // 停放中暂停：先把这段停放收尾（停车证据），否则直接 cancelJobs 会把它丢掉。
+        val span = takePendingParkingSpan()
         cancelJobs()
         recorder.stopAutoFlush()
         log("service", "暂停")
@@ -528,7 +593,10 @@ class RecordingService : Service() {
         appContainer.recordingState.setParked(false)
         appContainer.recordingState.setLocationIssue(null)
         appContainer.recordingState.setFixStale(false)
-        scope.launch { recorder.finish() }
+        scope.launch {
+            recorder.finish()
+            span?.let { writeParkingSpan(it) }
+        }
         notify(getString(R.string.record_paused_status))
     }
 
@@ -543,11 +611,14 @@ class RecordingService : Service() {
     }
 
     private fun stopRecording() {
+        // 停放中停止：先把这段停放收尾（停车证据）。
+        val span = takePendingParkingSpan()
         cancelJobs()
         recorder.stopAutoFlush()
         log("service", "停止记录")
         scope.launch {
             recorder.finish()
+            span?.let { writeParkingSpan(it) }
             appContainer.settingsStore.setRecordingIntent(false)
             appContainer.recordingState.setFixStale(false)
             appContainer.recordingState.setParked(false)

@@ -35,7 +35,7 @@ TZ = timezone(timedelta(hours=8))
 
 # 夹具对应的 Room schema 版本。与 app/schemas/<version>.json 对齐：
 # 改了 schema 就要同时改这里、SCHEMA/INDEXES、以及 manifest.dbVersion。
-DB_VERSION = 8
+DB_VERSION = 9
 
 # 这份夹具的「App 版本」，只用于展示，不参与闸门判断。
 APP_VERSION_NAME = "0.13.0"
@@ -47,7 +47,8 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS track_day (
         `date_key` TEXT NOT NULL, `distance_m` REAL NOT NULL, `moving_ms` INTEGER NOT NULL,
         `stopped_ms` INTEGER NOT NULL, `point_count` INTEGER NOT NULL, `started_at` INTEGER,
-        `ended_at` INTEGER, `trip_id` INTEGER, PRIMARY KEY(`date_key`))""",
+        `ended_at` INTEGER, `trip_id` INTEGER, `parking_spans` TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY(`date_key`))""",
     """CREATE TABLE IF NOT EXISTS track_point (
         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ts` INTEGER NOT NULL,
         `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `accuracy_m` REAL NOT NULL,
@@ -81,7 +82,7 @@ SCHEMA = [
         `updated_at` INTEGER NOT NULL, PRIMARY KEY(`day_key`))""",
 ]
 
-# 与 app/schemas/8.json 里的索引一一对应。夹具不带索引也能被 web 查，
+# 与 app/schemas/9.json 里的索引一一对应。夹具不带索引也能被 web 查，
 # 但带上才是一份「和真备份同构」的样本。
 INDEXES = [
     "CREATE INDEX IF NOT EXISTS index_track_point_day_key_ts ON track_point (day_key, ts)",
