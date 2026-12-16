@@ -121,7 +121,11 @@ internal fun NavStyleSelector(
     onSelect: (NavStyle) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(TrailSpacing.lg),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(TrailSpacing.lg)
+                .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
     ) {
         NavStyle.entries.forEach { style ->

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -284,152 +285,156 @@ private fun NavHost(
             // 手势回退预览在本应用关闭（enableOnBackInvokedCallback=false），保持无动效。
             EnterTransition.None togetherWith ExitTransition.None
         },
+        // 导航条目表只在容器 / 返回栈变化时重建；MainShell 因选中项或主题重组时
+        // 不重复构造 19 个 entry 与回调闭包，减少切页之外的重组开销。
         entryProvider =
-            entryProvider {
-                entry<Destination.Today> {
-                    TodayScreen(
-                        container = container,
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                        onOpenPushSettings = { backStack.add(Destination.PushSettings) },
-                        onOpenAutoBackup = { backStack.add(Destination.AutoBackup) },
-                    )
-                }
-                entry<Destination.History> {
-                    HistoryScreen(
-                        container = container,
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                        onOpenTrip = { startDay ->
-                            backStack.add(Destination.TripDetail(startDay))
-                        },
-                        onOpenTrips = { backStack.add(Destination.Trips) },
-                    )
-                }
-                entry<Destination.Trips> {
-                    TripsScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenTrip = { startDay ->
-                            backStack.add(Destination.TripDetail(startDay))
-                        },
-                    )
-                }
-                entry<Destination.Overview> {
-                    OverviewScreen(
-                        container = container,
-                        onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
-                        onOpenPlaces = { backStack.add(Destination.Places) },
-                        onOpenCities = { backStack.add(Destination.Cities) },
-                        onOpenMap = { range ->
-                            backStack.add(
-                                Destination.TrackMap(OverviewRangeCodec.encode(range)),
-                            )
-                        },
-                    )
-                }
-                entry<Destination.Cities> {
-                    CityListScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenCity = { code, name ->
-                            backStack.add(Destination.CityDetail(code, name))
-                        },
-                        onOpenPlaces = { backStack.add(Destination.Places) },
-                    )
-                }
-                entry<Destination.CityDetail> { key ->
-                    CityDetailScreen(
-                        container = container,
-                        cityCode = key.cityCode,
-                        cityName = key.cityName,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                    )
-                }
-                entry<Destination.TrackMap> { key ->
-                    TrackMapScreen(
-                        container = container,
-                        rangeText = key.range,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.Settings> {
-                    SettingsScreen(
-                        container = container,
-                        onOpenPermissions = {
-                            backStack.add(Destination.Permissions)
-                        },
-                        onOpenDiagnostics = {
-                            backStack.add(Destination.Diagnostics)
-                        },
-                        onOpenPush = {
-                            backStack.add(Destination.PushSettings)
-                        },
-                        onOpenAutoBackup = {
-                            backStack.add(Destination.AutoBackup)
-                        },
-                        onOpenPlaces = {
-                            backStack.add(Destination.Places)
-                        },
-                    )
-                }
-                entry<Destination.Diagnostics> {
-                    DiagnosticsScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.PushSettings> {
-                    PushSettingsScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenPlaces = { backStack.add(Destination.Places) },
-                    )
-                }
-                entry<Destination.AutoBackup> {
-                    AutoBackupScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.Places> {
-                    PlacesScreen(
-                        container = container,
-                        onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
-                        onAddPlace = { backStack.add(Destination.PlacePicker) },
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.PlaceDetail> { key ->
-                    PlaceDetailScreen(
-                        placeId = key.placeId,
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                    )
-                }
-                entry<Destination.PlacePicker> {
-                    PlacePickerScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.Permissions> {
-                    PermissionScreen(onBack = { backStack.removeLastOrNull() })
-                }
-                entry<Destination.DayDetail> { key ->
-                    DayDetailScreen(
-                        dateKey = key.dateKey,
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.TripDetail> { key ->
-                    TripDetailScreen(
-                        startDay = key.startDay,
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                    )
+            remember(container, backStack) {
+                entryProvider {
+                    entry<Destination.Today> {
+                        TodayScreen(
+                            container = container,
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                            onOpenPushSettings = { backStack.add(Destination.PushSettings) },
+                            onOpenAutoBackup = { backStack.add(Destination.AutoBackup) },
+                        )
+                    }
+                    entry<Destination.History> {
+                        HistoryScreen(
+                            container = container,
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                            onOpenTrip = { startDay ->
+                                backStack.add(Destination.TripDetail(startDay))
+                            },
+                            onOpenTrips = { backStack.add(Destination.Trips) },
+                        )
+                    }
+                    entry<Destination.Trips> {
+                        TripsScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenTrip = { startDay ->
+                                backStack.add(Destination.TripDetail(startDay))
+                            },
+                        )
+                    }
+                    entry<Destination.Overview> {
+                        OverviewScreen(
+                            container = container,
+                            onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                            onOpenPlaces = { backStack.add(Destination.Places) },
+                            onOpenCities = { backStack.add(Destination.Cities) },
+                            onOpenMap = { range ->
+                                backStack.add(
+                                    Destination.TrackMap(OverviewRangeCodec.encode(range)),
+                                )
+                            },
+                        )
+                    }
+                    entry<Destination.Cities> {
+                        CityListScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenCity = { code, name ->
+                                backStack.add(Destination.CityDetail(code, name))
+                            },
+                            onOpenPlaces = { backStack.add(Destination.Places) },
+                        )
+                    }
+                    entry<Destination.CityDetail> { key ->
+                        CityDetailScreen(
+                            container = container,
+                            cityCode = key.cityCode,
+                            cityName = key.cityName,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                        )
+                    }
+                    entry<Destination.TrackMap> { key ->
+                        TrackMapScreen(
+                            container = container,
+                            rangeText = key.range,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.Settings> {
+                        SettingsScreen(
+                            container = container,
+                            onOpenPermissions = {
+                                backStack.add(Destination.Permissions)
+                            },
+                            onOpenDiagnostics = {
+                                backStack.add(Destination.Diagnostics)
+                            },
+                            onOpenPush = {
+                                backStack.add(Destination.PushSettings)
+                            },
+                            onOpenAutoBackup = {
+                                backStack.add(Destination.AutoBackup)
+                            },
+                            onOpenPlaces = {
+                                backStack.add(Destination.Places)
+                            },
+                        )
+                    }
+                    entry<Destination.Diagnostics> {
+                        DiagnosticsScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.PushSettings> {
+                        PushSettingsScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenPlaces = { backStack.add(Destination.Places) },
+                        )
+                    }
+                    entry<Destination.AutoBackup> {
+                        AutoBackupScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.Places> {
+                        PlacesScreen(
+                            container = container,
+                            onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                            onAddPlace = { backStack.add(Destination.PlacePicker) },
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.PlaceDetail> { key ->
+                        PlaceDetailScreen(
+                            placeId = key.placeId,
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                        )
+                    }
+                    entry<Destination.PlacePicker> {
+                        PlacePickerScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.Permissions> {
+                        PermissionScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Destination.DayDetail> { key ->
+                        DayDetailScreen(
+                            dateKey = key.dateKey,
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.TripDetail> { key ->
+                        TripDetailScreen(
+                            startDay = key.startDay,
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                        )
+                    }
                 }
             },
     )

@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -122,7 +123,7 @@ internal val LocalBottomBarClearance = compositionLocalOf { 0.dp }
 /**
  * 窄屏底部导航：悬浮液态玻璃胶囊（Android 12+ 背景模糊 / 折射，低版本自动降级）。
  *
- * 只用于导航这一层功能材质：选中项是实色药丸（primaryContainer），
+ * 只用于导航这一层功能材质：选中项是相对不透明的主题色混合托盘，
  * 不再叠第二层玻璃。玻璃胶囊位于 Scaffold 内容区底部，系统手势条安全区
  * 已由外层 consumer 处理，这里不再额外加 navigationBarsPadding。
  */
@@ -247,12 +248,7 @@ internal fun GlassBottomBar(
                 )
             // 选中托盘用相对不透明的主题色混合（类似 FlClash 的 platter），
             // 比纯半透明 wash 更清晰，又不铺高饱和实色块。
-            val selectedContainer =
-                lerp(
-                    scheme.surfaceContainerLow,
-                    scheme.primary,
-                    if (dark) 0.24f else 0.16f,
-                ).copy(alpha = 0.94f)
+            val selectedContainer = selectedNavigationPlatter()
 
             Box(
                 modifier =
@@ -351,6 +347,21 @@ internal fun GlassBottomBar(
 }
 
 /**
+ * 导航选中托盘：surfaceContainerLow 混入主题色，浅色 16% / 深色 24%，保持近不透明。
+ * 玻璃浮层与标准底栏 / 导航栏共用同一套选中语义（见 AGENTS.md 6.7、6.10）。
+ */
+@Composable
+private fun selectedNavigationPlatter(): Color {
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < 0.5f
+    return lerp(
+        scheme.surfaceContainerLow,
+        scheme.primary,
+        if (dark) 0.24f else 0.16f,
+    ).copy(alpha = 0.94f)
+}
+
+/**
  * 标准底栏（导航样式选「标准」时的回退）：占一条高度的 Material 3 NavigationBar。
  * 关闭玻璃后内容不再穿过导航，Today 的控制胶囊会自动回到卡片内 28dp。
  */
@@ -359,6 +370,14 @@ internal fun DayTrailBottomBar(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
+    val colors =
+        NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = selectedNavigationPlatter(),
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     NavigationBar {
         TopLevelDestination.entries.forEach { item ->
             val label = stringResource(item.labelRes)
@@ -374,14 +393,7 @@ internal fun DayTrailBottomBar(
                 },
                 label = { Text(text = label) },
                 alwaysShowLabel = true,
-                colors =
-                    NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+                colors = colors,
             )
         }
     }
@@ -393,6 +405,14 @@ internal fun DayTrailRail(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
+    val colors =
+        NavigationRailItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = selectedNavigationPlatter(),
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     NavigationRail {
         TopLevelDestination.entries.forEach { item ->
             val label = stringResource(item.labelRes)
@@ -407,14 +427,7 @@ internal fun DayTrailRail(
                     )
                 },
                 label = { Text(text = label) },
-                colors =
-                    NavigationRailItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+                colors = colors,
             )
         }
     }

@@ -973,11 +973,23 @@ private fun TrackActionsCard(
 
 @Composable
 private fun TrackActionDivider() {
+    // 与标题文字左缘对齐（行内边距 12 + 图标 24 + 间距 12 = 48dp），
+    // 让分隔线只分开文字区，不横切整张卡片；颜色直接取 outlineVariant。
+    //
+    // 注意：outlineVariant 自身已带 14% 透明度；不要再对它的颜色调用
+    // `copy(alpha = 0.6f)`——那会把透明度**替换**成 60%，变成一条很重的黑线。
     HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-        modifier = Modifier.padding(horizontal = TrailSpacing.lg),
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier =
+            Modifier.padding(
+                start = TrailSpacing.md + IconSize + TrailSpacing.md,
+                end = TrailSpacing.lg,
+            ),
     )
 }
+
+/** 操作行左侧图标的尺寸；分隔线的左侧缩进按它推算，避免两处漂移。 */
+private val IconSize = 24.dp
 
 /** 一行操作：图标 + 标题/说明 + 右侧按钮。整行高度至少 64dp，按钮至少 48dp。 */
 @Composable
@@ -1003,7 +1015,7 @@ private fun TrackActionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(IconSize),
             tint =
                 if (highlighted) {
                     MaterialTheme.colorScheme.primary

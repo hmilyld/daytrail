@@ -95,9 +95,11 @@ private val DarkScheme =
 internal fun ThemeAccent.seedColor(): Color =
     when (this) {
         ThemeAccent.BLUE -> TrailColors.Blue40
-        ThemeAccent.TEAL -> Color(0xFF0F766E)
+        // TEAL / ROSE 取深一档：浅色选中托盘是 primary 16% 混合，原色值在其上不足
+        // 4.5:1（TEAL 4.29、ROSE 4.52 贴线）；深一档后白字、正文与选中托盘都过 AA。
+        ThemeAccent.TEAL -> Color(0xFF115E59)
         ThemeAccent.PURPLE -> Color(0xFF6D28D9)
-        ThemeAccent.ROSE -> Color(0xFFBE185D)
+        ThemeAccent.ROSE -> Color(0xFFAD1457)
         ThemeAccent.SLATE -> Color(0xFF475569)
     }
 
@@ -177,26 +179,23 @@ private fun ThemeAccent.surfaceColor(
         },
     )
 
-private fun colorSchemeFor(
-    dark: Boolean,
-    accent: ThemeAccent,
-): ColorScheme {
+internal fun ThemeAccent.colorSchemeFor(dark: Boolean): ColorScheme {
     val base = if (dark) DarkScheme else LightScheme
-    val roles = accent.roles(dark)
+    val roles = roles(dark)
     return base.copy(
         primary = roles.primary,
         onPrimary = roles.onPrimary,
         primaryContainer = roles.primaryContainer,
         onPrimaryContainer = roles.onPrimaryContainer,
-        background = accent.surfaceColor(base.background, dark, page = true),
-        surface = accent.surfaceColor(base.surface, dark, page = true),
-        surfaceVariant = accent.surfaceColor(base.surfaceVariant, dark),
-        surfaceContainerLowest = accent.surfaceColor(base.surfaceContainerLowest, dark),
-        surfaceContainerLow = accent.surfaceColor(base.surfaceContainerLow, dark),
-        surfaceContainer = accent.surfaceColor(base.surfaceContainer, dark),
-        surfaceContainerHigh = accent.surfaceColor(base.surfaceContainerHigh, dark),
-        surfaceContainerHighest = accent.surfaceColor(base.surfaceContainerHighest, dark),
-        outline = lerp(base.outline, accent.seedColor(), if (dark) 0.08f else 0.05f),
+        background = surfaceColor(base.background, dark, page = true),
+        surface = surfaceColor(base.surface, dark, page = true),
+        surfaceVariant = surfaceColor(base.surfaceVariant, dark),
+        surfaceContainerLowest = surfaceColor(base.surfaceContainerLowest, dark),
+        surfaceContainerLow = surfaceColor(base.surfaceContainerLow, dark),
+        surfaceContainer = surfaceColor(base.surfaceContainer, dark),
+        surfaceContainerHigh = surfaceColor(base.surfaceContainerHigh, dark),
+        surfaceContainerHighest = surfaceColor(base.surfaceContainerHighest, dark),
+        outline = lerp(base.outline, seedColor(), if (dark) 0.08f else 0.05f),
     )
 }
 
@@ -227,7 +226,7 @@ fun DayTrailTheme(
     }
 
     MaterialTheme(
-        colorScheme = colorSchemeFor(darkTheme, accent),
+        colorScheme = accent.colorSchemeFor(darkTheme),
         typography = DayTrailTypography,
         shapes = DayTrailShapes,
         content = content,
