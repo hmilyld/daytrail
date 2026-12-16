@@ -176,6 +176,41 @@ class NetworkProbeTest {
         }
 
     @Test
+    fun `事件到达时正在停放则忽略，不会在退出后补探`() =
+        runTest {
+            val home = GeoPoint(31.2304, 121.4737)
+            val tempo = stillTempo()
+            val source = FakeSource(fix(home))
+            val events = MutableSharedFlow<NetworkTransport>(extraBufferCapacity = 4)
+            var parked = true
+
+            val probe =
+                NetworkProbe(
+                    source = source,
+                    tempo = tempo,
+                    knownPlaces = { listOf(home) },
+                    onFix = {},
+                    onSettled = {},
+                    log = { _, _ -> },
+                    parked = { parked },
+                    now = { 1_000_000L },
+                )
+            probe.start(backgroundScope, events) { NetworkTransport.CELLULAR }
+            runCurrent()
+
+            // 停放中到达的网络事件：直接忽略，不排队等待 60 秒
+            events.tryEmit(NetworkTransport.CELLULAR)
+            runCurrent()
+
+            // 60 秒内退出停放（真实流程里 exitParking 自己会 probeNow）
+            parked = false
+            advanceTimeBy(60_001)
+            runCurrent()
+
+            assertEquals("事件到达时正在停放，退出后不该再补探", 0, source.onceCount)
+        }
+
+    @Test
     fun `解除停放主动探一次`() =
         runTest {
             val home = GeoPoint(31.2304, 121.4737)

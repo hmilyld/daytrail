@@ -120,6 +120,10 @@ watchdog = newWatchdog().also { it.start() }
 `probeNow()` 跳过 settle 与冷却（停放已经保证 60 秒稳定），只保留
 `Mutex` 防止与事件触发的探针并发。
 
+停放中**到达**的网络事件必须在 `delay(settleMs)` **之前**就判 `parked()` 并忽略：
+只在 delay 之后再判的话，退出停放把 `parked` 置回 `false` 之后，同一个断开事件
+会和 `probeNow()` 各探一次（0.16.0 实测的双重探针，一次断开两次定位）。
+
 ### 6.2 停放要重置「连续静止」
 
 `SamplingTempo.stillSinceMs` 记的是上一个被接受的静止点的时间。停放 8 小时后它
