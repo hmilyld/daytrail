@@ -419,7 +419,7 @@ private fun SummaryCard(state: OverviewUiState) {
                 style = TrailType.heroNumber,
                 color =
                     if (summary.totalMeters > 0.0) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSurface
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -503,7 +503,7 @@ private fun RingCard(
                     Text(
                         text = stringResource(R.string.overview_rings_starter, summary.activeDays),
                         style = TrailType.numericLg,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = stringResource(R.string.overview_rings_starter_body),
@@ -1017,7 +1017,7 @@ private fun CitiesCard(
             style = TrailType.numericLg,
             color =
                 if (count > 0) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

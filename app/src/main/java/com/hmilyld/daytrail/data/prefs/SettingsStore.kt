@@ -44,6 +44,21 @@ enum class ThemeMode {
     DARK,
 }
 
+/** 主题色种子。只改变强调色族（primary 系列），记录绿 / 提醒琥珀 / 错误红保持固定语义。 */
+enum class ThemeAccent {
+    BLUE,
+    TEAL,
+    PURPLE,
+    ROSE,
+    SLATE,
+}
+
+/** 底部导航样式：悬浮玻璃胶囊，或占一条高度的标准 Material 底栏（兼容 / 省电回退）。 */
+enum class NavStyle {
+    GLASS,
+    STANDARD,
+}
+
 /**
  * 一次记录会话的状态。
  *
@@ -145,6 +160,18 @@ class SettingsStore(
         context.dataStore.data.map { prefs ->
             val ordinal = prefs[KEY_THEME_MODE] ?: ThemeMode.SYSTEM.ordinal
             ThemeMode.entries.getOrElse(ordinal) { ThemeMode.SYSTEM }
+        }
+
+    val themeAccent: Flow<ThemeAccent> =
+        context.dataStore.data.map { prefs ->
+            val ordinal = prefs[KEY_THEME_ACCENT] ?: ThemeAccent.BLUE.ordinal
+            ThemeAccent.entries.getOrElse(ordinal) { ThemeAccent.BLUE }
+        }
+
+    val navStyle: Flow<NavStyle> =
+        context.dataStore.data.map { prefs ->
+            val ordinal = prefs[KEY_NAV_STYLE] ?: NavStyle.GLASS.ordinal
+            NavStyle.entries.getOrElse(ordinal) { NavStyle.GLASS }
         }
 
     /** 上次备份时间（毫秒），0 表示从未备份。只进白名单，不参与 SDK 初始化。 */
@@ -332,6 +359,14 @@ class SettingsStore(
         context.dataStore.edit { prefs -> prefs[KEY_THEME_MODE] = mode.ordinal }
     }
 
+    suspend fun setThemeAccent(accent: ThemeAccent) {
+        context.dataStore.edit { prefs -> prefs[KEY_THEME_ACCENT] = accent.ordinal }
+    }
+
+    suspend fun setNavStyle(style: NavStyle) {
+        context.dataStore.edit { prefs -> prefs[KEY_NAV_STYLE] = style.ordinal }
+    }
+
     suspend fun setLastBackupAt(timestampMs: Long) {
         context.dataStore.edit { prefs -> prefs[KEY_LAST_BACKUP_AT] = timestampMs }
     }
@@ -381,6 +416,8 @@ class SettingsStore(
         val KEY_LAST_UPDATE_CHECK = longPreferencesKey("last_update_check_at")
         val KEY_SKIPPED_UPDATE = stringPreferencesKey("skipped_update_version")
         val KEY_THEME_MODE = intPreferencesKey("theme_mode")
+        val KEY_THEME_ACCENT = intPreferencesKey("theme_accent")
+        val KEY_NAV_STYLE = intPreferencesKey("nav_style")
         val KEY_LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val KEY_AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
         val KEY_AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")

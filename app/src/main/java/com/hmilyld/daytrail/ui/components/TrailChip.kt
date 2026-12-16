@@ -35,13 +35,14 @@ fun TrailChip(
 ) {
     val container =
         if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            // 选中筛选用实色 primary，不拿 primaryContainer 铺底（它在浅色上太淡、深色上像重块）。
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         }
     val content =
         if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.onPrimary
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         }

@@ -1,11 +1,15 @@
 package com.hmilyld.daytrail.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,10 +24,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Person
@@ -31,6 +40,9 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -44,9 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +92,16 @@ internal val TopLevelDestination.icon: ImageVector
             TopLevelDestination.ME -> Icons.Outlined.Person
         }
 
+/** 选中态使用实心图标，像 FlClash / iOS Tab Bar 那样用字形变化强调当前页。 */
+internal val TopLevelDestination.filledIcon: ImageVector
+    get() =
+        when (this) {
+            TopLevelDestination.TODAY -> Icons.Filled.Map
+            TopLevelDestination.HISTORY -> Icons.Filled.History
+            TopLevelDestination.OVERVIEW -> Icons.Filled.Public
+            TopLevelDestination.ME -> Icons.Filled.Person
+        }
+
 /**
  * 悬浮底部导航的高度、底边距与内容净空。
  *
@@ -84,9 +109,10 @@ internal val TopLevelDestination.icon: ImageVector
  * 各顶层页的滚动内容底部要自己加上 [LocalBottomBarClearance]，
  * 否则最后一项会压在玻璃下面看不全。
  */
-internal val GlassBottomBarHeight = 64.dp
+internal val GlassBottomBarHeight = 62.dp
 internal val GlassBottomBarBottomMargin = 8.dp
-private val GlassBottomBarSideMargin = 12.dp
+private val GlassBottomBarSideMargin = 18.dp
+private val GlassBottomBarMaxWidth = 440.dp
 private val GlassBottomBarInnerPadding = 4.dp
 internal val GlassBottomBarClearance = GlassBottomBarHeight + GlassBottomBarBottomMargin + 12.dp
 
@@ -154,13 +180,16 @@ internal fun GlassBottomBar(
                     ambientResponse(0.06f)
                     contrast(-0.28f)
                     whitePoint(-0.20f)
-                    chromaMultiplier(1.20f)
+                    chromaMultiplier(1.60f)
                     edgeOutline(
                         scheme.surfaceContainerLowest.copy(alpha = 0.65f),
                         0.7.dp,
                         0.1f,
                     )
                     rimHighlight(0.28f, 1.dp, 1f)
+                } else {
+                    // 浅色向 FlClash 的霜化玻璃靠拢：略提高色度但保持正文可读。
+                    chromaMultiplier(1.40f)
                 }
             }
         }
@@ -168,6 +197,7 @@ internal fun GlassBottomBar(
     Box(
         modifier =
             modifier
+                .widthIn(max = GlassBottomBarMaxWidth)
                 .fillMaxWidth()
                 .padding(horizontal = GlassBottomBarSideMargin)
                 .padding(bottom = GlassBottomBarBottomMargin)
@@ -185,8 +215,26 @@ internal fun GlassBottomBar(
             val items = TopLevelDestination.entries
             val itemWidth = maxWidth / items.size
             val selectedIndex = items.indexOf(current).coerceAtLeast(0)
+            val haptic = LocalHapticFeedback.current
+            val interactionSources = remember { items.map { MutableInteractionSource() } }
+            val pressed =
+                items.indices
+                    .map { index ->
+                        val pressedState = interactionSources[index].collectIsPressedAsState()
+                        pressedState.value
+                    }.any { it }
             // 选中药丸是一个独立的指示层，在条目下方用弹簧动画平移；
-            // 文字/图标颜色同步淡入，形成滑动切换而不是整块闪烁。
+            // 按住任意一项时轻微鼓起，松开回落（FlClash dock 的弹性按压感）。
+            val indicatorScale by
+                animateFloatAsState(
+                    targetValue = if (pressed) 1.06f else 1f,
+                    animationSpec =
+                        spring(
+                            dampingRatio = 0.62f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    label = "glassNavPressScale",
+                )
             val indicatorOffset by
                 animateDpAsState(
                     targetValue = itemWidth * selectedIndex,
@@ -197,8 +245,14 @@ internal fun GlassBottomBar(
                         ),
                     label = "glassNavIndicator",
                 )
+            // 选中托盘用相对不透明的主题色混合（类似 FlClash 的 platter），
+            // 比纯半透明 wash 更清晰，又不铺高饱和实色块。
             val selectedContainer =
-                scheme.primary.copy(alpha = if (dark) 0.20f else 0.16f)
+                lerp(
+                    scheme.surfaceContainerLow,
+                    scheme.primary,
+                    if (dark) 0.24f else 0.16f,
+                ).copy(alpha = 0.94f)
 
             Box(
                 modifier =
@@ -208,7 +262,10 @@ internal fun GlassBottomBar(
                         .fillMaxHeight()
                         // 选中药丸四周缩进一圈，露出玻璃边沿，才有"浮在玻璃里的药丸"层次。
                         .padding(horizontal = 3.dp, vertical = 4.dp)
-                        .clip(MaterialTheme.shapes.extraLarge)
+                        .graphicsLayer {
+                            scaleX = indicatorScale
+                            scaleY = indicatorScale
+                        }.clip(MaterialTheme.shapes.extraLarge)
                         .background(selectedContainer),
             )
 
@@ -219,7 +276,7 @@ internal fun GlassBottomBar(
                         .selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                items.forEach { item ->
+                items.forEachIndexed { index, item ->
                     val selected = item == current
                     val label = stringResource(item.labelRes)
                     // 选中态用主题 primary 染色内容，强调但不铺一块高饱和实色。
@@ -243,7 +300,15 @@ internal fun GlassBottomBar(
                                     .clip(MaterialTheme.shapes.extraLarge)
                                     .selectable(
                                         selected = selected,
-                                        onClick = { onSelect(item) },
+                                        interactionSource = interactionSources[index],
+                                        onClick = {
+                                            if (!selected) {
+                                                haptic.performHapticFeedback(
+                                                    HapticFeedbackType.ContextClick,
+                                                )
+                                            }
+                                            onSelect(item)
+                                        },
                                         role = Role.Tab,
                                     ).semantics(mergeDescendants = true) {},
                             contentAlignment = Alignment.Center,
@@ -252,13 +317,24 @@ internal fun GlassBottomBar(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = contentColor,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Crossfade(
+                                    targetState = selected,
+                                    animationSpec = tween(durationMillis = 180),
+                                    label = "glassNavGlyph",
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector =
+                                            if (isSelected) {
+                                                item.filledIcon
+                                            } else {
+                                                item.icon
+                                            },
+                                        contentDescription = null,
+                                        tint = contentColor,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(1.dp))
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall,
@@ -274,6 +350,43 @@ internal fun GlassBottomBar(
     }
 }
 
+/**
+ * 标准底栏（导航样式选「标准」时的回退）：占一条高度的 Material 3 NavigationBar。
+ * 关闭玻璃后内容不再穿过导航，Today 的控制胶囊会自动回到卡片内 28dp。
+ */
+@Composable
+internal fun DayTrailBottomBar(
+    current: TopLevelDestination,
+    onSelect: (TopLevelDestination) -> Unit,
+) {
+    NavigationBar {
+        TopLevelDestination.entries.forEach { item ->
+            val label = stringResource(item.labelRes)
+            val selected = item == current
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelect(item) },
+                icon = {
+                    Icon(
+                        imageVector = if (selected) item.filledIcon else item.icon,
+                        contentDescription = null,
+                    )
+                },
+                label = { Text(text = label) },
+                alwaysShowLabel = true,
+                colors =
+                    NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+            )
+        }
+    }
+}
+
 /** 宽屏导航栏（>= 600dp）。NavigationRail 自带 insets 处理。 */
 @Composable
 internal fun DayTrailRail(
@@ -283,10 +396,16 @@ internal fun DayTrailRail(
     NavigationRail {
         TopLevelDestination.entries.forEach { item ->
             val label = stringResource(item.labelRes)
+            val selected = item == current
             NavigationRailItem(
-                selected = item == current,
+                selected = selected,
                 onClick = { onSelect(item) },
-                icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                icon = {
+                    Icon(
+                        imageVector = if (selected) item.filledIcon else item.icon,
+                        contentDescription = null,
+                    )
+                },
                 label = { Text(text = label) },
                 colors =
                     NavigationRailItemDefaults.colors(

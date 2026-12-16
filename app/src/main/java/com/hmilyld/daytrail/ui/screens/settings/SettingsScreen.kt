@@ -3,22 +3,25 @@
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Autorenew
-import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -26,8 +29,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -71,8 +74,10 @@ import com.hmilyld.daytrail.data.import.ImportFailure
 import com.hmilyld.daytrail.data.import.ImportPreview
 import com.hmilyld.daytrail.data.import.PreviewResult
 import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
+import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
+import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.location.RecordingService
 import com.hmilyld.daytrail.permission.Permissions
@@ -318,6 +323,8 @@ fun SettingsScreen(
         onAutoSleepChange = viewModel::setAutoSleep,
         onParkOnWifiChange = viewModel::setParkOnWifi,
         onThemeChange = viewModel::setThemeMode,
+        onThemeAccentChange = viewModel::setThemeAccent,
+        onNavStyleChange = viewModel::setNavStyle,
         onClearAll = viewModel::clearAllData,
         onOpenPermissions = onOpenPermissions,
         onOpenDiagnostics = onOpenDiagnostics,
@@ -612,6 +619,8 @@ private fun SettingsContent(
     onAutoSleepChange: (Boolean) -> Unit,
     onParkOnWifiChange: (Boolean) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
+    onThemeAccentChange: (ThemeAccent) -> Unit = {},
+    onNavStyleChange: (NavStyle) -> Unit = {},
     onClearAll: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -640,6 +649,24 @@ private fun SettingsContent(
     var showVersionNotes by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
+    var page by rememberSaveable { mutableStateOf(SettingsPage.HOME.name) }
+    val currentPage = SettingsPage.valueOf(page)
+    val listState = rememberLazyListState()
+    LaunchedEffect(currentPage) { listState.scrollToItem(0) }
+    BackHandler(enabled = currentPage != SettingsPage.HOME) {
+        page = SettingsPage.HOME.name
+    }
+    val separator = stringResource(R.string.list_separator)
+    val themeSummary =
+        listOf(
+            stringResource(state.themeMode.labelRes()),
+            stringResource(state.themeAccent.labelRes()),
+            stringResource(state.navStyle.labelRes()),
+        ).joinToString(separator)
+    val recordingSummary = stringResource(state.samplingTier.shortLabelRes())
+    val aboutSummary =
+        stringResource(R.string.settings_about_entry_desc, BuildConfig.VERSION_NAME)
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -654,11 +681,16 @@ private fun SettingsContent(
                         .widthIn(max = TrailSpacing.contentMaxWidth)
                         .fillMaxSize(),
             ) {
-                TabPageHeader(title = stringResource(R.string.nav_me))
-                // 这一页有 10 个分区、四十多行。用 verticalScroll + Column 会一次性把
-                // 全部组合出来，进入时最差一帧 1.2 秒（实测）。LazyColumn 只组合
-                // 可见的两三个分区，进页面就是一次正常帧。
+                if (currentPage == SettingsPage.HOME) {
+                    TabPageHeader(title = stringResource(R.string.nav_me))
+                } else {
+                    SettingsSubHeader(
+                        title = stringResource(currentPage.titleRes()),
+                        onBack = { page = SettingsPage.HOME.name },
+                    )
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding =
                         PaddingValues(
@@ -668,234 +700,294 @@ private fun SettingsContent(
                                 TrailSpacing.xxl + LocalBottomBarClearance.current,
                         ),
                 ) {
-                    item {
-                        // ---- 概览 ----
-                        // 权限是否就绪放在最上面：轨迹记不上时，九成原因是这里的某一项掉了。
-                        SettingsSection(title = stringResource(R.string.mine_overview)) {
-                            PermissionHealthSummary(
-                                onOpen = onOpenPermissions,
-                                modifier = Modifier.padding(TrailSpacing.sm),
-                            )
-                            // 地点不再是底部导航的一级入口：浏览面收进了总览，
-                            // 但改名 / 合并 / 标「家」「公司」这些配置动作必须留一个
-                            // 随时找得到的入口，否则就会回到「用户从不命名地点」。
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Place,
-                                title = stringResource(R.string.places_title),
-                                subtitle = stringResource(R.string.mine_places_desc),
-                                onClick = onOpenPlaces,
-                            )
+                    when (currentPage) {
+                        SettingsPage.HOME -> {
+                            item {
+                                SettingsSection(title = stringResource(R.string.mine_overview)) {
+                                    PermissionHealthSummary(
+                                        onOpen = onOpenPermissions,
+                                        modifier = Modifier.padding(TrailSpacing.sm),
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Place,
+                                        title = stringResource(R.string.places_title),
+                                        subtitle = stringResource(R.string.mine_places_desc),
+                                        onClick = onOpenPlaces,
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title =
+                                        stringResource(R.string.settings_section_preferences),
+                                ) {
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Palette,
+                                        title = stringResource(R.string.settings_theme_title),
+                                        subtitle = themeSummary,
+                                        onClick = { page = SettingsPage.THEME.name },
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Bedtime,
+                                        title =
+                                            stringResource(R.string.settings_recording_title),
+                                        subtitle = recordingSummary,
+                                        onClick = { page = SettingsPage.RECORDING.name },
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.AutoMirrored.Outlined.Send,
+                                        title = stringResource(R.string.push_entry_title),
+                                        subtitle =
+                                            if (state.pushChannelCount == 0) {
+                                                stringResource(R.string.push_entry_unconfigured)
+                                            } else {
+                                                stringResource(
+                                                    R.string.push_entry_configured,
+                                                    state.pushChannelCount,
+                                                )
+                                            },
+                                        onClick = onOpenPush,
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.settings_section_data),
+                                ) {
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Lock,
+                                        title =
+                                            stringResource(
+                                                R.string.settings_data_privacy_title,
+                                            ),
+                                        subtitle =
+                                            stringResource(R.string.settings_data_privacy_desc),
+                                        onClick = { page = SettingsPage.DATA_PRIVACY.name },
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.settings_section_about),
+                                ) {
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Info,
+                                        title = stringResource(R.string.settings_about_title),
+                                        subtitle = aboutSummary,
+                                        onClick = { page = SettingsPage.ABOUT.name },
+                                    )
+                                }
+                            }
                         }
-                    }
 
-                    item {
-                        // ---- 外观 ----
-                        SettingsSection(
-                            title = stringResource(R.string.settings_section_appearance),
-                        ) {
-                            ThemeSelector(
-                                selected = state.themeMode,
-                                onSelect = onThemeChange,
-                            )
+                        SettingsPage.THEME -> {
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.settings_section_appearance),
+                                ) {
+                                    ThemeSelector(
+                                        selected = state.themeMode,
+                                        onSelect = onThemeChange,
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.theme_section_accent),
+                                ) {
+                                    ThemeAccentSelector(
+                                        selected = state.themeAccent,
+                                        onSelect = onThemeAccentChange,
+                                    )
+                                    Text(
+                                        text =
+                                            stringResource(R.string.theme_section_accent_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier =
+                                            Modifier.padding(
+                                                start = TrailSpacing.lg,
+                                                end = TrailSpacing.lg,
+                                                bottom = TrailSpacing.lg,
+                                            ),
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.theme_section_nav),
+                                ) {
+                                    NavStyleSelector(
+                                        selected = state.navStyle,
+                                        onSelect = onNavStyleChange,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.theme_section_nav_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier =
+                                            Modifier.padding(
+                                                start = TrailSpacing.lg,
+                                                end = TrailSpacing.lg,
+                                                bottom = TrailSpacing.lg,
+                                            ),
+                                    )
+                                }
+                            }
                         }
-                    }
 
-                    item {
-                        // ---- 记录 ----
-                        SettingsSection(
-                            title = stringResource(R.string.settings_section_recording),
-                        ) {
-                            SamplingTierSelector(
-                                selected = state.samplingTier,
-                                onSelect = onTierChange,
-                            )
-                            SettingsSwitchRow(
-                                icon = Icons.Outlined.Bedtime,
-                                title = stringResource(R.string.settings_auto_sleep),
-                                subtitle = stringResource(R.string.settings_auto_sleep_desc),
-                                checked = state.autoSleep,
-                                onCheckedChange = onAutoSleepChange,
-                            )
-                            SettingsSwitchRow(
-                                icon = Icons.Outlined.Wifi,
-                                title = stringResource(R.string.settings_park_on_wifi),
-                                subtitle = stringResource(R.string.settings_park_on_wifi_desc),
-                                checked = state.parkOnWifi,
-                                onCheckedChange = onParkOnWifiChange,
-                            )
+                        SettingsPage.RECORDING -> {
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.settings_section_recording),
+                                ) {
+                                    SamplingTierSelector(
+                                        selected = state.samplingTier,
+                                        onSelect = onTierChange,
+                                    )
+                                    SettingsSwitchRow(
+                                        icon = Icons.Outlined.Bedtime,
+                                        title = stringResource(R.string.settings_auto_sleep),
+                                        subtitle =
+                                            stringResource(R.string.settings_auto_sleep_desc),
+                                        checked = state.autoSleep,
+                                        onCheckedChange = onAutoSleepChange,
+                                    )
+                                    SettingsSwitchRow(
+                                        icon = Icons.Outlined.Wifi,
+                                        title = stringResource(R.string.settings_park_on_wifi),
+                                        subtitle =
+                                            stringResource(R.string.settings_park_on_wifi_desc),
+                                        checked = state.parkOnWifi,
+                                        onCheckedChange = onParkOnWifiChange,
+                                    )
+                                }
+                            }
                         }
-                    }
 
-                    item {
-                        // ---- 消息推送 ----
-                        // 单独成组：这是唯一会把数据发到 App 之外的功能，
-                        // 埋在「数据」里容易被当成导出/备份的一种。
-                        SettingsSection(title = stringResource(R.string.push_section_title)) {
-                            SettingsNavRow(
-                                icon = Icons.AutoMirrored.Outlined.Send,
-                                title = stringResource(R.string.push_entry_title),
-                                subtitle =
-                                    if (state.pushChannelCount == 0) {
-                                        stringResource(R.string.push_entry_unconfigured)
-                                    } else {
-                                        stringResource(
-                                            R.string.push_entry_configured,
-                                            state.pushChannelCount,
-                                        )
-                                    },
-                                onClick = onOpenPush,
-                            )
+                        SettingsPage.DATA_PRIVACY -> {
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.settings_section_data),
+                                ) {
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.IosShare,
+                                        title = stringResource(R.string.settings_export),
+                                        subtitle = stringResource(R.string.settings_export_desc),
+                                        onClick = onExportClick,
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.FileDownload,
+                                        title = stringResource(R.string.settings_import),
+                                        subtitle = stringResource(R.string.settings_import_desc),
+                                        onClick = onImportClick,
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Storage,
+                                        title = stringResource(R.string.settings_backup),
+                                        subtitle = backupSubtitle,
+                                        onClick = onBackupClick,
+                                        subtitleWarning = backupOld,
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Autorenew,
+                                        title = stringResource(R.string.settings_auto_backup),
+                                        subtitle = autoBackupSubtitle,
+                                        onClick = onOpenAutoBackup,
+                                        subtitleWarning = autoBackupWarning,
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Restore,
+                                        title = stringResource(R.string.settings_restore),
+                                        subtitle = stringResource(R.string.settings_restore_desc),
+                                        onClick = onRestoreClick,
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                        title = stringResource(R.string.settings_diagnostics),
+                                        subtitle =
+                                            stringResource(R.string.settings_diagnostics_desc),
+                                        onClick = onOpenDiagnostics,
+                                    )
+                                    SettingsInfoRow(
+                                        icon = Icons.Outlined.Storage,
+                                        title = stringResource(R.string.settings_storage),
+                                        subtitle =
+                                            stringResource(
+                                                R.string.settings_storage_points,
+                                                state.pointCount,
+                                            ),
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.DeleteOutline,
+                                        title = stringResource(R.string.settings_clear_all),
+                                        subtitle =
+                                            stringResource(R.string.settings_clear_confirm_body),
+                                        onClick = { showClearDialog = true },
+                                        destructive = true,
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.privacy_section_title),
+                                ) {
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Lock,
+                                        title = stringResource(R.string.privacy_row_title),
+                                        subtitle = stringResource(R.string.privacy_row_desc),
+                                        onClick = onOpenPrivacy,
+                                    )
+                                }
+                            }
                         }
-                    }
 
-                    item {
-                        // ---- 权限 ----
-                        SettingsSection(
-                            title = stringResource(R.string.settings_section_permission),
-                        ) {
-                            SettingsNavRow(
-                                icon = Icons.Outlined.MyLocation,
-                                title = stringResource(R.string.settings_permission_location),
-                                subtitle =
-                                    stringResource(R.string.settings_permission_location_desc),
-                                onClick = onOpenLocationSettings,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Notifications,
-                                title = stringResource(R.string.settings_permission_notification),
-                                subtitle =
-                                    stringResource(
-                                        R.string.settings_permission_notification_desc,
-                                    ),
-                                onClick = onOpenNotificationSettings,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.BatterySaver,
-                                title = stringResource(R.string.settings_permission_battery),
-                                subtitle =
-                                    stringResource(R.string.settings_permission_battery_desc),
-                                onClick = onOpenBatterySettings,
-                            )
-                        }
-                    }
-
-                    item {
-                        // ---- 数据 ----
-                        SettingsSection(title = stringResource(R.string.settings_section_data)) {
-                            SettingsNavRow(
-                                icon = Icons.Outlined.IosShare,
-                                title = stringResource(R.string.settings_export),
-                                subtitle = stringResource(R.string.settings_export_desc),
-                                onClick = onExportClick,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.FileDownload,
-                                title = stringResource(R.string.settings_import),
-                                subtitle = stringResource(R.string.settings_import_desc),
-                                onClick = onImportClick,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Storage,
-                                title = stringResource(R.string.settings_backup),
-                                subtitle = backupSubtitle,
-                                onClick = onBackupClick,
-                                subtitleWarning = backupOld,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Autorenew,
-                                title = stringResource(R.string.settings_auto_backup),
-                                subtitle = autoBackupSubtitle,
-                                onClick = onOpenAutoBackup,
-                                subtitleWarning = autoBackupWarning,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Restore,
-                                title = stringResource(R.string.settings_restore),
-                                subtitle = stringResource(R.string.settings_restore_desc),
-                                onClick = onRestoreClick,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                                title = stringResource(R.string.settings_diagnostics),
-                                subtitle = stringResource(R.string.settings_diagnostics_desc),
-                                onClick = onOpenDiagnostics,
-                            )
-                            SettingsInfoRow(
-                                icon = Icons.Outlined.Storage,
-                                title = stringResource(R.string.settings_storage),
-                                subtitle =
-                                    stringResource(
-                                        R.string.settings_storage_points,
-                                        state.pointCount,
-                                    ),
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.DeleteOutline,
-                                title = stringResource(R.string.settings_clear_all),
-                                subtitle = stringResource(R.string.settings_clear_confirm_body),
-                                onClick = { showClearDialog = true },
-                                destructive = true,
-                            )
-                        }
-                    }
-
-                    item {
-                        // ---- 隐私与合规 ----
-                        // 单独成组而不是塞进「数据」：撤回同意是一项法律权利，
-                        // 需要能被明确找到，而不是藏在导出/删除之间。
-                        SettingsSection(title = stringResource(R.string.privacy_section_title)) {
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Lock,
-                                title = stringResource(R.string.privacy_row_title),
-                                subtitle = stringResource(R.string.privacy_row_desc),
-                                onClick = onOpenPrivacy,
-                            )
-                        }
-                    }
-
-                    item {
-                        // ---- 关于 ----
-                        SettingsSection(title = stringResource(R.string.settings_section_about)) {
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Info,
-                                title = stringResource(R.string.settings_version),
-                                // 从 BuildConfig 读，别再写死：之前这里硬编码 0.1.0，
-                                // 连发三版都没变，反馈问题时版本号是错的。
-                                subtitle =
-                                    stringResource(
-                                        R.string.settings_version_notes_hint,
-                                        BuildConfig.VERSION_NAME,
-                                        BuildConfig.VERSION_CODE,
-                                    ),
-                                onClick = { showVersionNotes = true },
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Code,
-                                title = stringResource(R.string.settings_github),
-                                subtitle =
-                                    stringResource(
-                                        R.string.settings_github_desc,
-                                        repositoryPath(),
-                                    ),
-                                onClick = { openUrl(context, repositoryUrl()) },
-                            )
-                            SettingsSwitchRow(
-                                icon = Icons.Outlined.Refresh,
-                                title = stringResource(R.string.settings_auto_update),
-                                subtitle = stringResource(R.string.settings_auto_update_desc),
-                                checked = autoUpdateCheck,
-                                onCheckedChange = onAutoUpdateCheckChange,
-                            )
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Refresh,
-                                title = stringResource(R.string.settings_check_update),
-                                subtitle =
-                                    stringResource(
-                                        R.string.settings_check_update_desc,
-                                        BuildConfig.VERSION_NAME,
-                                    ),
-                                onClick = onCheckUpdate,
-                            )
+                        SettingsPage.ABOUT -> {
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.settings_section_about),
+                                ) {
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Info,
+                                        title = stringResource(R.string.settings_version),
+                                        subtitle =
+                                            stringResource(
+                                                R.string.settings_version_notes_hint,
+                                                BuildConfig.VERSION_NAME,
+                                                BuildConfig.VERSION_CODE,
+                                            ),
+                                        onClick = { showVersionNotes = true },
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Code,
+                                        title = stringResource(R.string.settings_github),
+                                        subtitle =
+                                            stringResource(
+                                                R.string.settings_github_desc,
+                                                repositoryPath(),
+                                            ),
+                                        onClick = { openUrl(context, repositoryUrl()) },
+                                    )
+                                    SettingsSwitchRow(
+                                        icon = Icons.Outlined.Refresh,
+                                        title = stringResource(R.string.settings_auto_update),
+                                        subtitle =
+                                            stringResource(R.string.settings_auto_update_desc),
+                                        checked = autoUpdateCheck,
+                                        onCheckedChange = onAutoUpdateCheckChange,
+                                    )
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Refresh,
+                                        title = stringResource(R.string.settings_check_update),
+                                        subtitle =
+                                            stringResource(
+                                                R.string.settings_check_update_desc,
+                                                BuildConfig.VERSION_NAME,
+                                            ),
+                                        onClick = onCheckUpdate,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -940,6 +1032,64 @@ private fun SettingsContent(
         VersionNotesDialog(
             versionName = BuildConfig.VERSION_NAME,
             onDismiss = { showVersionNotes = false },
+        )
+    }
+}
+
+/** 设置页内部的二级页面；用同一个 Compose 状态切换，返回键与标题箭头回到主设置页。 */
+private enum class SettingsPage {
+    HOME,
+    THEME,
+    RECORDING,
+    DATA_PRIVACY,
+    ABOUT,
+}
+
+private fun SettingsPage.titleRes(): Int =
+    when (this) {
+        SettingsPage.HOME -> R.string.nav_me
+        SettingsPage.THEME -> R.string.settings_theme_title
+        SettingsPage.RECORDING -> R.string.settings_recording_title
+        SettingsPage.DATA_PRIVACY -> R.string.settings_data_privacy_title
+        SettingsPage.ABOUT -> R.string.settings_about_title
+    }
+
+private fun SamplingTier.shortLabelRes(): Int =
+    when (this) {
+        SamplingTier.POWER_SAVER -> R.string.tier_power_short
+        SamplingTier.BALANCED -> R.string.tier_balanced_short
+        SamplingTier.HIGH_ACCURACY -> R.string.tier_high_short
+    }
+
+@Composable
+private fun SettingsSubHeader(
+    title: String,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = TrailSpacing.xs,
+                    end = TrailSpacing.gutter,
+                    top = TrailSpacing.md,
+                    bottom = TrailSpacing.sm,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.action_back),
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.padding(start = TrailSpacing.xs),
         )
     }
 }

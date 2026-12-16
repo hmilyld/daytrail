@@ -10,9 +10,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
+import com.hmilyld.daytrail.data.prefs.ThemeAccent
 
 private val LightScheme =
     lightColorScheme(
@@ -88,9 +90,83 @@ private val DarkScheme =
         inverseOnSurface = TrailColors.SurfaceDark,
     )
 
+/** 强调色族的四个角色；只有 primary 系列随主题色变，语义色保持固定。 */
+internal data class AccentRoles(
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+)
+
+/**
+ * 从主题色种子派生强调色族。
+ *
+ * BLUE 沿用原有实测对比度色值；其余种子按固定明度推导，保证浅色 primary 上白字、
+ * 深色 primary 上深字与 container 内的对比度都超过 4.5:1（派生规则见注释与预览）。
+ */
+internal fun ThemeAccent.roles(dark: Boolean): AccentRoles {
+    if (this == ThemeAccent.BLUE) {
+        return if (dark) {
+            AccentRoles(
+                primary = TrailColors.Blue80,
+                onPrimary = TrailColors.Blue10,
+                primaryContainer = TrailColors.BlueContainerDark,
+                onPrimaryContainer = TrailColors.Blue90,
+            )
+        } else {
+            AccentRoles(
+                primary = TrailColors.Blue40,
+                onPrimary = Color.White,
+                primaryContainer = TrailColors.Blue90,
+                onPrimaryContainer = TrailColors.Blue10,
+            )
+        }
+    }
+    val seed =
+        when (this) {
+            ThemeAccent.TEAL -> Color(0xFF0F766E)
+            ThemeAccent.PURPLE -> Color(0xFF6D28D9)
+            ThemeAccent.ROSE -> Color(0xFFBE185D)
+            ThemeAccent.SLATE -> Color(0xFF475569)
+            ThemeAccent.BLUE -> TrailColors.Blue40
+        }
+    return if (dark) {
+        AccentRoles(
+            primary = lerp(seed, Color.White, 0.68f),
+            onPrimary = lerp(seed, Color.Black, 0.78f),
+            primaryContainer = lerp(seed, Color.Black, 0.62f),
+            onPrimaryContainer = lerp(seed, Color.White, 0.78f),
+        )
+    } else {
+        AccentRoles(
+            primary = seed,
+            onPrimary = Color.White,
+            primaryContainer = lerp(seed, Color.White, 0.84f),
+            onPrimaryContainer = lerp(seed, Color.Black, 0.55f),
+        )
+    }
+}
+
+/** 主题设置里的色块预览：显示当前明暗模式下的 primary。 */
+internal fun ThemeAccent.swatchColor(dark: Boolean): Color = roles(dark).primary
+
+private fun colorSchemeFor(
+    dark: Boolean,
+    accent: ThemeAccent,
+) = (if (dark) DarkScheme else LightScheme).let { base ->
+    val roles = accent.roles(dark)
+    base.copy(
+        primary = roles.primary,
+        onPrimary = roles.onPrimary,
+        primaryContainer = roles.primaryContainer,
+        onPrimaryContainer = roles.onPrimaryContainer,
+    )
+}
+
 /**
  * 应用主题。故意不启用动态取色：轨迹线颜色必须稳定，
  * 不能随用户壁纸变化，否则地图上的路径会失去一致性。
+ * 主题色只换强调色族（primary 系列），记录绿 / 提醒琥珀 / 错误红等语义色保持固定。
  *
  * 同时同步状态栏 / 导航栏图标颜色：深色主题下必须是浅色图标，
  * 否则状态栏会变成「浅底浅字」看不清。
@@ -98,6 +174,7 @@ private val DarkScheme =
 @Composable
 fun DayTrailTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    accent: ThemeAccent = ThemeAccent.BLUE,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -111,7 +188,7 @@ fun DayTrailTheme(
     }
 
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
+        colorScheme = colorSchemeFor(darkTheme, accent),
         typography = DayTrailTypography,
         shapes = DayTrailShapes,
         content = content,

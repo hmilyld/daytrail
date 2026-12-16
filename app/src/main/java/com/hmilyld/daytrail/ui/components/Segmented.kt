@@ -15,7 +15,8 @@ import androidx.compose.runtime.Composable
 @Composable
 fun trailSegmentedColors(): SegmentedButtonColors =
     SegmentedButtonDefaults.colors(
-        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        // 选中的分段用实色 primary / onPrimary，对比明确（与 FlClash 的 chosen segment 一致）。
+        activeContainerColor = MaterialTheme.colorScheme.primary,
+        activeContentColor = MaterialTheme.colorScheme.onPrimary,
         activeBorderColor = MaterialTheme.colorScheme.primary,
     )

@@ -54,11 +54,11 @@ internal fun SettingsSection(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier =
                 Modifier.padding(
                     start = TrailSpacing.xs,
-                    top = 20.dp,
+                    top = 18.dp,
                     bottom = TrailSpacing.sm,
                 ),
         )

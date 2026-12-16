@@ -32,6 +32,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
+import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.domain.OverviewRangeCodec
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
@@ -136,6 +137,10 @@ private fun MainShell(
             TopLevelDestination.entries.any {
                 it.destination == currentDestination
             }
+    val navStyle by
+        container.settingsStore.navStyle.collectAsStateWithLifecycle(
+            initialValue = NavStyle.GLASS,
+        )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= 600.dp
@@ -184,8 +189,36 @@ private fun MainShell(
                     }
                 }
             }
+        } else if (navStyle == NavStyle.STANDARD) {
+            // 标准导航样式：保留一条实体底栏，不预留玻璃浮层，适合关闭玻璃 / 省电回退。
+            Scaffold(
+                bottomBar = {
+                    if (showNavigationArea) {
+                        DayTrailBottomBar(
+                            current = currentTopLevel,
+                            onSelect = { target ->
+                                backStack.navigateTopLevel(target.destination)
+                            },
+                        )
+                    }
+                },
+                contentWindowInsets =
+                    if (immersive) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
+            ) { innerPadding ->
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding),
+                ) {
+                    CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
+                        NavHost(backStack = backStack, container = container)
+                    }
+                }
+            }
         } else {
-            // 底部导航不再走 Scaffold 的 bottomBar（那会预留一整条高度，
+            // 玻璃悬浮导航不占用 Scaffold 的 bottomBar（会预留整条高度，
             // 内容无法穿过玻璃胶囊）；改为覆盖在内容之上，内容自己预留底部净空。
             val hazeState = rememberHazeState()
             Scaffold(

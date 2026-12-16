@@ -87,14 +87,18 @@ internal object TrailColors {
     // ---- 中性色（浅色）----
 
     val SurfaceLight = Color(0xFFF5F7FA)
+
+    /** 卡片的不透明纸色：不用纯白，避免与灰底并排时卡片刺眼、页面显脏。 */
+    val SurfaceContainerLight = Color(0xFFFCFCFE)
     val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-    val SurfaceContainerLight = Color(0xFFFFFFFF)
     val SurfaceContainerHighLight = Color(0xFFEDF0F5)
     val SurfaceContainerHighestLight = Color(0xFFE4E8EF)
     val OnSurfaceLight = Color(0xFF15171C)
     val OnSurfaceVariantLight = Color(0xFF5A6270)
     val OutlineLight = Color(0xFFE3E7EE)
-    val OutlineVariantLight = Color(0xFFF0F2F6)
+
+    /** 分隔线统一用 onSurface 14%，深浅底上对比一致（不再用有色或不透明的 outlineVariant）。 */
+    val OutlineVariantLight = Color(0x2415171C)
 
     // ---- 中性色（深色）----
 
@@ -106,5 +110,5 @@ internal object TrailColors {
     val OnSurfaceDark = Color(0xFFE7EAEF)
     val OnSurfaceVariantDark = Color(0xFF9AA2AF)
     val OutlineDark = Color(0xFF2E3440)
-    val OutlineVariantDark = Color(0xFF252A33)
+    val OutlineVariantDark = Color(0x24E7EAEF)
 }

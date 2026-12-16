@@ -263,7 +263,7 @@ private fun MonthSummaryCard(state: HistoryUiState) {
                     style = TrailType.heroNumber,
                     color =
                         if (state.monthTotalKm > 0.0) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
