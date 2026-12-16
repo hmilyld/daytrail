@@ -66,11 +66,14 @@ class NetworkProbe(
         job =
             scope.launch {
                 events.collect { transport ->
+                    // 停放中到达的事件直接忽略：退出停放时由 probeNow() 主动探一次。
+                    // 不能等到 delay 之后再判——那时 parked 可能已被 exitParking 置回 false，
+                    // 同一个断开事件就会和 probeNow 各探一次（0.16.0 的双重探针）。
+                    if (parked()) return@collect
+
                     delay(settleMs)
                     if (current() != transport) return@collect
-                    // 刚进停放时，本轮的 delay 可能已经等满了 settle。
-                    // 不在这里挡住，就会在进入停放后白烧 20 秒 GPS，还会用
-                    // onSettled 把通知改回「已记录 N 分钟」。
+                    // 稳定期内进入了停放：同样不能再探。
                     if (parked()) return@collect
 
                     val at = now()
