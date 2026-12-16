@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.prefs.NavStyle
-import com.hmilyld.daytrail.data.prefs.TabAnimation
 import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
@@ -110,74 +109,6 @@ internal fun ThemeAccentSelector(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                 )
-            }
-        }
-    }
-}
-
-/** 页面切换动效选择：滑动 / 淡入。 */
-@Composable
-internal fun TabAnimationSelector(
-    selected: TabAnimation,
-    onSelect: (TabAnimation) -> Unit,
-) {
-    val shape = MaterialTheme.shapes.medium
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(TrailSpacing.lg)
-                .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
-    ) {
-        TabAnimation.entries.forEach { animation ->
-            val isSelected = animation == selected
-            Row(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = TrailSpacing.minTouchTarget)
-                        .clip(shape)
-                        .background(
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                            } else {
-                                Color.Transparent
-                            },
-                        ).border(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color =
-                                if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
-                                },
-                            shape = shape,
-                        ).selectable(
-                            selected = isSelected,
-                            onClick = { onSelect(animation) },
-                            role = Role.RadioButton,
-                        ).padding(horizontal = TrailSpacing.md, vertical = TrailSpacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(animation.labelRes()),
-                    style = MaterialTheme.typography.titleSmall,
-                    color =
-                        if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    modifier = Modifier.weight(1f),
-                )
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
             }
         }
     }
@@ -358,10 +289,4 @@ internal fun NavStyle.descRes(): Int =
     when (this) {
         NavStyle.GLASS -> R.string.nav_style_glass_desc
         NavStyle.STANDARD -> R.string.nav_style_standard_desc
-    }
-
-internal fun TabAnimation.labelRes(): Int =
-    when (this) {
-        TabAnimation.SLIDE -> R.string.tab_animation_slide
-        TabAnimation.FADE -> R.string.tab_animation_fade
     }

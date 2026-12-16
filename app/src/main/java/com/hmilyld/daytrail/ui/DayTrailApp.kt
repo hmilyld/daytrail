@@ -1,15 +1,7 @@
 package com.hmilyld.daytrail.ui
 
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,12 +29,10 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
 import com.hmilyld.daytrail.data.prefs.NavStyle
-import com.hmilyld.daytrail.data.prefs.TabAnimation
 import com.hmilyld.daytrail.domain.OverviewRangeCodec
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
@@ -151,10 +141,6 @@ private fun MainShell(
         container.settingsStore.navStyle.collectAsStateWithLifecycle(
             initialValue = NavStyle.GLASS,
         )
-    val tabAnimation by
-        container.settingsStore.tabAnimation.collectAsStateWithLifecycle(
-            initialValue = TabAnimation.SLIDE,
-        )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= 600.dp
@@ -199,12 +185,7 @@ private fun MainShell(
                                     },
                                 ),
                     ) {
-                        NavHost(
-                            backStack = backStack,
-                            container = container,
-                            tabAnimation = tabAnimation,
-                            motionEnabled = false,
-                        )
+                        NavHost(backStack = backStack, container = container)
                     }
                 }
             }
@@ -232,11 +213,7 @@ private fun MainShell(
                             .consumeWindowInsets(innerPadding),
                 ) {
                     CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
-                        NavHost(
-                            backStack = backStack,
-                            container = container,
-                            tabAnimation = tabAnimation,
-                        )
+                        NavHost(backStack = backStack, container = container)
                     }
                 }
             }
@@ -267,11 +244,7 @@ private fun MainShell(
                                     .fillMaxSize()
                                     .hazeSource(hazeState),
                         ) {
-                            NavHost(
-                                backStack = backStack,
-                                container = container,
-                                tabAnimation = tabAnimation,
-                            )
+                            NavHost(backStack = backStack, container = container)
                         }
                     }
                     if (showNavigationArea) {
@@ -294,39 +267,19 @@ private fun MainShell(
 private fun NavHost(
     backStack: NavBackStack<NavKey>,
     container: AppContainer,
-    tabAnimation: TabAnimation = TabAnimation.SLIDE,
-    motionEnabled: Boolean = true,
 ) {
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
-        // 页面切换借鉴 FlClash：
-        // - 顶层 Tab：横滑 300ms easeOut（或淡入淡出），旧页与新页各占一侧，不做半透明叠字；
-        // - 详情页：新页从右滑入，被覆盖页只左移 30% 当背景，返回反向；
-        // - 宽屏与全屏仍保持无动效。
-        // 地图已改为 TextureMapView（见 4.9），不会像 SurfaceView 那样脱离 View 层级留下残影。
-        transitionSpec = {
-            if (!motionEnabled) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                forwardContentTransform(
-                    fromTab = initialState.topLevelTab(),
-                    toTab = targetState.topLevelTab(),
-                    tabAnimation = tabAnimation,
-                )
-            }
-        },
-        popTransitionSpec = {
-            if (!motionEnabled) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                popContentTransform(
-                    fromTab = initialState.topLevelTab(),
-                    toTab = targetState.topLevelTab(),
-                    tabAnimation = tabAnimation,
-                )
-            }
-        },
+        // 页面切换必须即时完成，不做转场动画（见 AGENTS.md 4.9）。
+        //
+        // NavDisplay 的滑动 / 淡入会在这段时间里同时组合并绘制新旧两页：
+        // - 旧页在动画期间一直留在屏幕上，用户看到的就是「上一页内容残留」；
+        // - 目标页首次组合（地图 TextureView、Haze 模糊、列表查询）本身有开销，
+        //   动画帧一卡，旧页停留得更久，表现为切换卡顿。
+        // 导航的动效反馈交给底部胶囊的选中指示层（弹簧 + 触感），不移动页面内容。
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         predictivePopTransitionSpec = {
             // 手势回退预览在本应用关闭（enableOnBackInvokedCallback=false），保持无动效。
             EnterTransition.None togetherWith ExitTransition.None
@@ -481,103 +434,6 @@ private fun NavHost(
             },
     )
 }
-
-/** FlClash 的 Tab 横滑：300ms easeOut，两页同速平移，不做半透明叠字。 */
-private val TabSlideEasing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-private const val TAB_SLIDE_MS = 300
-private const val TAB_FADE_MS = 220
-private const val DETAIL_SLIDE_MS = 300
-private val DetailSlideEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-
-private fun Scene<NavKey>.topLevelTab(): TopLevelDestination? {
-    val key = entries.lastOrNull()?.contentKey as? Destination ?: return null
-    return TopLevelDestination.entries.firstOrNull { it.destination == key }
-}
-
-private fun fadeContentTransform(durationMs: Int): ContentTransform =
-    ContentTransform(
-        targetContentEnter = fadeIn(tween(durationMs)),
-        initialContentExit = fadeOut(tween(durationMs)),
-        targetContentZIndex = 0f,
-        sizeTransform = SizeTransform(clip = false),
-    )
-
-private fun tabContentTransform(
-    from: TopLevelDestination,
-    to: TopLevelDestination,
-    animation: TabAnimation,
-): ContentTransform {
-    if (animation == TabAnimation.FADE) return fadeContentTransform(TAB_FADE_MS)
-    val direction = if (to.ordinal > from.ordinal) 1 else -1
-    return ContentTransform(
-        targetContentEnter =
-            slideInHorizontally(
-                animationSpec = tween(TAB_SLIDE_MS, easing = TabSlideEasing),
-            ) { fullWidth -> direction * fullWidth },
-        initialContentExit =
-            slideOutHorizontally(
-                animationSpec = tween(TAB_SLIDE_MS, easing = TabSlideEasing),
-            ) { fullWidth -> -direction * fullWidth },
-        targetContentZIndex = 0f,
-        sizeTransform = SizeTransform(clip = false),
-    )
-}
-
-private fun forwardContentTransform(
-    fromTab: TopLevelDestination?,
-    toTab: TopLevelDestination?,
-    tabAnimation: TabAnimation,
-): ContentTransform =
-    when {
-        fromTab != null && toTab != null && fromTab != toTab ->
-            tabContentTransform(fromTab, toTab, tabAnimation)
-        // 顶层页 → 详情页，或详情页 → 更深一层详情页（参考 FlClash 的 iOS 卡片推入）。
-        fromTab != null && toTab == null -> detailPushTransform()
-        fromTab == null && toTab == null -> detailPushTransform()
-        else -> fadeContentTransform(TAB_FADE_MS)
-    }
-
-private fun popContentTransform(
-    fromTab: TopLevelDestination?,
-    toTab: TopLevelDestination?,
-    tabAnimation: TabAnimation,
-): ContentTransform =
-    when {
-        fromTab != null && toTab != null && fromTab != toTab ->
-            tabContentTransform(fromTab, toTab, tabAnimation)
-        fromTab == null && toTab != null -> detailPopTransform()
-        fromTab == null && toTab == null -> detailPopTransform()
-        else -> fadeContentTransform(TAB_FADE_MS)
-    }
-
-private fun detailPushTransform(): ContentTransform =
-    ContentTransform(
-        targetContentEnter =
-            slideInHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = DetailSlideEasing),
-            ) { fullWidth -> fullWidth },
-        initialContentExit =
-            slideOutHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = DetailSlideEasing),
-            ) { fullWidth -> -fullWidth * 3 / 10 },
-        // 新页在上层，被覆盖页只左移 30% 作为背景。
-        targetContentZIndex = 1f,
-        sizeTransform = SizeTransform(clip = false),
-    )
-
-private fun detailPopTransform(): ContentTransform =
-    ContentTransform(
-        targetContentEnter =
-            slideInHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = DetailSlideEasing),
-            ) { fullWidth -> -fullWidth * 3 / 10 },
-        initialContentExit =
-            slideOutHorizontally(
-                animationSpec = tween(DETAIL_SLIDE_MS, easing = DetailSlideEasing),
-            ) { fullWidth -> fullWidth },
-        targetContentZIndex = -1f,
-        sizeTransform = SizeTransform(clip = false),
-    )
 
 /**
  * 切换顶层目的地：原地替换栈底，不堆叠返回栈。

@@ -85,10 +85,6 @@
     <string name="theme_accent_slate">石墨</string>
     <string name="theme_section_nav">导航样式</string>
     <string name="theme_section_nav_desc">悬浮玻璃更像液态层；标准底栏占一条高度，适合省电或读屏</string>
-    <string name="theme_section_motion">页面切换</string>
-    <string name="theme_section_motion_desc">参考 FlClash：滑动是默认，方向跟随 Tab 顺序；淡入更轻量</string>
-    <string name="tab_animation_slide">滑动</string>
-    <string name="tab_animation_fade">淡入</string>
     <string name="nav_style_glass">悬浮玻璃</string>
     <string name="nav_style_glass_desc">胶囊浮在内容上，内容可从下方穿过</string>
     <string name="nav_style_standard">标准底栏</string>

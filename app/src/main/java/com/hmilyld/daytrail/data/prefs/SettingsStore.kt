@@ -59,12 +59,6 @@ enum class NavStyle {
     STANDARD,
 }
 
-/** 顶层 Tab 页切换动效：横滑（FlClash 默认）或淡入淡出。 */
-enum class TabAnimation {
-    SLIDE,
-    FADE,
-}
-
 /**
  * 一次记录会话的状态。
  *
@@ -178,12 +172,6 @@ class SettingsStore(
         context.dataStore.data.map { prefs ->
             val ordinal = prefs[KEY_NAV_STYLE] ?: NavStyle.GLASS.ordinal
             NavStyle.entries.getOrElse(ordinal) { NavStyle.GLASS }
-        }
-
-    val tabAnimation: Flow<TabAnimation> =
-        context.dataStore.data.map { prefs ->
-            val ordinal = prefs[KEY_TAB_ANIMATION] ?: TabAnimation.SLIDE.ordinal
-            TabAnimation.entries.getOrElse(ordinal) { TabAnimation.SLIDE }
         }
 
     /** 上次备份时间（毫秒），0 表示从未备份。只进白名单，不参与 SDK 初始化。 */
@@ -379,10 +367,6 @@ class SettingsStore(
         context.dataStore.edit { prefs -> prefs[KEY_NAV_STYLE] = style.ordinal }
     }
 
-    suspend fun setTabAnimation(animation: TabAnimation) {
-        context.dataStore.edit { prefs -> prefs[KEY_TAB_ANIMATION] = animation.ordinal }
-    }
-
     suspend fun setLastBackupAt(timestampMs: Long) {
         context.dataStore.edit { prefs -> prefs[KEY_LAST_BACKUP_AT] = timestampMs }
     }
@@ -434,7 +418,6 @@ class SettingsStore(
         val KEY_THEME_MODE = intPreferencesKey("theme_mode")
         val KEY_THEME_ACCENT = intPreferencesKey("theme_accent")
         val KEY_NAV_STYLE = intPreferencesKey("nav_style")
-        val KEY_TAB_ANIMATION = intPreferencesKey("tab_animation")
         val KEY_LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val KEY_AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
         val KEY_AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")
