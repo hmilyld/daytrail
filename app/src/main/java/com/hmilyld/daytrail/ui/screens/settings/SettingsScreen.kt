@@ -77,6 +77,7 @@ import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
 import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.data.prefs.RecordingState
 import com.hmilyld.daytrail.data.prefs.SamplingTier
+import com.hmilyld.daytrail.data.prefs.TabAnimation
 import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.location.RecordingService
@@ -325,6 +326,7 @@ fun SettingsScreen(
         onThemeChange = viewModel::setThemeMode,
         onThemeAccentChange = viewModel::setThemeAccent,
         onNavStyleChange = viewModel::setNavStyle,
+        onTabAnimationChange = viewModel::setTabAnimation,
         onClearAll = viewModel::clearAllData,
         onOpenPermissions = onOpenPermissions,
         onOpenDiagnostics = onOpenDiagnostics,
@@ -621,6 +623,7 @@ private fun SettingsContent(
     onThemeChange: (ThemeMode) -> Unit,
     onThemeAccentChange: (ThemeAccent) -> Unit = {},
     onNavStyleChange: (NavStyle) -> Unit = {},
+    onTabAnimationChange: (TabAnimation) -> Unit = {},
     onClearAll: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -802,6 +805,27 @@ private fun SettingsContent(
                                     Text(
                                         text =
                                             stringResource(R.string.theme_section_accent_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier =
+                                            Modifier.padding(
+                                                start = TrailSpacing.lg,
+                                                end = TrailSpacing.lg,
+                                                bottom = TrailSpacing.lg,
+                                            ),
+                                    )
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.theme_section_motion),
+                                ) {
+                                    TabAnimationSelector(
+                                        selected = state.tabAnimation,
+                                        onSelect = onTabAnimationChange,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.theme_section_motion_desc),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier =

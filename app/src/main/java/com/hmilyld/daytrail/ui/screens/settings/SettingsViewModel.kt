@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
+import com.hmilyld.daytrail.data.prefs.TabAnimation
 import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.data.push.PushStore
@@ -25,6 +26,7 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeAccent: ThemeAccent = ThemeAccent.BLUE,
     val navStyle: NavStyle = NavStyle.GLASS,
+    val tabAnimation: TabAnimation = TabAnimation.SLIDE,
     val pointCount: Int = 0,
     /** 配好的推送接收方数量。0 表示还没配置，入口显示「未配置接收方」。 */
     val pushChannelCount: Int = 0,
@@ -74,6 +76,8 @@ class SettingsViewModel(
             state.copy(themeAccent = accent)
         }.combine(settingsStore.navStyle) { state, style ->
             state.copy(navStyle = style)
+        }.combine(settingsStore.tabAnimation) { state, animation ->
+            state.copy(tabAnimation = animation)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -106,6 +110,10 @@ class SettingsViewModel(
 
     fun setNavStyle(style: NavStyle) {
         viewModelScope.launch { settingsStore.setNavStyle(style) }
+    }
+
+    fun setTabAnimation(animation: TabAnimation) {
+        viewModelScope.launch { settingsStore.setTabAnimation(animation) }
     }
 
     /** 清除全部数据。调用方必须先做二次确认。 */

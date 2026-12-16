@@ -2,6 +2,7 @@ package com.hmilyld.daytrail.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -90,7 +91,19 @@ private val DarkScheme =
         inverseOnSurface = TrailColors.SurfaceDark,
     )
 
-/** 强调色族的四个角色；只有 primary 系列随主题色变，语义色保持固定。 */
+/** 主题色种子（强调色与中性底色的共同色相来源）。 */
+internal fun ThemeAccent.seedColor(): Color =
+    when (this) {
+        ThemeAccent.BLUE -> TrailColors.Blue40
+        ThemeAccent.TEAL -> Color(0xFF0F766E)
+        ThemeAccent.PURPLE -> Color(0xFF6D28D9)
+        ThemeAccent.ROSE -> Color(0xFFBE185D)
+        ThemeAccent.SLATE -> Color(0xFF475569)
+    }
+
+/**
+ * 强调色族的四个角色；只有 primary 系列随主题色变，语义色保持固定。
+ */
 internal data class AccentRoles(
     val primary: Color,
     val onPrimary: Color,
@@ -122,14 +135,7 @@ internal fun ThemeAccent.roles(dark: Boolean): AccentRoles {
             )
         }
     }
-    val seed =
-        when (this) {
-            ThemeAccent.TEAL -> Color(0xFF0F766E)
-            ThemeAccent.PURPLE -> Color(0xFF6D28D9)
-            ThemeAccent.ROSE -> Color(0xFFBE185D)
-            ThemeAccent.SLATE -> Color(0xFF475569)
-            ThemeAccent.BLUE -> TrailColors.Blue40
-        }
+    val seed = seedColor()
     return if (dark) {
         AccentRoles(
             primary = lerp(seed, Color.White, 0.68f),
@@ -150,23 +156,56 @@ internal fun ThemeAccent.roles(dark: Boolean): AccentRoles {
 /** 主题设置里的色块预览：显示当前明暗模式下的 primary。 */
 internal fun ThemeAccent.swatchColor(dark: Boolean): Color = roles(dark).primary
 
+/**
+ * 中性表面随主题色轻微带色（借鉴 FlClash 的 seeded scheme）：
+ * 只混入很少的种子色，浅色仍是近白纸色/浅灰页，深色仍是深灰，仅带出整体色调；
+ * 文字与 semantic 色保持中性/固定，避免整页染色后对比度漂移。
+ * 页面底比卡片多混一点，让空白区先带出主题色，卡片仍保持干净的明度台阶。
+ */
+private fun ThemeAccent.surfaceColor(
+    base: Color,
+    dark: Boolean,
+    page: Boolean = false,
+): Color =
+    lerp(
+        base,
+        seedColor(),
+        if (dark) {
+            if (page) 0.075f else 0.055f
+        } else {
+            if (page) 0.040f else 0.026f
+        },
+    )
+
 private fun colorSchemeFor(
     dark: Boolean,
     accent: ThemeAccent,
-) = (if (dark) DarkScheme else LightScheme).let { base ->
+): ColorScheme {
+    val base = if (dark) DarkScheme else LightScheme
     val roles = accent.roles(dark)
-    base.copy(
+    return base.copy(
         primary = roles.primary,
         onPrimary = roles.onPrimary,
         primaryContainer = roles.primaryContainer,
         onPrimaryContainer = roles.onPrimaryContainer,
+        background = accent.surfaceColor(base.background, dark, page = true),
+        surface = accent.surfaceColor(base.surface, dark, page = true),
+        surfaceVariant = accent.surfaceColor(base.surfaceVariant, dark),
+        surfaceContainerLowest = accent.surfaceColor(base.surfaceContainerLowest, dark),
+        surfaceContainerLow = accent.surfaceColor(base.surfaceContainerLow, dark),
+        surfaceContainer = accent.surfaceColor(base.surfaceContainer, dark),
+        surfaceContainerHigh = accent.surfaceColor(base.surfaceContainerHigh, dark),
+        surfaceContainerHighest = accent.surfaceColor(base.surfaceContainerHighest, dark),
+        outline = lerp(base.outline, accent.seedColor(), if (dark) 0.08f else 0.05f),
     )
 }
 
 /**
  * 应用主题。故意不启用动态取色：轨迹线颜色必须稳定，
  * 不能随用户壁纸变化，否则地图上的路径会失去一致性。
- * 主题色只换强调色族（primary 系列），记录绿 / 提醒琥珀 / 错误红等语义色保持固定。
+ * 主题色不仅换 primary 系列，也按小比例混入中性表面（background / surface /
+ * surfaceContainer* / outline），整页底色会随主题色协同带色；记录绿 / 提醒琥珀 /
+ * 错误红等语义色保持固定。
  *
  * 同时同步状态栏 / 导航栏图标颜色：深色主题下必须是浅色图标，
  * 否则状态栏会变成「浅底浅字」看不清。

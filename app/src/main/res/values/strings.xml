@@ -77,7 +77,7 @@
     <string name="settings_about_title">关于与更新</string>
     <string name="settings_about_entry_desc">版本 %1$s · 更新说明、仓库与检查更新</string>
     <string name="theme_section_accent">主题色</string>
-    <string name="theme_section_accent_desc">影响按钮、选中态与轨迹线；记录绿、提醒琥珀、错误红保持不变</string>
+    <string name="theme_section_accent_desc">整页底色、按钮、选中态与轨迹线会一起协同；记录绿、提醒琥珀、错误红保持不变</string>
     <string name="theme_accent_blue">蓝</string>
     <string name="theme_accent_teal">青</string>
     <string name="theme_accent_purple">紫</string>
@@ -85,6 +85,10 @@
     <string name="theme_accent_slate">石墨</string>
     <string name="theme_section_nav">导航样式</string>
     <string name="theme_section_nav_desc">悬浮玻璃更像液态层；标准底栏占一条高度，适合省电或读屏</string>
+    <string name="theme_section_motion">页面切换</string>
+    <string name="theme_section_motion_desc">参考 FlClash：滑动是默认，方向跟随 Tab 顺序；淡入更轻量</string>
+    <string name="tab_animation_slide">滑动</string>
+    <string name="tab_animation_fade">淡入</string>
     <string name="nav_style_glass">悬浮玻璃</string>
     <string name="nav_style_glass_desc">胶囊浮在内容上，内容可从下方穿过</string>
     <string name="nav_style_standard">标准底栏</string>
