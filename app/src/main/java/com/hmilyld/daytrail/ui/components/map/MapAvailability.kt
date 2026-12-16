@@ -3,7 +3,7 @@ package com.hmilyld.daytrail.ui.components.map
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -53,39 +53,74 @@ private fun isAmapNativeLibraryAvailable(context: Context): Boolean {
     }
 }
 
-/** 地图不可用时的占位说明。 */
+/** 地图不可用时的占位说明。高度不足 220dp 时改用紧凑文案，避免说明被裁掉。 */
 @Composable
 fun MapUnavailablePlaceholder(modifier: Modifier = Modifier) {
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(TrailSpacing.snug),
-            modifier = Modifier.padding(TrailSpacing.xxl),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Map,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(36.dp),
-            )
-            Text(
-                text = stringResource(R.string.map_unavailable_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = stringResource(R.string.map_unavailable_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+        if (maxHeight < COMPACT_PLACEHOLDER_HEIGHT) {
+            // 顶部左右两侧是地图按钮 / 档位角标，文字避开它们，只在中间放一行标题 + 一句说明。
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = TrailSpacing.lg,
+                            end = TrailSpacing.lg,
+                            top = 40.dp,
+                            bottom = TrailSpacing.sm,
+                        ),
+            ) {
+                Text(
+                    text = stringResource(R.string.map_unavailable_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.map_unavailable_compact_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    modifier = Modifier.padding(top = TrailSpacing.hairline),
+                )
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(TrailSpacing.snug),
+                modifier = Modifier.padding(TrailSpacing.xxl),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Map,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(36.dp),
+                )
+                Text(
+                    text = stringResource(R.string.map_unavailable_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.map_unavailable_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
+
+/** 低于这个高度时占位用紧凑版：标题 + 一句话，不带图标。 */
+private val COMPACT_PLACEHOLDER_HEIGHT = 220.dp

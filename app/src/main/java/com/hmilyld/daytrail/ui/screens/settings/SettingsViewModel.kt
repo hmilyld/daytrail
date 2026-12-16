@@ -2,8 +2,10 @@ package com.hmilyld.daytrail.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
+import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.data.push.PushStore
 import com.hmilyld.daytrail.data.repo.TrackRepository
@@ -21,6 +23,9 @@ data class SettingsUiState(
     /** 连上 WiFi 时整体暂停采样。 */
     val parkOnWifi: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeAccent: ThemeAccent = ThemeAccent.BLUE,
+    val navStyle: NavStyle = NavStyle.GLASS,
+    val navHaptics: Boolean = true,
     val pointCount: Int = 0,
     /** 配好的推送接收方数量。0 表示还没配置，入口显示「未配置接收方」。 */
     val pushChannelCount: Int = 0,
@@ -66,6 +71,12 @@ class SettingsViewModel(
                 pointCount = points,
                 pushChannelCount = push.channels.count { it.enabled && it.complete },
             )
+        }.combine(settingsStore.themeAccent) { state, accent ->
+            state.copy(themeAccent = accent)
+        }.combine(settingsStore.navStyle) { state, style ->
+            state.copy(navStyle = style)
+        }.combine(settingsStore.navHaptics) { state, enabled ->
+            state.copy(navHaptics = enabled)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -90,6 +101,18 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsStore.setThemeMode(mode) }
+    }
+
+    fun setThemeAccent(accent: ThemeAccent) {
+        viewModelScope.launch { settingsStore.setThemeAccent(accent) }
+    }
+
+    fun setNavStyle(style: NavStyle) {
+        viewModelScope.launch { settingsStore.setNavStyle(style) }
+    }
+
+    fun setNavHaptics(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setNavHaptics(enabled) }
     }
 
     /** 清除全部数据。调用方必须先做二次确认。 */

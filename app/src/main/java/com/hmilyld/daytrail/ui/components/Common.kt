@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -132,3 +133,15 @@ fun MapAccessibilityOverlay(
 @Composable
 fun Modifier.immersiveSafePadding(immersive: Boolean): Modifier =
     if (immersive) windowInsetsPadding(WindowInsets.safeDrawing) else this
+
+/**
+ * 按可用高度算地图固定高度：按比例取值后收进上下限。
+ *
+ * 今日页 Hero 卡与单日详情共用同一条规则，避免两页地图各自写比例与档位。
+ */
+fun mapHeightFor(
+    availableHeight: Dp,
+    fraction: Float,
+    minHeight: Dp,
+    maxHeight: Dp,
+): Dp = (availableHeight * fraction).coerceIn(minHeight, maxHeight)

@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.ui.DayTrailApp
 import com.hmilyld.daytrail.ui.components.map.MapViewCache
@@ -33,6 +34,10 @@ class MainActivity : ComponentActivity() {
                 container.settingsStore.themeMode.collectAsStateWithLifecycle(
                     initialValue = ThemeMode.SYSTEM,
                 )
+            val themeAccent by
+                container.settingsStore.themeAccent.collectAsStateWithLifecycle(
+                    initialValue = ThemeAccent.BLUE,
+                )
 
             val darkTheme =
                 when (themeMode) {
@@ -41,7 +46,7 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.DARK -> true
                 }
 
-            DayTrailTheme(darkTheme = darkTheme) {
+            DayTrailTheme(darkTheme = darkTheme, accent = themeAccent) {
                 DayTrailApp(container = container)
             }
         }

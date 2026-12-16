@@ -68,6 +68,7 @@ import com.hmilyld.daytrail.domain.StatsTrend
 import com.hmilyld.daytrail.domain.TrendPoint
 import com.hmilyld.daytrail.domain.TrendSummary
 import com.hmilyld.daytrail.domain.YearTotal
+import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.BarChart
 import com.hmilyld.daytrail.ui.components.ChartBar
@@ -75,6 +76,7 @@ import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.MonthArcChart
 import com.hmilyld.daytrail.ui.components.RingChart
 import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TrailChip
 import com.hmilyld.daytrail.ui.components.TrailChipSpacing
 import com.hmilyld.daytrail.ui.components.TrailingChevron
@@ -192,46 +194,35 @@ private fun OverviewHeader(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .widthIn(max = TrailSpacing.contentMaxWidth)
-                    .fillMaxWidth()
-                    .padding(
-                        start = TrailSpacing.gutter,
-                        end = TrailSpacing.gutter,
-                        top = TrailSpacing.md,
-                        bottom = TrailSpacing.sm,
-                    ),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.overview_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (showRangePicker) {
-                    RangePicker(
-                        selection = selection,
-                        years = state.years,
-                        onSelect = onSelectRange,
-                    )
-                }
-            }
-            if (selectedYear != null) {
-                Spacer(modifier = Modifier.height(TrailSpacing.sm))
-                QuarterChips(
-                    selected = selectedQuarter,
-                    onSelect = { quarter ->
-                        onSelectRange(
-                            if (quarter == null) {
-                                OverviewRange.Year(selectedYear)
-                            } else {
-                                OverviewRange.Quarter(selectedYear, quarter)
+        TabPageHeader(
+            title = stringResource(R.string.overview_title),
+            modifier = Modifier.widthIn(max = TrailSpacing.contentMaxWidth),
+            below =
+                if (selectedYear != null) {
+                    {
+                        QuarterChips(
+                            selected = selectedQuarter,
+                            onSelect = { quarter ->
+                                onSelectRange(
+                                    if (quarter == null) {
+                                        OverviewRange.Year(selectedYear)
+                                    } else {
+                                        OverviewRange.Quarter(selectedYear, quarter)
+                                    },
+                                )
                             },
                         )
-                    },
+                    }
+                } else {
+                    null
+                },
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            if (showRangePicker) {
+                RangePicker(
+                    selection = selection,
+                    years = state.years,
+                    onSelect = onSelectRange,
                 )
             }
         }
@@ -367,6 +358,7 @@ private fun OverviewList(
 ) {
     val range = state.range ?: return
     val summary = state.trend ?: return
+    val bottomBarClearance = LocalBottomBarClearance.current
 
     Column(
         modifier =
@@ -378,7 +370,7 @@ private fun OverviewList(
                         start = TrailSpacing.gutter,
                         end = TrailSpacing.gutter,
                         top = TrailSpacing.xs,
-                        bottom = TrailSpacing.xl,
+                        bottom = TrailSpacing.xl + bottomBarClearance,
                     ),
                 ),
         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
@@ -427,7 +419,7 @@ private fun SummaryCard(state: OverviewUiState) {
                 style = TrailType.heroNumber,
                 color =
                     if (summary.totalMeters > 0.0) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSurface
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -511,7 +503,7 @@ private fun RingCard(
                     Text(
                         text = stringResource(R.string.overview_rings_starter, summary.activeDays),
                         style = TrailType.numericLg,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = stringResource(R.string.overview_rings_starter_body),
@@ -1025,7 +1017,7 @@ private fun CitiesCard(
             style = TrailType.numericLg,
             color =
                 if (count > 0) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },

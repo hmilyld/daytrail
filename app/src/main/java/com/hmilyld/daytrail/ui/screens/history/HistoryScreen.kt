@@ -36,12 +36,14 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.domain.TripSummary
+import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.DayListRow
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.HeatCalendar
 import com.hmilyld.daytrail.ui.components.HeatLegend
 import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TripListRow
 import com.hmilyld.daytrail.ui.screens.trip.TripsUiState
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
@@ -89,41 +91,31 @@ private fun HistoryContent(
     onNextMonth: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bottomBarClearance = LocalBottomBarClearance.current
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = TrailSpacing.gutter,
-                        end = TrailSpacing.sm,
-                        top = TrailSpacing.md,
-                        bottom = TrailSpacing.sm,
-                    ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.history_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+        TabPageHeader(title = stringResource(R.string.history_title)) {
+            Row(
                 modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onPreviousMonth) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.history_previous_month),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onPreviousMonth) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        contentDescription = stringResource(R.string.history_previous_month),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.history_month_label, state.year, state.month),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-            }
-            Text(
-                text = stringResource(R.string.history_month_label, state.year, state.month),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            IconButton(onClick = onNextMonth, enabled = state.canGoNext) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.history_next_month),
-                )
+                IconButton(onClick = onNextMonth, enabled = state.canGoNext) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = stringResource(R.string.history_next_month),
+                    )
+                }
             }
         }
 
@@ -155,7 +147,7 @@ private fun HistoryContent(
                                     start = TrailSpacing.gutter,
                                     end = TrailSpacing.gutter,
                                     top = TrailSpacing.sm,
-                                    bottom = TrailSpacing.xl,
+                                    bottom = TrailSpacing.xl + bottomBarClearance,
                                 ),
                             ),
                     verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
@@ -271,7 +263,7 @@ private fun MonthSummaryCard(state: HistoryUiState) {
                     style = TrailType.heroNumber,
                     color =
                         if (state.monthTotalKm > 0.0) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },

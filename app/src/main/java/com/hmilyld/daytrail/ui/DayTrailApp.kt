@@ -18,8 +18,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +33,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.data.backup.AutoBackupTrigger
+import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.domain.OverviewRangeCodec
 import com.hmilyld.daytrail.ui.nav.Destination
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
@@ -52,6 +56,8 @@ import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripsScreen
 import com.hmilyld.daytrail.ui.update.UpdateDialogs
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.first
 
 /**
@@ -132,6 +138,14 @@ private fun MainShell(
             TopLevelDestination.entries.any {
                 it.destination == currentDestination
             }
+    val navStyle by
+        container.settingsStore.navStyle.collectAsStateWithLifecycle(
+            initialValue = NavStyle.GLASS,
+        )
+    val navHaptics by
+        container.settingsStore.navHaptics.collectAsStateWithLifecycle(
+            initialValue = true,
+        )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= 600.dp
@@ -153,6 +167,7 @@ private fun MainShell(
                         DayTrailRail(
                             current = currentTopLevel,
                             onSelect = { target -> backStack.navigateTopLevel(target.destination) },
+                            hapticsEnabled = navHaptics,
                         )
                     }
                     // 没有导航边栏时，左侧的挖孔要自己避开；有边栏时那一侧由它消费。
@@ -180,16 +195,40 @@ private fun MainShell(
                     }
                 }
             }
-        } else {
+        } else if (navStyle == NavStyle.STANDARD) {
+            // 标准导航样式：保留一条实体底栏，不预留玻璃浮层，适合关闭玻璃 / 省电回退。
             Scaffold(
                 bottomBar = {
                     if (showNavigationArea) {
                         DayTrailBottomBar(
                             current = currentTopLevel,
-                            onSelect = { target -> backStack.navigateTopLevel(target.destination) },
+                            onSelect = { target ->
+                                backStack.navigateTopLevel(target.destination)
+                            },
+                            hapticsEnabled = navHaptics,
                         )
                     }
                 },
+                contentWindowInsets =
+                    if (immersive) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
+            ) { innerPadding ->
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding),
+                ) {
+                    CompositionLocalProvider(LocalBottomBarClearance provides 0.dp) {
+                        NavHost(backStack = backStack, container = container)
+                    }
+                }
+            }
+        } else {
+            // 玻璃悬浮导航不占用 Scaffold 的 bottomBar（会预留整条高度，
+            // 内容无法穿过玻璃胶囊）；改为覆盖在内容之上，内容自己预留底部净空。
+            val hazeState = rememberHazeState()
+            Scaffold(
                 // 全屏时不给内容加安全区：地图要真正 edge-to-edge，
                 // 浮层避让由各页自己用 immersiveSafePadding 处理。
                 contentWindowInsets =
@@ -202,7 +241,30 @@ private fun MainShell(
                             .padding(innerPadding)
                             .consumeWindowInsets(innerPadding),
                 ) {
-                    NavHost(backStack = backStack, container = container)
+                    CompositionLocalProvider(
+                        LocalBottomBarClearance provides
+                            if (showNavigationArea) GlassBottomBarClearance else 0.dp,
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .hazeSource(hazeState),
+                        ) {
+                            NavHost(backStack = backStack, container = container)
+                        }
+                    }
+                    if (showNavigationArea) {
+                        GlassBottomBar(
+                            current = currentTopLevel,
+                            onSelect = { target ->
+                                backStack.navigateTopLevel(target.destination)
+                            },
+                            hazeState = hazeState,
+                            hapticsEnabled = navHaptics,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             }
         }
@@ -217,167 +279,169 @@ private fun NavHost(
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
-        // 转场策略：**所有**页面切换都不做动画——顶层 Tab 与进入 / 返回详情页一致。
+        // 页面切换必须即时完成，不做转场动画（见 AGENTS.md 4.9）。
         //
-        // 曾经用「滑入 + 淡出」：手指下滑到一半时两页各露一半，用户看到的是
-        // 「文字叠在一起」；淡出还会让滑入的页面看着是半透明的。底部导航切换
-        // 加动画本身就是反模式，地图页退出时即使有 TextureView 也仍有残影。
-        transitionSpec = {
-            EnterTransition.None togetherWith ExitTransition.None
-        },
-        popTransitionSpec = {
-            EnterTransition.None togetherWith ExitTransition.None
-        },
+        // NavDisplay 的滑动 / 淡入会在这段时间里同时组合并绘制新旧两页：
+        // - 旧页在动画期间一直留在屏幕上，用户看到的就是「上一页内容残留」；
+        // - 目标页首次组合（地图 TextureView、Haze 模糊、列表查询）本身有开销，
+        //   动画帧一卡，旧页停留得更久，表现为切换卡顿。
+        // 导航的动效反馈交给底部胶囊的选中指示层（弹簧 + 触感），不移动页面内容。
+        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+        popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
         predictivePopTransitionSpec = {
-            // 手势回退也不做预览：半退出状态下的两页叠加认人以为界面坏了。
+            // 手势回退预览在本应用关闭（enableOnBackInvokedCallback=false），保持无动效。
             EnterTransition.None togetherWith ExitTransition.None
         },
+        // 导航条目表只在容器 / 返回栈变化时重建；MainShell 因选中项或主题重组时
+        // 不重复构造 19 个 entry 与回调闭包，减少切页之外的重组开销。
         entryProvider =
-            entryProvider {
-                entry<Destination.Today> {
-                    TodayScreen(
-                        container = container,
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                        onOpenPushSettings = { backStack.add(Destination.PushSettings) },
-                        onOpenAutoBackup = { backStack.add(Destination.AutoBackup) },
-                    )
-                }
-                entry<Destination.History> {
-                    HistoryScreen(
-                        container = container,
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                        onOpenTrip = { startDay ->
-                            backStack.add(Destination.TripDetail(startDay))
-                        },
-                        onOpenTrips = { backStack.add(Destination.Trips) },
-                    )
-                }
-                entry<Destination.Trips> {
-                    TripsScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenTrip = { startDay ->
-                            backStack.add(Destination.TripDetail(startDay))
-                        },
-                    )
-                }
-                entry<Destination.Overview> {
-                    OverviewScreen(
-                        container = container,
-                        onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
-                        onOpenPlaces = { backStack.add(Destination.Places) },
-                        onOpenCities = { backStack.add(Destination.Cities) },
-                        onOpenMap = { range ->
-                            backStack.add(
-                                Destination.TrackMap(OverviewRangeCodec.encode(range)),
-                            )
-                        },
-                    )
-                }
-                entry<Destination.Cities> {
-                    CityListScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenCity = { code, name ->
-                            backStack.add(Destination.CityDetail(code, name))
-                        },
-                        onOpenPlaces = { backStack.add(Destination.Places) },
-                    )
-                }
-                entry<Destination.CityDetail> { key ->
-                    CityDetailScreen(
-                        container = container,
-                        cityCode = key.cityCode,
-                        cityName = key.cityName,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                    )
-                }
-                entry<Destination.TrackMap> { key ->
-                    TrackMapScreen(
-                        container = container,
-                        rangeText = key.range,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.Settings> {
-                    SettingsScreen(
-                        container = container,
-                        onOpenPermissions = {
-                            backStack.add(Destination.Permissions)
-                        },
-                        onOpenDiagnostics = {
-                            backStack.add(Destination.Diagnostics)
-                        },
-                        onOpenPush = {
-                            backStack.add(Destination.PushSettings)
-                        },
-                        onOpenAutoBackup = {
-                            backStack.add(Destination.AutoBackup)
-                        },
-                        onOpenPlaces = {
-                            backStack.add(Destination.Places)
-                        },
-                    )
-                }
-                entry<Destination.Diagnostics> {
-                    DiagnosticsScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.PushSettings> {
-                    PushSettingsScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenPlaces = { backStack.add(Destination.Places) },
-                    )
-                }
-                entry<Destination.AutoBackup> {
-                    AutoBackupScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.Places> {
-                    PlacesScreen(
-                        container = container,
-                        onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
-                        onAddPlace = { backStack.add(Destination.PlacePicker) },
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.PlaceDetail> { key ->
-                    PlaceDetailScreen(
-                        placeId = key.placeId,
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                    )
-                }
-                entry<Destination.PlacePicker> {
-                    PlacePickerScreen(
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.Permissions> {
-                    PermissionScreen(onBack = { backStack.removeLastOrNull() })
-                }
-                entry<Destination.DayDetail> { key ->
-                    DayDetailScreen(
-                        dateKey = key.dateKey,
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<Destination.TripDetail> { key ->
-                    TripDetailScreen(
-                        startDay = key.startDay,
-                        container = container,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenDay = { dateKey -> backStack.add(Destination.DayDetail(dateKey)) },
-                    )
+            remember(container, backStack) {
+                entryProvider {
+                    entry<Destination.Today> {
+                        TodayScreen(
+                            container = container,
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                            onOpenPushSettings = { backStack.add(Destination.PushSettings) },
+                            onOpenAutoBackup = { backStack.add(Destination.AutoBackup) },
+                        )
+                    }
+                    entry<Destination.History> {
+                        HistoryScreen(
+                            container = container,
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                            onOpenTrip = { startDay ->
+                                backStack.add(Destination.TripDetail(startDay))
+                            },
+                            onOpenTrips = { backStack.add(Destination.Trips) },
+                        )
+                    }
+                    entry<Destination.Trips> {
+                        TripsScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenTrip = { startDay ->
+                                backStack.add(Destination.TripDetail(startDay))
+                            },
+                        )
+                    }
+                    entry<Destination.Overview> {
+                        OverviewScreen(
+                            container = container,
+                            onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                            onOpenPlaces = { backStack.add(Destination.Places) },
+                            onOpenCities = { backStack.add(Destination.Cities) },
+                            onOpenMap = { range ->
+                                backStack.add(
+                                    Destination.TrackMap(OverviewRangeCodec.encode(range)),
+                                )
+                            },
+                        )
+                    }
+                    entry<Destination.Cities> {
+                        CityListScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenCity = { code, name ->
+                                backStack.add(Destination.CityDetail(code, name))
+                            },
+                            onOpenPlaces = { backStack.add(Destination.Places) },
+                        )
+                    }
+                    entry<Destination.CityDetail> { key ->
+                        CityDetailScreen(
+                            container = container,
+                            cityCode = key.cityCode,
+                            cityName = key.cityName,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                        )
+                    }
+                    entry<Destination.TrackMap> { key ->
+                        TrackMapScreen(
+                            container = container,
+                            rangeText = key.range,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.Settings> {
+                        SettingsScreen(
+                            container = container,
+                            onOpenPermissions = {
+                                backStack.add(Destination.Permissions)
+                            },
+                            onOpenDiagnostics = {
+                                backStack.add(Destination.Diagnostics)
+                            },
+                            onOpenPush = {
+                                backStack.add(Destination.PushSettings)
+                            },
+                            onOpenAutoBackup = {
+                                backStack.add(Destination.AutoBackup)
+                            },
+                            onOpenPlaces = {
+                                backStack.add(Destination.Places)
+                            },
+                        )
+                    }
+                    entry<Destination.Diagnostics> {
+                        DiagnosticsScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.PushSettings> {
+                        PushSettingsScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenPlaces = { backStack.add(Destination.Places) },
+                        )
+                    }
+                    entry<Destination.AutoBackup> {
+                        AutoBackupScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.Places> {
+                        PlacesScreen(
+                            container = container,
+                            onOpenPlace = { id -> backStack.add(Destination.PlaceDetail(id)) },
+                            onAddPlace = { backStack.add(Destination.PlacePicker) },
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.PlaceDetail> { key ->
+                        PlaceDetailScreen(
+                            placeId = key.placeId,
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                        )
+                    }
+                    entry<Destination.PlacePicker> {
+                        PlacePickerScreen(
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.Permissions> {
+                        PermissionScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Destination.DayDetail> { key ->
+                        DayDetailScreen(
+                            dateKey = key.dateKey,
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<Destination.TripDetail> { key ->
+                        TripDetailScreen(
+                            startDay = key.startDay,
+                            container = container,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenDay = { backStack.add(Destination.DayDetail(it)) },
+                        )
+                    }
                 }
             },
     )
