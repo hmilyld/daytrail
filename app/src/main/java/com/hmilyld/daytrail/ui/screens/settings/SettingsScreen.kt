@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -325,6 +326,7 @@ fun SettingsScreen(
         onThemeChange = viewModel::setThemeMode,
         onThemeAccentChange = viewModel::setThemeAccent,
         onNavStyleChange = viewModel::setNavStyle,
+        onNavHapticsChange = viewModel::setNavHaptics,
         onClearAll = viewModel::clearAllData,
         onOpenPermissions = onOpenPermissions,
         onOpenDiagnostics = onOpenDiagnostics,
@@ -621,6 +623,7 @@ private fun SettingsContent(
     onThemeChange: (ThemeMode) -> Unit,
     onThemeAccentChange: (ThemeAccent) -> Unit = {},
     onNavStyleChange: (NavStyle) -> Unit = {},
+    onNavHapticsChange: (Boolean) -> Unit = {},
     onClearAll: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -831,6 +834,14 @@ private fun SettingsContent(
                                                 end = TrailSpacing.lg,
                                                 bottom = TrailSpacing.lg,
                                             ),
+                                    )
+                                    SettingsSwitchRow(
+                                        icon = Icons.Outlined.Vibration,
+                                        title = stringResource(R.string.settings_nav_haptics_title),
+                                        subtitle =
+                                            stringResource(R.string.settings_nav_haptics_desc),
+                                        checked = state.navHaptics,
+                                        onCheckedChange = onNavHapticsChange,
                                     )
                                 }
                             }

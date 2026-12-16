@@ -132,6 +132,7 @@ internal fun GlassBottomBar(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
     hazeState: HazeState,
+    hapticsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -298,7 +299,7 @@ internal fun GlassBottomBar(
                                         selected = selected,
                                         interactionSource = interactionSources[index],
                                         onClick = {
-                                            if (!selected) {
+                                            if (!selected && hapticsEnabled) {
                                                 haptic.performHapticFeedback(
                                                     HapticFeedbackType.ContextClick,
                                                 )
@@ -369,7 +370,9 @@ private fun selectedNavigationPlatter(): Color {
 internal fun DayTrailBottomBar(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
+    hapticsEnabled: Boolean = true,
 ) {
+    val haptic = LocalHapticFeedback.current
     val colors =
         NavigationBarItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -384,7 +387,12 @@ internal fun DayTrailBottomBar(
             val selected = item == current
             NavigationBarItem(
                 selected = selected,
-                onClick = { onSelect(item) },
+                onClick = {
+                    if (!selected && hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    }
+                    onSelect(item)
+                },
                 icon = {
                     Icon(
                         imageVector = if (selected) item.filledIcon else item.icon,
@@ -404,7 +412,9 @@ internal fun DayTrailBottomBar(
 internal fun DayTrailRail(
     current: TopLevelDestination,
     onSelect: (TopLevelDestination) -> Unit,
+    hapticsEnabled: Boolean = true,
 ) {
+    val haptic = LocalHapticFeedback.current
     val colors =
         NavigationRailItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -419,7 +429,12 @@ internal fun DayTrailRail(
             val selected = item == current
             NavigationRailItem(
                 selected = selected,
-                onClick = { onSelect(item) },
+                onClick = {
+                    if (!selected && hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    }
+                    onSelect(item)
+                },
                 icon = {
                     Icon(
                         imageVector = if (selected) item.filledIcon else item.icon,

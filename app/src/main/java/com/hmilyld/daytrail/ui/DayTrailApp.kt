@@ -142,6 +142,10 @@ private fun MainShell(
         container.settingsStore.navStyle.collectAsStateWithLifecycle(
             initialValue = NavStyle.GLASS,
         )
+    val navHaptics by
+        container.settingsStore.navHaptics.collectAsStateWithLifecycle(
+            initialValue = true,
+        )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= 600.dp
@@ -163,6 +167,7 @@ private fun MainShell(
                         DayTrailRail(
                             current = currentTopLevel,
                             onSelect = { target -> backStack.navigateTopLevel(target.destination) },
+                            hapticsEnabled = navHaptics,
                         )
                     }
                     // 没有导航边栏时，左侧的挖孔要自己避开；有边栏时那一侧由它消费。
@@ -200,6 +205,7 @@ private fun MainShell(
                             onSelect = { target ->
                                 backStack.navigateTopLevel(target.destination)
                             },
+                            hapticsEnabled = navHaptics,
                         )
                     }
                 },
@@ -255,6 +261,7 @@ private fun MainShell(
                                 backStack.navigateTopLevel(target.destination)
                             },
                             hazeState = hazeState,
+                            hapticsEnabled = navHaptics,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }

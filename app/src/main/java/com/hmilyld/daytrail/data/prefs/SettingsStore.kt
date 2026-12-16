@@ -44,7 +44,7 @@ enum class ThemeMode {
     DARK,
 }
 
-/** 主题色种子。只改变强调色族（primary 系列），记录绿 / 提醒琥珀 / 错误红保持固定语义。 */
+/** 主题色种子。派生强调色族（primary 系列）并按小比例混入中性表面；记录绿 / 提醒琥珀 / 错误红保持固定语义。 */
 enum class ThemeAccent {
     BLUE,
     TEAL,
@@ -173,6 +173,10 @@ class SettingsStore(
             val ordinal = prefs[KEY_NAV_STYLE] ?: NavStyle.GLASS.ordinal
             NavStyle.entries.getOrElse(ordinal) { NavStyle.GLASS }
         }
+
+    /** 切换底部导航标签时是否震动一下。默认开启；属于设备偏好，不进备份也不在 DataStore 外存副本。 */
+    val navHaptics: Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[KEY_NAV_HAPTICS] ?: true }
 
     /** 上次备份时间（毫秒），0 表示从未备份。只进白名单，不参与 SDK 初始化。 */
     val lastBackupAt: Flow<Long> =
@@ -367,6 +371,10 @@ class SettingsStore(
         context.dataStore.edit { prefs -> prefs[KEY_NAV_STYLE] = style.ordinal }
     }
 
+    suspend fun setNavHaptics(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[KEY_NAV_HAPTICS] = enabled }
+    }
+
     suspend fun setLastBackupAt(timestampMs: Long) {
         context.dataStore.edit { prefs -> prefs[KEY_LAST_BACKUP_AT] = timestampMs }
     }
@@ -418,6 +426,7 @@ class SettingsStore(
         val KEY_THEME_MODE = intPreferencesKey("theme_mode")
         val KEY_THEME_ACCENT = intPreferencesKey("theme_accent")
         val KEY_NAV_STYLE = intPreferencesKey("nav_style")
+        val KEY_NAV_HAPTICS = booleanPreferencesKey("nav_haptics")
         val KEY_LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val KEY_AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
         val KEY_AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")

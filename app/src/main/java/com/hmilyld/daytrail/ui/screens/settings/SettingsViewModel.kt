@@ -25,6 +25,7 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeAccent: ThemeAccent = ThemeAccent.BLUE,
     val navStyle: NavStyle = NavStyle.GLASS,
+    val navHaptics: Boolean = true,
     val pointCount: Int = 0,
     /** 配好的推送接收方数量。0 表示还没配置，入口显示「未配置接收方」。 */
     val pushChannelCount: Int = 0,
@@ -74,6 +75,8 @@ class SettingsViewModel(
             state.copy(themeAccent = accent)
         }.combine(settingsStore.navStyle) { state, style ->
             state.copy(navStyle = style)
+        }.combine(settingsStore.navHaptics) { state, enabled ->
+            state.copy(navHaptics = enabled)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -106,6 +109,10 @@ class SettingsViewModel(
 
     fun setNavStyle(style: NavStyle) {
         viewModelScope.launch { settingsStore.setNavStyle(style) }
+    }
+
+    fun setNavHaptics(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setNavHaptics(enabled) }
     }
 
     /** 清除全部数据。调用方必须先做二次确认。 */
