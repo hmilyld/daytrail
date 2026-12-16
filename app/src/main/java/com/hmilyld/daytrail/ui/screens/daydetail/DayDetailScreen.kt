@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,6 +73,7 @@ import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.MapAccessibilityOverlay
 import com.hmilyld.daytrail.ui.components.Metric
 import com.hmilyld.daytrail.ui.components.MetricRow
+import com.hmilyld.daytrail.ui.components.MetricRowContent
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TimelineRow
 import com.hmilyld.daytrail.ui.components.TimelineTone
@@ -84,6 +86,7 @@ import com.hmilyld.daytrail.ui.components.map.TrackEditOverlay
 import com.hmilyld.daytrail.ui.components.map.TrackOverlay
 import com.hmilyld.daytrail.ui.components.map.fitBounds
 import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
+import com.hmilyld.daytrail.ui.components.mapHeightFor
 import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
@@ -97,8 +100,8 @@ import kotlinx.coroutines.isActive
  * 「数据缺失」必须显式画出——高铁过隧道会频繁出现，
  * 不标出来用户会以为轨迹画错了。
  *
- * 窄屏上下分区（地图 60%），600dp 以上左右分栏；
- * 全屏查看时只留地图，标题栏与时间轴一起让开。
+ * 窄屏上下分区：地图按可用高度取固定高度，剩余高度全部交给时间轴；
+ * 600dp 以上左右分栏；全屏查看时只留地图，标题栏与时间轴一起让开。
  *
  * 手动微调是**第三种全屏**：进入编辑后地图铺满、底部换成编辑工具条。
  * 它改的只是画出来的线，里程时长与导出都不变（见 `TrackDisplay` 的 edit 分支）。
@@ -243,7 +246,7 @@ private fun DayDetailContent(
     }
 
     val editing = editState.active
-    // 编辑永远是全屏的：顶点在 60% 高的地图卡里根本点不中。
+    // 编辑永远是全屏的：顶点在固定高度的地图卡里根本点不中。
     // 回放也要露出时间轴里的回放条，所以同样不进全屏。
     val fullscreen = (expanded || editing) && !playback.active
 
@@ -366,6 +369,13 @@ private fun DayDetailContent(
                     .padding(innerPadding),
         ) {
             val wideLayout = maxWidth >= TrailSpacing.wideBreakpoint
+            val mapHeight =
+                mapHeightFor(
+                    availableHeight = maxHeight,
+                    fraction = DETAIL_MAP_HEIGHT_FRACTION,
+                    minHeight = DETAIL_MAP_MIN_HEIGHT,
+                    maxHeight = DETAIL_MAP_MAX_HEIGHT,
+                )
 
             when {
                 editing ->
@@ -455,31 +465,73 @@ private fun DayDetailContent(
 
                 else ->
                     Column(modifier = Modifier.fillMaxSize()) {
-                        TrackMapPane(
-                            state = state,
-                            amap = amap,
-                            onAmapReady = { map -> amap = map },
-                            polylineColor = polylineColor,
-                            mapAvailable = mapAvailable,
-                            expanded = expanded,
-                            onToggleFullscreen = { expanded = !expanded },
-                            playback = playback,
-                            frame = frame,
-                            onMapDragged = { playback = playback.copy(follow = false) },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (expanded) {
-                                            Modifier.weight(1f)
-                                        } else {
-                                            Modifier.weight(MAP_WEIGHT)
+                        if (expanded) {
+                            TrackMapPane(
+                                state = state,
+                                amap = amap,
+                                onAmapReady = { map -> amap = map },
+                                polylineColor = polylineColor,
+                                mapAvailable = mapAvailable,
+                                expanded = true,
+                                onToggleFullscreen = { expanded = false },
+                                playback = playback,
+                                frame = frame,
+                                onMapDragged = { playback = playback.copy(follow = false) },
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                            )
+                        } else {
+                            // 与今日页同一套 Hero 卡：地图 + 下方三指标共用一张圆角卡，
+                            // 不再让地图通栏铺开、指标另起一张卡。
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = TrailSpacing.gutter,
+                                            end = TrailSpacing.gutter,
+                                            top = TrailSpacing.md,
+                                        ),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    TrackMapPane(
+                                        state = state,
+                                        amap = amap,
+                                        onAmapReady = { map -> amap = map },
+                                        polylineColor = polylineColor,
+                                        mapAvailable = mapAvailable,
+                                        expanded = false,
+                                        onToggleFullscreen = { expanded = true },
+                                        playback = playback,
+                                        frame = frame,
+                                        onMapDragged = {
+                                            playback = playback.copy(follow = false)
                                         },
-                                    ),
-                        )
-                        if (!expanded) {
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(mapHeight),
+                                    )
+                                    if (state.hasTrack) {
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                        )
+                                        MetricRowContent(
+                                            metrics = detailMetrics(state),
+                                            modifier =
+                                                Modifier.padding(vertical = TrailSpacing.snug),
+                                        )
+                                    }
+                                }
+                            }
                             TimelinePane(
                                 state = state,
+                                showMetrics = false,
                                 canEditTrack =
                                     mapAvailable && state.canEditTrack && !playback.active,
                                 onCorrectRoute = onCorrectRoute,
@@ -516,7 +568,7 @@ private fun DayDetailContent(
                                 onEntryClick = { selectedEntryKey = entryKey(it) },
                                 modifier =
                                     Modifier
-                                        .weight(1f - MAP_WEIGHT)
+                                        .weight(1f)
                                         .fillMaxWidth(),
                             )
                         }
@@ -649,7 +701,7 @@ private fun TrackMapPane(
                     Modifier
                         .align(Alignment.TopEnd)
                         .immersiveSafePadding(expanded)
-                        .padding(TrailSpacing.md),
+                        .padding(TrailSpacing.xs),
             )
         }
     }
@@ -659,6 +711,8 @@ private fun TrackMapPane(
 @Composable
 private fun TimelinePane(
     state: DayDetailUiState,
+    /** 宽屏左右分栏时地图占满整列，指标留在时间轴顶部；窄屏指标已经并进地图 Hero 卡。 */
+    showMetrics: Boolean = true,
     canEditTrack: Boolean,
     onCorrectRoute: () -> Unit,
     onRestoreRoute: () -> Unit,
@@ -702,25 +756,10 @@ private fun TimelinePane(
                 verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
             ) {
                 if (state.hasTrack) {
-                    item {
-                        MetricRow(
-                            metrics =
-                                listOf(
-                                    Metric(
-                                        value = state.distanceKm,
-                                        label = stringResource(R.string.today_stat_distance),
-                                        unit = stringResource(R.string.unit_km),
-                                    ),
-                                    Metric(
-                                        value = state.duration,
-                                        label = stringResource(R.string.today_stat_duration),
-                                    ),
-                                    Metric(
-                                        value = state.stopCount.toString(),
-                                        label = stringResource(R.string.today_stat_stops),
-                                    ),
-                                ),
-                        )
+                    if (showMetrics) {
+                        item {
+                            MetricRow(metrics = detailMetrics(state))
+                        }
                     }
                     item {
                         when {
@@ -778,6 +817,25 @@ private fun TimelinePane(
         }
     }
 }
+
+/** 单日详情与今日页共用的三指标：里程 / 时长 / 停留。 */
+@Composable
+private fun detailMetrics(state: DayDetailUiState): List<Metric> =
+    listOf(
+        Metric(
+            value = state.distanceKm,
+            label = stringResource(R.string.today_stat_distance),
+            unit = stringResource(R.string.unit_km),
+        ),
+        Metric(
+            value = state.duration,
+            label = stringResource(R.string.today_stat_duration),
+        ),
+        Metric(
+            value = state.stopCount.toString(),
+            label = stringResource(R.string.today_stat_stops),
+        ),
+    )
 
 /** 时间轴条目的稳定标识。旋转后用它重新找回被点开的条目。 */
 private fun entryKey(entry: TimelineEntry): String = "${entry.sortKeyMs}|${entry.kind.name}"
@@ -1137,10 +1195,15 @@ private fun ManualEditRow(
 }
 
 /**
- * 地图在页面里的占比。地图是这一页的主角（用户来这就是为了看走了哪），
- * 时间轴排在它下面；60% 在手机上大约是一屏的三分之二。
+ * 宽屏左右分栏时地图占的宽度比例。窄屏不再按权重切高度：
+ * 地图从屏幕可用高度算固定高度，剩余高度全部交给时间轴，见 `mapHeightFor`。
  */
 private const val MAP_WEIGHT = 0.6f
+
+/** 单日详情窄屏地图高度：可用高度的 32%，限制在 200–280dp。 */
+private const val DETAIL_MAP_HEIGHT_FRACTION = 0.32f
+private val DETAIL_MAP_MIN_HEIGHT = 200.dp
+private val DETAIL_MAP_MAX_HEIGHT = 280.dp
 
 private val PlaybackSaver =
     Saver<MutableState<PlaybackUiState>, Any>(

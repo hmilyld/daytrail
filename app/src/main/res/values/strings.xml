@@ -485,6 +485,7 @@
 
     <!-- 地图不可用 -->
     <string name="map_unavailable_title">地图无法在此设备显示</string>
+    <string name="map_unavailable_compact_body">当前设备不支持地图显示，记录、存储与统计不受影响。</string>
     <string name="map_unavailable_body">高德地图 SDK 只提供 ARM 原生库，模拟器多为 x86_64 架构；它也没有做 16 KB 内存页对齐，少数以 16 KB 页启动的设备同样加载失败。轨迹记录、存储与统计功能不受影响，安装到常见的 ARM 真机后地图即可正常显示。</string>
 
     <!-- 记录通知 -->
@@ -546,6 +547,8 @@
     <string name="today_timeline_title">今日行程</string>
     <string name="today_sampling_title">采样间隔</string>
     <string name="today_sampling_hint">记录中修改会立即生效</string>
+    <string name="today_sampling_chip">%1$s档</string>
+    <string name="today_action_resume">继续</string>
     <string name="tier_power_short">省电优先 · 静止 10 分钟</string>
     <string name="tier_balanced_short">平衡 · 静止 5 分钟</string>
     <string name="tier_high_short">高精度 · 静止 2 分钟</string>

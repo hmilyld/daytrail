@@ -75,6 +75,7 @@ import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.MonthArcChart
 import com.hmilyld.daytrail.ui.components.RingChart
 import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TrailChip
 import com.hmilyld.daytrail.ui.components.TrailChipSpacing
 import com.hmilyld.daytrail.ui.components.TrailingChevron
@@ -192,46 +193,35 @@ private fun OverviewHeader(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .widthIn(max = TrailSpacing.contentMaxWidth)
-                    .fillMaxWidth()
-                    .padding(
-                        start = TrailSpacing.gutter,
-                        end = TrailSpacing.gutter,
-                        top = TrailSpacing.md,
-                        bottom = TrailSpacing.sm,
-                    ),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.overview_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (showRangePicker) {
-                    RangePicker(
-                        selection = selection,
-                        years = state.years,
-                        onSelect = onSelectRange,
-                    )
-                }
-            }
-            if (selectedYear != null) {
-                Spacer(modifier = Modifier.height(TrailSpacing.sm))
-                QuarterChips(
-                    selected = selectedQuarter,
-                    onSelect = { quarter ->
-                        onSelectRange(
-                            if (quarter == null) {
-                                OverviewRange.Year(selectedYear)
-                            } else {
-                                OverviewRange.Quarter(selectedYear, quarter)
+        TabPageHeader(
+            title = stringResource(R.string.overview_title),
+            modifier = Modifier.widthIn(max = TrailSpacing.contentMaxWidth),
+            below =
+                if (selectedYear != null) {
+                    {
+                        QuarterChips(
+                            selected = selectedQuarter,
+                            onSelect = { quarter ->
+                                onSelectRange(
+                                    if (quarter == null) {
+                                        OverviewRange.Year(selectedYear)
+                                    } else {
+                                        OverviewRange.Quarter(selectedYear, quarter)
+                                    },
+                                )
                             },
                         )
-                    },
+                    }
+                } else {
+                    null
+                },
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            if (showRangePicker) {
+                RangePicker(
+                    selection = selection,
+                    years = state.years,
+                    onSelect = onSelectRange,
                 )
             }
         }

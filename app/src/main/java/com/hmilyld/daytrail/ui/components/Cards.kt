@@ -117,47 +117,63 @@ fun MetricRow(
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
+        MetricRowContent(
+            metrics = metrics,
             modifier = Modifier.padding(vertical = TrailSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            metrics.forEachIndexed { index, metric ->
-                if (index > 0) {
-                    VerticalDivider(
-                        modifier = Modifier.height(36.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+        )
+    }
+}
+
+/**
+ * 三宫格指标的内容部分，不包 Surface。
+ *
+ * 今日页把它嵌进「地图 + 指标」的 Hero 卡里，避免卡片里再套一张卡片。
+ */
+@Composable
+fun MetricRowContent(
+    metrics: List<Metric>,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        metrics.forEachIndexed { index, metric ->
+            if (index > 0) {
+                VerticalDivider(
+                    modifier = Modifier.height(36.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(TrailSpacing.hairline),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(TrailSpacing.hairline),
-                    ) {
-                        Text(
-                            text = metric.value,
-                            style = TrailType.numericMd,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (metric.unit.isNotEmpty()) {
-                            Text(
-                                text = metric.unit,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 3.dp),
-                            )
-                        }
-                    }
                     Text(
-                        text = metric.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = TrailSpacing.hairline),
+                        text = metric.value,
+                        style = TrailType.numericMd,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    if (metric.unit.isNotEmpty()) {
+                        Text(
+                            text = metric.unit,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 3.dp),
+                        )
+                    }
                 }
+                Text(
+                    text = metric.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = TrailSpacing.hairline),
+                )
             }
         }
     }

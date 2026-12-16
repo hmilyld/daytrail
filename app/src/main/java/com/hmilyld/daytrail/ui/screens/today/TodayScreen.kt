@@ -8,24 +8,25 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -33,19 +34,16 @@ import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,8 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,9 +82,9 @@ import com.hmilyld.daytrail.ui.components.CalloutBanner
 import com.hmilyld.daytrail.ui.components.CalloutTone
 import com.hmilyld.daytrail.ui.components.MapAccessibilityOverlay
 import com.hmilyld.daytrail.ui.components.Metric
-import com.hmilyld.daytrail.ui.components.MetricRow
+import com.hmilyld.daytrail.ui.components.MetricRowContent
 import com.hmilyld.daytrail.ui.components.RecordingStatusChip
-import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TimelineRow
 import com.hmilyld.daytrail.ui.components.TimelineTone
 import com.hmilyld.daytrail.ui.components.immersiveSafePadding
@@ -96,7 +95,7 @@ import com.hmilyld.daytrail.ui.components.map.MapControlButton
 import com.hmilyld.daytrail.ui.components.map.MapUnavailablePlaceholder
 import com.hmilyld.daytrail.ui.components.map.TrackOverlay
 import com.hmilyld.daytrail.ui.components.map.rememberAmapAvailable
-import com.hmilyld.daytrail.ui.components.trailSegmentedColors
+import com.hmilyld.daytrail.ui.components.mapHeightFor
 import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.screens.settings.autoBackupLocale
 import com.hmilyld.daytrail.ui.screens.settings.autoBackupStatusLabel
@@ -108,11 +107,11 @@ import java.util.Locale
 /**
  * 今日页。
  *
- * 结构（自上而下）：标题与状态 → 提示条 → 地图卡 → 可滚动的统计 / 行程 / 采样
- * → 底部控制条。
+ * 结构（自上而下）：标题与状态 → 提示条 → 「地图 + 三指标」Hero 卡
+ * → 可滚动区的今日行程 / 快捷通知；记录控制是右下角悬浮胶囊。
  *
  * 地图固定在上方而不跟随滚动：这是地图类应用，用户滚动查看统计时
- * 不该把「我在哪、今天走了哪」滚出屏幕。
+ * 不该把「我在哪、今天走了哪」滚出屏幕；但它只占约 26%，不再挤掉中间内容。
  *
  * 全屏查看时整块地图铺满可视区域，并把底部导航栏一起让开
  * （`ChromeState`），否则「全屏」只是把地图拉高一点。
@@ -281,14 +280,9 @@ private fun TodayContent(
     val mapAvailable = rememberAmapAvailable()
     var amap by remember { mutableStateOf<AMap?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var tierExpanded by rememberSaveable { mutableStateOf(false) }
-    var pickerVisible by rememberSaveable { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-    val polylineColor = MaterialTheme.colorScheme.primary.toArgb()
+    var samplingSheetVisible by rememberSaveable { mutableStateOf(false) }
     val recording = state.recordingState == RecordingState.RECORDING
     val locating = pushState is PushCoordinator.State.Locating
-
-    // 档位卡在指标下面，展开不会把自己顶出视野，所以不需要额外滚动。
 
     // 全屏期间让外壳把导航栏收起来；离开页面必须复位，
     // 否则返回列表页后底部导航会一直消失。
@@ -298,8 +292,12 @@ private fun TodayContent(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val mapHeight: Dp =
-            (maxHeight * MAP_HEIGHT_FRACTION)
-                .coerceIn(MAP_MIN_HEIGHT, MAP_MAX_HEIGHT)
+            mapHeightFor(
+                availableHeight = maxHeight,
+                fraction = MAP_HEIGHT_FRACTION,
+                minHeight = MAP_MIN_HEIGHT,
+                maxHeight = MAP_MAX_HEIGHT,
+            )
 
         Column(modifier = Modifier.fillMaxSize()) {
             if (!expanded) {
@@ -307,161 +305,74 @@ private fun TodayContent(
                 RecordingNotices(state = state, onRetry = onRetry)
             }
 
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (expanded) {
-                                Modifier.weight(1f)
-                            } else {
-                                Modifier
-                                    .padding(horizontal = TrailSpacing.gutter)
-                                    .height(mapHeight)
-                                    .clip(MaterialTheme.shapes.medium)
-                            },
-                        ),
-            ) {
-                if (mapAvailable) {
-                    AmapView(
-                        modifier = Modifier.fillMaxSize(),
-                        onMapCreated = { map -> amap = map },
-                    )
-                    CurrentLocationMarker(
-                        amap = amap,
-                        recording = recording,
-                        lastKnownFix = state.lastFix,
-                    )
-                    TrackOverlay(
-                        amap = amap,
-                        segments = state.trackSegments,
-                        stays = state.stayMarkers,
-                        stayCentroids = state.stayCentroids,
-                        polylineColor = polylineColor,
-                        // 录制中不自动缩放（轨迹每分钟更新，会把用户拖动的地图反复拽回）；
-                        // 进入全屏时缩一次，让整条轨迹落进更大的画布。
-                        autoFit = !recording || expanded,
-                        fitKey = if (expanded) FULLSCREEN_FIT_KEY else state.pointCount,
-                        // 手动微调过的线不能再抽稀，否则刚加的顶点会被删掉
-                        simplify = !state.hasManualEdit,
-                    )
-                } else {
-                    MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
-                }
-
-                // 右上角：发送位置通知 / 全屏 / 回到当前位置。都是 48dp 触达目标。
-                Column(
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .immersiveSafePadding(expanded)
-                            .padding(TrailSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
-                ) {
-                    // 没有配好接收方时整条入口都不出现
-                    if (state.pushEnabled && !expanded) {
-                        MapControlButton(
-                            icon = Icons.AutoMirrored.Outlined.Send,
-                            contentDescription = stringResource(R.string.push_map_button),
-                            onClick = { pickerVisible = true },
-                        )
-                    }
-                    MapControlButton(
-                        icon =
-                            if (expanded) {
-                                Icons.Outlined.FullscreenExit
-                            } else {
-                                Icons.Outlined.Fullscreen
-                            },
-                        contentDescription =
-                            stringResource(
-                                if (expanded) {
-                                    R.string.map_exit_fullscreen
-                                } else {
-                                    R.string.map_fullscreen
-                                },
-                            ),
-                        onClick = { expanded = !expanded },
-                    )
-                    if (mapAvailable) {
-                        LocateButton(amap = amap)
-                    }
-                }
-
-                // 全屏时状态与提示必须留在图上：标题栏和提示条都被隐藏了。
-                // 这一列限宽：提示条是 fillMaxWidth 的，不限宽会横跨整屏、
-                // 把右上角的全屏和定位按钮盖住。
-                if (expanded) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopStart)
-                                .immersiveSafePadding(expanded)
-                                .padding(TrailSpacing.md)
-                                .widthIn(max = OVERLAY_NOTICE_MAX_WIDTH),
-                        verticalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
-                    ) {
-                        RecordingStatusChip(
-                            state = state.recordingState,
-                            duration =
-                                if (state.recordingState == RecordingState.IDLE || state.parked) {
-                                    null
-                                } else {
-                                    state.duration
-                                },
-                            parked = state.parked,
-                        )
-                        if (state.parked && recording) {
-                            CalloutBanner(
-                                text = stringResource(R.string.today_parked_hint),
-                                tone = CalloutTone.INFO,
-                                icon = Icons.Outlined.Wifi,
-                            )
-                        } else if (state.sleeping && recording) {
-                            CalloutBanner(
-                                text = stringResource(R.string.today_sleeping_hint),
-                                tone = CalloutTone.INFO,
-                                icon = Icons.Outlined.Bedtime,
-                            )
-                        } else if (state.fixStale && recording) {
-                            CalloutBanner(
-                                text = stringResource(R.string.today_fix_stale),
-                                tone = CalloutTone.WARNING,
-                                icon = Icons.Outlined.LocationOff,
-                            )
-                        }
-                    }
-                }
-
-                // 地图对读屏不可用，必须给等价文字
-                MapAccessibilityOverlay(
-                    text = state.accessibilitySummary.resolveJoined(R.string.list_separator),
-                    modifier =
-                        Modifier
-                            // 高德 logo 与版权固定在左下角，浮层压上去会违反
-                            // SDK 条款（不得遮挡 logo）。右下角在本项目未启用
-                            // 比例尺/缩放控件，不会与 SDK 元素重叠。
-                            .align(Alignment.BottomEnd)
-                            .immersiveSafePadding(expanded)
-                            .padding(TrailSpacing.md),
+            if (expanded) {
+                TodayMapPane(
+                    state = state,
+                    amap = amap,
+                    onAmapCreated = { amap = it },
+                    mapAvailable = mapAvailable,
+                    recording = recording,
+                    expanded = true,
+                    onToggleFullscreen = { expanded = false },
+                    onOpenSampling = {},
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                 )
-
-                // 空状态：未开始且没有任何点时给一句话，避免一片空地。
-                // 地图不可用时不再叠加：占位说明本身已经写清了原因。
-                if (mapAvailable &&
-                    !expanded &&
-                    state.pointCount == 0 &&
-                    state.recordingState == RecordingState.IDLE
+            } else {
+                // 地图与三指标合成一张 Hero 卡：地图仍是第一眼看到的信息，
+                // 但不再单独占掉 42% 的高度，中间留给行程。
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = TrailSpacing.gutter),
                 ) {
-                    EmptyMapHint(
-                        title = stringResource(R.string.today_map_empty_title),
-                        body = stringResource(R.string.today_map_empty_body),
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TodayMapPane(
+                            state = state,
+                            amap = amap,
+                            onAmapCreated = { amap = it },
+                            mapAvailable = mapAvailable,
+                            recording = recording,
+                            expanded = false,
+                            onToggleFullscreen = { expanded = true },
+                            onOpenSampling = { samplingSheetVisible = true },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(mapHeight),
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                        MetricRowContent(
+                            metrics =
+                                listOf(
+                                    Metric(
+                                        value = state.distanceKm,
+                                        label = stringResource(R.string.today_stat_distance),
+                                        unit = stringResource(R.string.unit_km),
+                                    ),
+                                    Metric(
+                                        value = state.duration,
+                                        label = stringResource(R.string.today_stat_duration),
+                                    ),
+                                    Metric(
+                                        value = state.stopCount.toString(),
+                                        label = stringResource(R.string.today_stat_stops),
+                                    ),
+                                ),
+                            modifier = Modifier.padding(vertical = TrailSpacing.snug),
+                        )
+                    }
                 }
             }
 
             if (!expanded) {
+                // 地图固定高度之后，剩余高度全部交给今日行程卡：卡片撑到底，
+                // 行数放不下时在卡片内部滚动，悬浮控制压在卡片右下角上。
                 Box(
                     modifier =
                         Modifier
@@ -474,13 +385,13 @@ private fun TodayContent(
                             Modifier
                                 .widthIn(max = TrailSpacing.contentMaxWidth)
                                 .fillMaxWidth()
-                                .verticalScroll(scrollState)
+                                .fillMaxHeight()
                                 .padding(
                                     PaddingValues(
                                         start = TrailSpacing.gutter,
                                         end = TrailSpacing.gutter,
                                         top = TrailSpacing.md,
-                                        bottom = TrailSpacing.lg,
+                                        bottom = CONTENT_BOTTOM_MARGIN,
                                     ),
                                 ),
                         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
@@ -499,8 +410,6 @@ private fun TodayContent(
                             )
                         }
 
-                        // 快捷通知放在可滚动区第一位：它在折叠线上方，
-                        // 打开应用就能点到，不用先滚一下。
                         if (state.pushEnabled) {
                             QuickNotifyCard(
                                 templates = state.pushTemplates,
@@ -510,39 +419,29 @@ private fun TodayContent(
                             )
                         }
 
-                        MetricRow(
-                            metrics =
-                                listOf(
-                                    Metric(
-                                        value = state.distanceKm,
-                                        label = stringResource(R.string.today_stat_distance),
-                                        unit = stringResource(R.string.unit_km),
-                                    ),
-                                    Metric(
-                                        value = state.duration,
-                                        label = stringResource(R.string.today_stat_duration),
-                                    ),
-                                    Metric(
-                                        value = state.stopCount.toString(),
-                                        label = stringResource(R.string.today_stat_stops),
-                                    ),
-                                ),
+                        TodayTimelineCard(
+                            state = state,
+                            onOpenDay = onOpenDay,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
-
-                        // 档位放在行程上方：用户抱怨「今天点怎么这么少」时，
-                        // 紧挨着就能看到当前间隔，直接改，不用跳去设置。
-                        SamplingCard(
-                            tier = state.samplingTier,
-                            expanded = tierExpanded,
-                            onToggle = { tierExpanded = !tierExpanded },
-                            onSelect = onSamplingTier,
-                        )
-
-                        TodayTimelineCard(state = state, onOpenDay = onOpenDay)
                     }
                 }
+            }
+        }
 
-                RecordingControlBar(
+        if (!expanded) {
+            // 悬浮在今日行程卡右下角之上，不再单独占用一条常驻底栏。
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = TrailSpacing.contentMaxWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = TrailSpacing.gutter + FLOATING_CONTROL_INSET)
+                        .padding(bottom = FLOATING_CONTROL_BOTTOM),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                FloatingRecordingControls(
                     state = state.recordingState,
                     onStart = onStart,
                     onPause = onPause,
@@ -551,7 +450,7 @@ private fun TodayContent(
             }
         }
 
-        // 结果反馈浮在控制条上方：既不遮地图上的按钮，也不会被底部导航盖住
+        // 结果反馈浮在悬浮控制上方：既不遮地图上的按钮，也不会被底部导航盖住
         if (!expanded) {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -559,21 +458,17 @@ private fun TodayContent(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = TrailSpacing.gutter)
-                        // 控制条实际高度是 52dp + 上下各 12dp，再留一档间距才不会压住按钮
-                        .padding(bottom = CONTROL_HEIGHT + TrailSpacing.xxl),
+                        .padding(bottom = FLOATING_CONTROL_CLEARANCE),
             )
         }
     }
 
-    // 两个面板互斥：同一时刻只挂一个 ModalBottomSheet
-    if (pickerVisible) {
-        TemplatePickerSheet(
-            templates = state.pushTemplates,
-            onPick = { templateId ->
-                pickerVisible = false
-                onPickTemplate(templateId)
-            },
-            onDismiss = { pickerVisible = false },
+    // 面板互斥：同一时刻只挂一个 ModalBottomSheet
+    if (samplingSheetVisible) {
+        SamplingSheet(
+            tier = state.samplingTier,
+            onSelect = onSamplingTier,
+            onDismiss = { samplingSheetVisible = false },
         )
     } else if (state.pushConfirm && pushState !is PushCoordinator.State.Idle) {
         NotifySheet(
@@ -585,30 +480,180 @@ private fun TodayContent(
     }
 }
 
+/**
+ * 今日页地图本体与它的浮层。
+ *
+ * 普通模式嵌在「地图 + 指标」Hero 卡的上半部分；全屏时铺满整屏（`expanded`），
+ * 右上角只留全屏与回到当前位置两个按钮，采样档位收起成左上角角标。
+ */
 @Composable
-private fun TodayHeader(state: TodayUiState) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = TrailSpacing.gutter, vertical = TrailSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+private fun TodayMapPane(
+    state: TodayUiState,
+    amap: AMap?,
+    onAmapCreated: (AMap) -> Unit,
+    mapAvailable: Boolean,
+    recording: Boolean,
+    expanded: Boolean,
+    onToggleFullscreen: () -> Unit,
+    onOpenSampling: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val polylineColor = MaterialTheme.colorScheme.primary.toArgb()
+
+    Box(modifier = modifier) {
+        if (mapAvailable) {
+            AmapView(
+                modifier = Modifier.fillMaxSize(),
+                onMapCreated = onAmapCreated,
             )
-            if (state.dateLabel.isNotBlank()) {
-                Text(
-                    text = state.dateLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
+            CurrentLocationMarker(
+                amap = amap,
+                recording = recording,
+                lastKnownFix = state.lastFix,
+            )
+            TrackOverlay(
+                amap = amap,
+                segments = state.trackSegments,
+                stays = state.stayMarkers,
+                stayCentroids = state.stayCentroids,
+                polylineColor = polylineColor,
+                // 录制中不自动缩放（轨迹每分钟更新，会把用户拖动的地图反复拽回）；
+                // 进入全屏时缩一次，让整条轨迹落进更大的画布。
+                autoFit = !recording || expanded,
+                fitKey = if (expanded) FULLSCREEN_FIT_KEY else state.pointCount,
+                // 手动微调过的线不能再抽稀，否则刚加的顶点会被删掉
+                simplify = !state.hasManualEdit,
+            )
+        } else {
+            MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
+        }
+
+        // 右上角：全屏 / 回到当前位置，横排两个 48dp 触达目标。
+        Row(
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .immersiveSafePadding(expanded)
+                    .padding(TrailSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
+        ) {
+            MapControlButton(
+                icon =
+                    if (expanded) {
+                        Icons.Outlined.FullscreenExit
+                    } else {
+                        Icons.Outlined.Fullscreen
+                    },
+                contentDescription =
+                    stringResource(
+                        if (expanded) {
+                            R.string.map_exit_fullscreen
+                        } else {
+                            R.string.map_fullscreen
+                        },
+                    ),
+                onClick = onToggleFullscreen,
+            )
+            if (mapAvailable) {
+                LocateButton(amap = amap)
             }
         }
+
+        if (expanded) {
+            // 全屏时状态与提示必须留在图上：标题栏和提示条都被隐藏了。
+            // 这一列限宽：提示条是 fillMaxWidth 的，不限宽会横跨整屏、
+            // 把右上角的按钮盖住。
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .immersiveSafePadding(true)
+                        .padding(TrailSpacing.md)
+                        .widthIn(max = OVERLAY_NOTICE_MAX_WIDTH),
+                verticalArrangement = Arrangement.spacedBy(TrailSpacing.sm),
+            ) {
+                RecordingStatusChip(
+                    state = state.recordingState,
+                    duration =
+                        if (state.recordingState == RecordingState.IDLE || state.parked) {
+                            null
+                        } else {
+                            state.duration
+                        },
+                    parked = state.parked,
+                )
+                if (state.parked && recording) {
+                    CalloutBanner(
+                        text = stringResource(R.string.today_parked_hint),
+                        tone = CalloutTone.INFO,
+                        icon = Icons.Outlined.Wifi,
+                    )
+                } else if (state.sleeping && recording) {
+                    CalloutBanner(
+                        text = stringResource(R.string.today_sleeping_hint),
+                        tone = CalloutTone.INFO,
+                        icon = Icons.Outlined.Bedtime,
+                    )
+                } else if (state.fixStale && recording) {
+                    CalloutBanner(
+                        text = stringResource(R.string.today_fix_stale),
+                        tone = CalloutTone.WARNING,
+                        icon = Icons.Outlined.LocationOff,
+                    )
+                }
+            }
+        } else {
+            // 左上角：采样档位角标；未开始且没有点时，下面再给一句空状态。
+            // 不放在左下角：高德 logo 与版权固定在那里，遮挡会违反 SDK 条款。
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(TrailSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
+            ) {
+                SamplingChip(
+                    tier = state.samplingTier,
+                    onClick = onOpenSampling,
+                )
+                if (mapAvailable &&
+                    state.pointCount == 0 &&
+                    state.recordingState == RecordingState.IDLE
+                ) {
+                    EmptyMapHint(title = stringResource(R.string.today_map_empty_title))
+                }
+            }
+        }
+
+        // 地图对读屏不可用，必须给等价文字
+        MapAccessibilityOverlay(
+            text = state.accessibilitySummary.resolveJoined(R.string.list_separator),
+            modifier =
+                Modifier
+                    // 高德 logo 与版权固定在左下角，浮层压上去会违反
+                    // SDK 条款（不得遮挡 logo）。右下角在本项目未启用
+                    // 比例尺/缩放控件，不会与 SDK 元素重叠。
+                    .align(Alignment.BottomEnd)
+                    .immersiveSafePadding(expanded)
+                    .padding(TrailSpacing.md),
+        )
+    }
+}
+
+@Composable
+private fun TodayHeader(state: TodayUiState) {
+    TabPageHeader(title = stringResource(R.string.nav_today)) {
+        Text(
+            text = state.dateLabel,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = TrailSpacing.sm),
+        )
         RecordingStatusChip(
             state = state.recordingState,
             duration =
@@ -695,11 +740,12 @@ private fun RecordingNotices(
     }
 }
 
-/** 今日行程卡。只展示最近三条，完整时间轴在单日详情里。 */
+/** 今日行程卡。占满 Hero 卡下方的剩余高度，行数放不下时在卡片内部滚动。 */
 @Composable
 private fun TodayTimelineCard(
     state: TodayUiState,
     onOpenDay: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val stayWord = stringResource(R.string.timeline_stay)
     val startWord = stringResource(R.string.timeline_start)
@@ -719,38 +765,82 @@ private fun TodayTimelineCard(
                 tone = TimelineTone.STAY,
             )
     }
-    val visibleRows = rows.takeLast(TIMELINE_PREVIEW_COUNT)
 
-    SectionCard(
-        title = stringResource(R.string.today_timeline_title),
-        // 空状态下不给「全部」：点进去看到的是同一个空页面
-        actionLabel = if (visibleRows.isEmpty()) null else stringResource(R.string.action_all),
-        onAction = if (visibleRows.isEmpty()) null else onOpenDay,
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.fillMaxWidth(),
     ) {
-        if (visibleRows.isEmpty()) {
-            Text(
-                text = stringResource(R.string.timeline_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            visibleRows.forEachIndexed { index, row ->
-                TimelineRow(
-                    time = row.time,
-                    title = row.title,
-                    detail = row.detail,
-                    tone = row.tone,
-                    showConnector = index != visibleRows.lastIndex,
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxHeight()
+                    .padding(
+                        horizontal = TrailSpacing.lg,
+                        vertical = TrailSpacing.roomy,
+                    ),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.today_timeline_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                // 空状态下不给「全部」：点进去看到的是同一个空页面
+                if (rows.isNotEmpty()) {
+                    TextButton(onClick = onOpenDay) {
+                        Text(
+                            text = stringResource(R.string.action_all),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(TrailSpacing.xs))
+            if (rows.isEmpty()) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.timeline_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    rows.forEachIndexed { index, row ->
+                        TimelineRow(
+                            time = row.time,
+                            title = row.title,
+                            detail = row.detail,
+                            tone = row.tone,
+                            showConnector = index != rows.lastIndex,
+                        )
+                    }
+                    // 最后一行能滚到悬浮控制上方，不被胶囊压住
+                    Spacer(modifier = Modifier.height(TIMELINE_SCROLL_FOOTER_SPACE))
+                }
+            }
+            if (state.pointCount > 0) {
+                Text(
+                    text = stringResource(R.string.today_samples, state.pointCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = TrailSpacing.sm),
                 )
             }
-        }
-        if (state.pointCount > 0) {
-            Text(
-                text = stringResource(R.string.today_samples, state.pointCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = TrailSpacing.sm),
-            )
         }
     }
 }
@@ -763,251 +853,225 @@ private data class TodayRow(
 )
 
 /**
- * 采样档位卡。
+ * 地图左上角的采样档位角标。
  *
- * 默认收起成一行，点开才露出三档：档位不是高频操作，
- * 但「今天怎么这么少点」时用户要能当场调，而不是跳去设置里翻。
+ * 视觉是小药丸，触达高度仍是 48dp（外层透明区域补齐）。
+ * 点开才弹出三档与各自说明，见 [SamplingSheet]。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SamplingCard(
+private fun SamplingChip(
     tier: SamplingTier,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    onSelect: (SamplingTier) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val toggleLabel =
-        stringResource(if (expanded) R.string.action_collapse else R.string.action_expand)
-    val stateLabel =
-        stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
-
-    SectionCard {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    // 折叠行要读出「可展开/已收起」，否则 TalkBack 只会念一遍当前档位
-                    .clickable(onClickLabel = toggleLabel, onClick = onToggle)
-                    .semantics { stateDescription = stateLabel }
-                    .heightIn(min = TrailSpacing.minTouchTarget),
-            verticalAlignment = Alignment.CenterVertically,
+    val label = stringResource(R.string.today_sampling_chip, stringResource(tier.nameRes()))
+    Box(
+        modifier =
+            modifier
+                .heightIn(min = TrailSpacing.minTouchTarget)
+                .clip(MaterialTheme.shapes.extraLarge)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics(mergeDescendants = true) {}
+                .padding(vertical = TrailSpacing.tight),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = MaterialTheme.shapes.extraLarge,
+            shadowElevation = 2.dp,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier =
+                    Modifier.padding(
+                        horizontal = TrailSpacing.snug,
+                        vertical = TrailSpacing.xs,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(TrailSpacing.hairline),
+            ) {
                 Text(
-                    text = stringResource(R.string.today_sampling_title),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
                 )
-                Text(
-                    text = stringResource(tier.shortLabelRes()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
-            }
-            Icon(
-                imageVector =
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        if (expanded) {
-            Column {
-                SingleChoiceSegmentedButtonRow(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = TrailSpacing.md),
-                ) {
-                    val options = SamplingTier.entries
-                    options.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = option == tier,
-                            onClick = { onSelect(option) },
-                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                            colors = trailSegmentedColors(),
-                        ) {
-                            Text(text = stringResource(option.nameRes()))
-                        }
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.today_sampling_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = TrailSpacing.sm),
+                Icon(
+                    imageVector = Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
     }
 }
 
-/** 底部记录控制条。常驻，不随内容滚动。 */
+/**
+ * 悬浮记录控制胶囊。
+ *
+ * 浮在可滚动内容的右下角，不再单独占用一条常驻底栏的高度。
+ * 未开始是一个主色「开始记录」胶囊；记录中 / 暂停时是两个操作按钮。
+ */
 @Composable
-private fun RecordingControlBar(
+private fun FloatingRecordingControls(
     state: RecordingState,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (state) {
+        RecordingState.IDLE ->
+            Button(
+                onClick = onStart,
+                shape = MaterialTheme.shapes.extraLarge,
+                elevation =
+                    ButtonDefaults.buttonElevation(
+                        defaultElevation = 3.dp,
+                        pressedElevation = 6.dp,
+                    ),
+                contentPadding =
+                    PaddingValues(
+                        horizontal = TrailSpacing.xl,
+                        vertical = TrailSpacing.xs,
+                    ),
+                modifier = modifier.heightIn(min = FLOATING_CONTROL_HEIGHT),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                Text(text = stringResource(R.string.today_action_start))
+            }
+
+        RecordingState.RECORDING ->
+            FloatingControlPill(modifier = modifier) {
+                Button(
+                    onClick = onPause,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
+                    modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Pause,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text = stringResource(R.string.today_action_pause))
+                }
+                Button(
+                    onClick = onStop,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                    contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
+                    modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Stop,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text = stringResource(R.string.today_action_stop))
+                }
+            }
+
+        RecordingState.PAUSED ->
+            FloatingControlPill(modifier = modifier) {
+                Button(
+                    onClick = onStart,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
+                    modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text = stringResource(R.string.today_action_resume))
+                }
+                Button(
+                    onClick = onStop,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                    contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
+                    modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Stop,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(text = stringResource(R.string.today_action_stop))
+                }
+            }
+    }
+}
+
+/** 两个操作按钮共用的悬浮胶囊底座。 */
+@Composable
+private fun FloatingControlPill(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 8.dp,
-        modifier = Modifier.fillMaxWidth(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.extraLarge,
+        shadowElevation = 4.dp,
+        modifier = modifier,
     ) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .widthIn(max = TrailSpacing.contentMaxWidth)
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = TrailSpacing.gutter,
-                            vertical = TrailSpacing.md,
-                        ),
-                horizontalArrangement = Arrangement.spacedBy(TrailSpacing.md),
-            ) {
-                when (state) {
-                    RecordingState.IDLE ->
-                        Button(
-                            onClick = onStart,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = CONTROL_HEIGHT),
-                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.today_action_start))
-                        }
-
-                    RecordingState.RECORDING -> {
-                        FilledTonalButton(
-                            onClick = onPause,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(min = CONTROL_HEIGHT),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Pause,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.today_action_pause))
-                        }
-                        Button(
-                            onClick = onStop,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(min = CONTROL_HEIGHT),
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError,
-                                ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.today_action_stop))
-                        }
-                    }
-
-                    RecordingState.PAUSED -> {
-                        Button(
-                            onClick = onStart,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(min = CONTROL_HEIGHT),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.today_action_start))
-                        }
-                        FilledTonalButton(
-                            onClick = onStop,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(min = CONTROL_HEIGHT),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.today_action_stop))
-                        }
-                    }
-                }
-            }
-        }
+        Row(
+            modifier = Modifier.padding(TrailSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
     }
 }
 
-/** 地图中央的空状态提示。 */
+/** 地图左上角的轻量空状态提示，不遮挡地图中心与左下角的高德 logo。 */
 @Composable
 private fun EmptyMapHint(
     title: String,
-    body: String,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        shape = MaterialTheme.shapes.medium,
-        shadowElevation = 2.dp,
-        modifier = modifier.padding(horizontal = TrailSpacing.xl),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = TrailSpacing.md),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            modifier =
+                Modifier.padding(
+                    horizontal = TrailSpacing.snug,
+                    vertical = TrailSpacing.tight,
+                ),
+        )
     }
 }
 
-/** 采样档位的短标签。收起状态显示的就是这一句。 */
-private fun SamplingTier.shortLabelRes(): Int =
-    when (this) {
-        SamplingTier.POWER_SAVER -> R.string.tier_power_short
-        SamplingTier.BALANCED -> R.string.tier_balanced_short
-        SamplingTier.HIGH_ACCURACY -> R.string.tier_high_short
-    }
-
-/** 分段按钮上的名字，两个汉字，三档能在一行里放下。 */
+/** 地图角标与选择面板里的档位名字，两个汉字。 */
 private fun SamplingTier.nameRes(): Int =
     when (this) {
         SamplingTier.POWER_SAVER -> R.string.tier_power
@@ -1015,16 +1079,29 @@ private fun SamplingTier.nameRes(): Int =
         SamplingTier.HIGH_ACCURACY -> R.string.tier_high
     }
 
-/** 地图占可视高度的比例，以及上下限。 */
-private const val MAP_HEIGHT_FRACTION = 0.42f
-private val MAP_MIN_HEIGHT = 200.dp
-private val MAP_MAX_HEIGHT = 360.dp
+/** 地图在 Hero 卡里占可视高度的比例，以及上下限。 */
+private const val MAP_HEIGHT_FRACTION = 0.26f
+private val MAP_MIN_HEIGHT = 132.dp
+private val MAP_MAX_HEIGHT = 184.dp
 
-/** 控制按钮高度。52dp 高于 Material 默认的 40dp，户外单手更好按。 */
-private val CONTROL_HEIGHT = 52.dp
+/** 悬浮控制的高度。56dp 是主胶囊，两个操作按钮至少 48dp。 */
+private val FLOATING_CONTROL_HEIGHT = 56.dp
+private val FLOATING_ACTION_HEIGHT = 48.dp
 
-/** 今日行程卡最多显示几条。 */
-private const val TIMELINE_PREVIEW_COUNT = 3
+/** 今日行程卡与底部导航之间的留白。 */
+private val CONTENT_BOTTOM_MARGIN = TrailSpacing.md
+
+/** 悬浮控制离今日行程卡边缘的内缩。 */
+private val FLOATING_CONTROL_INSET = TrailSpacing.lg
+
+/** 悬浮控制距内容底边的距离：卡片底边距 + 卡内缩进，按钮因此压在卡片右下角上。 */
+private val FLOATING_CONTROL_BOTTOM = CONTENT_BOTTOM_MARGIN + FLOATING_CONTROL_INSET
+
+/** Snackbar 底边距离：悬浮控制高度 + 底边距 + 一档间距，保证不压住按钮。 */
+private val FLOATING_CONTROL_CLEARANCE = 96.dp
+
+/** 今日行程卡内部滚动区的底部留白，让最后一行能滚到悬浮控制上方。 */
+private val TIMELINE_SCROLL_FOOTER_SPACE = 40.dp
 
 /** 进入全屏时换一个 fitKey，让轨迹重新缩放一次。 */
 private const val FULLSCREEN_FIT_KEY = "today-fullscreen"
@@ -1032,10 +1109,10 @@ private const val FULLSCREEN_FIT_KEY = "today-fullscreen"
 /**
  * 全屏浮层里提示条的最大宽度。
  *
- * 右侧是两个 48dp 按钮 + 12dp 边距，占掉 72dp；提示条必须在这之前收住，
- * 否则会压在按钮上。
+ * 右侧是横排两个 48dp 按钮 + 边距，约占 108dp；提示条必须在这之前收住，
+ * 否则会压在按钮上。360dp 与 320dp 窄屏都要留出间隙，所以取 200dp。
  */
-private val OVERLAY_NOTICE_MAX_WIDTH = 260.dp
+private val OVERLAY_NOTICE_MAX_WIDTH = 200.dp
 
 @Preview(showBackground = true, name = "今日 - 未开始")
 @Composable

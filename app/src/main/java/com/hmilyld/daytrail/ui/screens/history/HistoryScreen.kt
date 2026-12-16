@@ -42,6 +42,7 @@ import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.HeatCalendar
 import com.hmilyld.daytrail.ui.components.HeatLegend
 import com.hmilyld.daytrail.ui.components.SectionCard
+import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TripListRow
 import com.hmilyld.daytrail.ui.screens.trip.TripsUiState
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
@@ -90,40 +91,29 @@ private fun HistoryContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = TrailSpacing.gutter,
-                        end = TrailSpacing.sm,
-                        top = TrailSpacing.md,
-                        bottom = TrailSpacing.sm,
-                    ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.history_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+        TabPageHeader(title = stringResource(R.string.history_title)) {
+            Row(
                 modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onPreviousMonth) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.history_previous_month),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onPreviousMonth) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        contentDescription = stringResource(R.string.history_previous_month),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.history_month_label, state.year, state.month),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-            }
-            Text(
-                text = stringResource(R.string.history_month_label, state.year, state.month),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            IconButton(onClick = onNextMonth, enabled = state.canGoNext) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.history_next_month),
-                )
+                IconButton(onClick = onNextMonth, enabled = state.canGoNext) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = stringResource(R.string.history_next_month),
+                    )
+                }
             }
         }
 
