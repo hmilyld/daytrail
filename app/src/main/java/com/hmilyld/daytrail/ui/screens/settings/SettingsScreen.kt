@@ -653,7 +653,10 @@ private fun SettingsContent(
     val context = LocalContext.current
 
     var page by rememberSaveable { mutableStateOf(SettingsPage.HOME.name) }
-    val currentPage = SettingsPage.valueOf(page)
+    // 用安全解析兜底：旧版本保存的状态里如果留着已删除 / 改名的枚举值，
+    // valueOf 会直接抛 IllegalArgumentException，整个设置页打不开。
+    val currentPage =
+        SettingsPage.entries.firstOrNull { it.name == page } ?: SettingsPage.HOME
     val listState = rememberLazyListState()
     LaunchedEffect(currentPage) { listState.scrollToItem(0) }
     BackHandler(enabled = currentPage != SettingsPage.HOME) {
