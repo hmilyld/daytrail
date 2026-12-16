@@ -76,6 +76,7 @@ import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.location.RecordingService
 import com.hmilyld.daytrail.permission.Permissions
+import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.screens.permission.PermissionHealthSummary
@@ -663,7 +664,8 @@ private fun SettingsContent(
                         PaddingValues(
                             start = TrailSpacing.lg,
                             end = TrailSpacing.lg,
-                            bottom = TrailSpacing.xxl,
+                            bottom =
+                                TrailSpacing.xxl + LocalBottomBarClearance.current,
                         ),
                 ) {
                     item {

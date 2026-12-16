@@ -18,8 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +54,8 @@ import com.hmilyld.daytrail.ui.screens.today.TodayScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripDetailScreen
 import com.hmilyld.daytrail.ui.screens.trip.TripsScreen
 import com.hmilyld.daytrail.ui.update.UpdateDialogs
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.first
 
 /**
@@ -181,15 +185,10 @@ private fun MainShell(
                 }
             }
         } else {
+            // 底部导航不再走 Scaffold 的 bottomBar（那会预留一整条高度，
+            // 内容无法穿过玻璃胶囊）；改为覆盖在内容之上，内容自己预留底部净空。
+            val hazeState = rememberHazeState()
             Scaffold(
-                bottomBar = {
-                    if (showNavigationArea) {
-                        DayTrailBottomBar(
-                            current = currentTopLevel,
-                            onSelect = { target -> backStack.navigateTopLevel(target.destination) },
-                        )
-                    }
-                },
                 // 全屏时不给内容加安全区：地图要真正 edge-to-edge，
                 // 浮层避让由各页自己用 immersiveSafePadding 处理。
                 contentWindowInsets =
@@ -202,7 +201,29 @@ private fun MainShell(
                             .padding(innerPadding)
                             .consumeWindowInsets(innerPadding),
                 ) {
-                    NavHost(backStack = backStack, container = container)
+                    CompositionLocalProvider(
+                        LocalBottomBarClearance provides
+                            if (showNavigationArea) GlassBottomBarClearance else 0.dp,
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .hazeSource(hazeState),
+                        ) {
+                            NavHost(backStack = backStack, container = container)
+                        }
+                    }
+                    if (showNavigationArea) {
+                        GlassBottomBar(
+                            current = currentTopLevel,
+                            onSelect = { target ->
+                                backStack.navigateTopLevel(target.destination)
+                            },
+                            hazeState = hazeState,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             }
         }

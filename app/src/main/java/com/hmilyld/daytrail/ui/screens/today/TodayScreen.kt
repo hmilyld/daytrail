@@ -77,6 +77,7 @@ import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.push.PushCoordinator
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingService
+import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.CalloutBanner
 import com.hmilyld.daytrail.ui.components.CalloutTone
@@ -283,6 +284,16 @@ private fun TodayContent(
     var samplingSheetVisible by rememberSaveable { mutableStateOf(false) }
     val recording = state.recordingState == RecordingState.RECORDING
     val locating = pushState is PushCoordinator.State.Locating
+    val bottomBarClearance = LocalBottomBarClearance.current
+    // 有悬浮底部导航时，记录控制要抬到导航胶囊上方；宽屏没有底部栏时保持卡内 28dp。
+    val floatingControlBottom =
+        if (bottomBarClearance > FLOATING_CONTROL_BOTTOM) {
+            bottomBarClearance
+        } else {
+            FLOATING_CONTROL_BOTTOM
+        }
+    val floatingControlClearance =
+        floatingControlBottom + FLOATING_CONTROL_HEIGHT + FLOATING_CONTROL_GAP
 
     // 全屏期间让外壳把导航栏收起来；离开页面必须复位，
     // 否则返回列表页后底部导航会一直消失。
@@ -422,6 +433,9 @@ private fun TodayContent(
                         TodayTimelineCard(
                             state = state,
                             onOpenDay = onOpenDay,
+                            // 卡片底部延伸到玻璃导航下方；滚动净空同时避开导航与记录控制
+                            bottomContentInset =
+                                floatingControlBottom + FLOATING_CONTROL_HEIGHT,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
                     }
@@ -438,7 +452,7 @@ private fun TodayContent(
                         .widthIn(max = TrailSpacing.contentMaxWidth)
                         .fillMaxWidth()
                         .padding(horizontal = TrailSpacing.gutter + FLOATING_CONTROL_INSET)
-                        .padding(bottom = FLOATING_CONTROL_BOTTOM),
+                        .padding(bottom = floatingControlBottom),
                 contentAlignment = Alignment.BottomEnd,
             ) {
                 FloatingRecordingControls(
@@ -450,7 +464,7 @@ private fun TodayContent(
             }
         }
 
-        // 结果反馈浮在悬浮控制上方：既不遮地图上的按钮，也不会被底部导航盖住
+        // 结果反馈浮在悬浮控制上方：既不遮底部玻璃导航，也不压住记录按钮
         if (!expanded) {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -458,7 +472,7 @@ private fun TodayContent(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = TrailSpacing.gutter)
-                        .padding(bottom = FLOATING_CONTROL_CLEARANCE),
+                        .padding(bottom = floatingControlClearance),
             )
         }
     }
@@ -745,6 +759,7 @@ private fun RecordingNotices(
 private fun TodayTimelineCard(
     state: TodayUiState,
     onOpenDay: () -> Unit,
+    bottomContentInset: Dp,
     modifier: Modifier = Modifier,
 ) {
     val stayWord = stringResource(R.string.timeline_stay)
@@ -829,17 +844,18 @@ private fun TodayTimelineCard(
                             showConnector = index != rows.lastIndex,
                         )
                     }
-                    // 最后一行能滚到悬浮控制上方，不被胶囊压住
-                    Spacer(modifier = Modifier.height(TIMELINE_SCROLL_FOOTER_SPACE))
+                    // 采样点数跟随列表滚动：卡片底部延伸到玻璃导航下方后，
+                    // 固定在底部的文字会被胶囊压住；一起滚动也让最后一项能越过导航与控制胶囊。
+                    if (state.pointCount > 0) {
+                        Text(
+                            text = stringResource(R.string.today_samples, state.pointCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = TrailSpacing.sm),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(bottomContentInset))
                 }
-            }
-            if (state.pointCount > 0) {
-                Text(
-                    text = stringResource(R.string.today_samples, state.pointCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = TrailSpacing.sm),
-                )
             }
         }
     }
@@ -1097,11 +1113,8 @@ private val FLOATING_CONTROL_INSET = TrailSpacing.lg
 /** 悬浮控制距内容底边的距离：卡片底边距 + 卡内缩进，按钮因此压在卡片右下角上。 */
 private val FLOATING_CONTROL_BOTTOM = CONTENT_BOTTOM_MARGIN + FLOATING_CONTROL_INSET
 
-/** Snackbar 底边距离：悬浮控制高度 + 底边距 + 一档间距，保证不压住按钮。 */
-private val FLOATING_CONTROL_CLEARANCE = 96.dp
-
-/** 今日行程卡内部滚动区的底部留白，让最后一行能滚到悬浮控制上方。 */
-private val TIMELINE_SCROLL_FOOTER_SPACE = 40.dp
+/** 悬浮控制高度（56dp）与距底边位置（底部留白 + 卡内缩进）之间的呼吸位。 */
+private val FLOATING_CONTROL_GAP = 12.dp
 
 /** 进入全屏时换一个 fitKey，让轨迹重新缩放一次。 */
 private const val FULLSCREEN_FIT_KEY = "today-fullscreen"

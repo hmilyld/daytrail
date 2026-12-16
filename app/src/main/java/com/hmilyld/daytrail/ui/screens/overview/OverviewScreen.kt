@@ -68,6 +68,7 @@ import com.hmilyld.daytrail.domain.StatsTrend
 import com.hmilyld.daytrail.domain.TrendPoint
 import com.hmilyld.daytrail.domain.TrendSummary
 import com.hmilyld.daytrail.domain.YearTotal
+import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.BarChart
 import com.hmilyld.daytrail.ui.components.ChartBar
@@ -357,6 +358,7 @@ private fun OverviewList(
 ) {
     val range = state.range ?: return
     val summary = state.trend ?: return
+    val bottomBarClearance = LocalBottomBarClearance.current
 
     Column(
         modifier =
@@ -368,7 +370,7 @@ private fun OverviewList(
                         start = TrailSpacing.gutter,
                         end = TrailSpacing.gutter,
                         top = TrailSpacing.xs,
-                        bottom = TrailSpacing.xl,
+                        bottom = TrailSpacing.xl + bottomBarClearance,
                     ),
                 ),
         verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),

@@ -273,6 +273,10 @@ dependencies {
     // 因此不能再单独引入 com.amap.api:location，否则会出现重复类。
     implementation(libs.amap.map)
 
+    // 底部导航的液态玻璃：背景模糊、折射与高光。minSdk 31（Android 12）起可用。
+    implementation(libs.haze)
+    implementation(libs.haze.glass)
+
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

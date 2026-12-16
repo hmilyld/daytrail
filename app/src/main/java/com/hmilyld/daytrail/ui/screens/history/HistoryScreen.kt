@@ -36,6 +36,7 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.core.DistanceFormat
 import com.hmilyld.daytrail.domain.TripSummary
+import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.DayListRow
 import com.hmilyld.daytrail.ui.components.EmptyState
@@ -90,6 +91,7 @@ private fun HistoryContent(
     onNextMonth: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bottomBarClearance = LocalBottomBarClearance.current
     Column(modifier = modifier.fillMaxSize()) {
         TabPageHeader(title = stringResource(R.string.history_title)) {
             Row(
@@ -145,7 +147,7 @@ private fun HistoryContent(
                                     start = TrailSpacing.gutter,
                                     end = TrailSpacing.gutter,
                                     top = TrailSpacing.sm,
-                                    bottom = TrailSpacing.xl,
+                                    bottom = TrailSpacing.xl + bottomBarClearance,
                                 ),
                             ),
                     verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
