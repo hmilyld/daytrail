@@ -86,6 +86,7 @@ import com.hmilyld.daytrail.ui.components.Metric
 import com.hmilyld.daytrail.ui.components.MetricRowContent
 import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.RecordingStatusChip
+import com.hmilyld.daytrail.ui.components.SoftButton
 import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TimelineRow
@@ -960,14 +961,11 @@ private fun FloatingRecordingControls(
 
         RecordingState.RECORDING ->
             FloatingControlPill(modifier = modifier) {
-                Button(
+                SoftButton(
                     onClick = onPause,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    elevation = 2.dp,
                     contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
                     modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
                 ) {
@@ -979,14 +977,11 @@ private fun FloatingRecordingControls(
                     Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                     Text(text = stringResource(R.string.today_action_pause))
                 }
-                Button(
+                SoftButton(
                     onClick = onStop,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                        ),
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                    elevation = 2.dp,
                     contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
                     modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
                 ) {
@@ -1015,14 +1010,11 @@ private fun FloatingRecordingControls(
                     Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
                     Text(text = stringResource(R.string.today_action_resume))
                 }
-                Button(
+                SoftButton(
                     onClick = onStop,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                    elevation = 2.dp,
                     contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
                     modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
                 ) {

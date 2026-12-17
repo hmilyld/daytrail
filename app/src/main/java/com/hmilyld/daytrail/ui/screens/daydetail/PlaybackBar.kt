@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.domain.TrackPlayback
+import com.hmilyld.daytrail.ui.components.DayTrailDropdownMenu
 import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -169,7 +169,7 @@ fun PlaybackBar(
                     ) {
                         Text(speedLabel)
                     }
-                    DropdownMenu(
+                    DayTrailDropdownMenu(
                         expanded = speedMenu,
                         onDismissRequest = { speedMenu = false },
                     ) {

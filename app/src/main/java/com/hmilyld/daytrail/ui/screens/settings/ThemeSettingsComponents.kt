@@ -37,6 +37,10 @@ import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.glassNavigationBarPreviewColor
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.navigationBarContainerColor
+import com.hmilyld.daytrail.ui.theme.navigationPlatter
 import com.hmilyld.daytrail.ui.theme.roles
 import com.hmilyld.daytrail.ui.theme.swatchColor
 
@@ -206,8 +210,8 @@ private fun NavStylePreview(style: NavStyle) {
                         .width(168.dp)
                         .height(30.dp)
                         .clip(navShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, navShape)
+                        .background(glassNavigationBarPreviewColor())
+                        .border(glassRimBorder(), navShape)
                         .padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -219,7 +223,7 @@ private fun NavStylePreview(style: NavStyle) {
                     Modifier
                         .fillMaxWidth()
                         .height(30.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .background(navigationBarContainerColor())
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -235,19 +239,14 @@ private fun RowScope.previewNavItems(
     itemShape: Shape,
 ) {
     repeat(4) { index ->
+        val base = Modifier.weight(1f).fillMaxHeight()
         Box(
             modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(itemShape)
-                    .background(
-                        if (index == selectedIndex) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        } else {
-                            Color.Transparent
-                        },
-                    ),
+                if (index == selectedIndex) {
+                    base.navigationPlatter(itemShape)
+                } else {
+                    base
+                },
             contentAlignment = Alignment.Center,
         ) {
             Box(

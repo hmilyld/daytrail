@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +29,8 @@ import com.hmilyld.daytrail.data.push.PushCoordinator
 import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.ui.components.CalloutBanner
 import com.hmilyld.daytrail.ui.components.CalloutTone
+import com.hmilyld.daytrail.ui.components.DayTrailBottomSheet
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
 /**
@@ -47,7 +47,7 @@ internal fun NotifySheet(
     onSend: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
+    DayTrailBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
@@ -78,7 +78,7 @@ internal fun TemplatePickerSheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
+    DayTrailBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(),
     ) {
@@ -160,7 +160,11 @@ private fun ReadyContent(
         TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
             Text(text = stringResource(R.string.action_cancel))
         }
-        Button(onClick = onSend, modifier = Modifier.weight(1f)) {
+        SoftPrimaryButton(
+            onClick = onSend,
+            fillWidth = true,
+            modifier = Modifier.weight(1f).heightIn(min = TrailSpacing.minTouchTarget),
+        ) {
             Text(text = stringResource(R.string.push_send))
         }
     }

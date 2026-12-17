@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +68,7 @@ import com.hmilyld.daytrail.domain.TrackPlayback
 import com.hmilyld.daytrail.domain.TrackVertex
 import com.hmilyld.daytrail.ui.UiText
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.MapAccessibilityOverlay
 import com.hmilyld.daytrail.ui.components.Metric
@@ -259,7 +259,7 @@ private fun DayDetailContent(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.edit_discard_title)) },
             text = { Text(stringResource(R.string.edit_discard_body)) },
@@ -285,7 +285,7 @@ private fun DayDetailContent(
     val selectedEntry = state.entries.firstOrNull { entryKey(it) == selectedEntryKey }
     if (selectedEntry != null) {
         val entry = selectedEntry
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { selectedEntryKey = null },
             title = { Text(stringResource(R.string.timeline_detail_title)) },
             text = {

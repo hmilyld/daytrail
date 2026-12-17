@@ -7,8 +7,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +66,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
-import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.navigationBarContainerColor
+import com.hmilyld.daytrail.ui.theme.navigationIndicatorRim
+import com.hmilyld.daytrail.ui.theme.navigationPlatter
+import com.hmilyld.daytrail.ui.theme.navigationPlatterColor
 import com.hmilyld.daytrail.ui.theme.softShadow
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -264,9 +265,7 @@ internal fun GlassBottomBar(
                         .graphicsLayer {
                             scaleX = indicatorScale
                             scaleY = indicatorScale
-                        }.clip(MaterialTheme.shapes.extraLarge)
-                        .background(selectedContainer)
-                        .border(glassRimBorder(), MaterialTheme.shapes.extraLarge),
+                        }.navigationPlatter(MaterialTheme.shapes.extraLarge),
             )
 
             Row(
@@ -380,12 +379,12 @@ internal fun DayTrailBottomBar(
         NavigationBarItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,
             selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = selectedNavigationPlatter(),
+            indicatorColor = navigationPlatterColor(),
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = navigationBarContainerColor(),
         tonalElevation = 0.dp,
     ) {
         TopLevelDestination.entries.forEach { item ->
@@ -403,6 +402,12 @@ internal fun DayTrailBottomBar(
                     Icon(
                         imageVector = if (selected) item.filledIcon else item.icon,
                         contentDescription = null,
+                        modifier =
+                            if (selected) {
+                                Modifier.navigationIndicatorRim(width = 64.dp, height = 32.dp)
+                            } else {
+                                Modifier
+                            },
                     )
                 },
                 label = { Text(text = label) },
@@ -425,7 +430,7 @@ internal fun DayTrailRail(
         NavigationRailItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,
             selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = selectedNavigationPlatter(),
+            indicatorColor = navigationPlatterColor(),
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -445,6 +450,12 @@ internal fun DayTrailRail(
                     Icon(
                         imageVector = if (selected) item.filledIcon else item.icon,
                         contentDescription = null,
+                        modifier =
+                            if (selected) {
+                                Modifier.navigationIndicatorRim(width = 56.dp, height = 32.dp)
+                            } else {
+                                Modifier
+                            },
                     )
                 },
                 label = { Text(text = label) },

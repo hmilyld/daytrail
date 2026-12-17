@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -50,6 +49,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
 import com.hmilyld.daytrail.ui.components.PaperCard
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -397,7 +397,10 @@ fun PermissionHealthSummary(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = onOpen) {
+            SoftPrimaryButton(
+                onClick = onOpen,
+                modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
+            ) {
                 Text(text = stringResource(R.string.permission_check))
             }
         }

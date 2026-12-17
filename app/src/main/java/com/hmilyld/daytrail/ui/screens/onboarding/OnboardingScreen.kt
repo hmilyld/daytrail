@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -54,6 +53,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hmilyld.daytrail.DayTrailApplication
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
@@ -152,7 +152,7 @@ fun OnboardingScreen(
     )
 
     if (showPolicy) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showPolicy = false },
             title = { Text(text = stringResource(R.string.privacy_dialog_title)) },
             text = {

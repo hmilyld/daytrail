@@ -26,9 +26,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -67,6 +65,8 @@ import com.hmilyld.daytrail.data.export.PlaceExportResult
 import com.hmilyld.daytrail.data.geocode.NamingFailure
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
+import com.hmilyld.daytrail.ui.components.DayTrailDropdownMenu
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
@@ -223,7 +223,7 @@ fun PlacesScreen(
                                 contentDescription = stringResource(R.string.places_export),
                             )
                         }
-                        DropdownMenu(
+                        DayTrailDropdownMenu(
                             expanded = showOverflow,
                             onDismissRequest = { showOverflow = false },
                         ) {
@@ -311,7 +311,7 @@ fun PlacesScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.places_export_title)) },
             text = {

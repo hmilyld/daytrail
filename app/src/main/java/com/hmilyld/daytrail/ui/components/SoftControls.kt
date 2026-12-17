@@ -20,23 +20,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.pressScale
-import com.hmilyld.daytrail.ui.theme.primaryButtonBrush
+import com.hmilyld.daytrail.ui.theme.softButtonBrush
 import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
- * 柔光主操作按钮：苔墨同色系纵向微渐变 + 顶部 1dp 亮边 + 柔影 + 按压微缩。
+ * 柔光按钮：同色系纵向微渐变 + 顶部 1dp 亮边 + 柔影 + 按压微缩。
  *
- * 只给页面里最重要的那一个动作（开始/继续记录、完成引导）；次要动作继续用
- * 普通 Button / TextButton，避免全屏都在发光。禁用时整体降到 55% 并保持文案可读。
+ * 页面级主操作用 [SoftPrimaryButton]；同一组控制里的中性 / 危险动作（如记录中的
+ * 暂停与结束）用这个通用版本，保证所有胶囊按钮的材质、圆角和按压反馈一致。
+ * TextButton / OutlinedButton 继续承担次要动作。
  */
 @Composable
-fun SoftPrimaryButton(
+fun SoftButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     fillWidth: Boolean = false,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    elevation: Dp = 7.dp,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -58,9 +63,9 @@ fun SoftPrimaryButton(
             modifier
                 .alpha(if (enabled) 1f else 0.55f)
                 .pressScale(interactionSource)
-                .softShadow(shape, elevation = if (dark) 8.dp else 7.dp)
+                .softShadow(shape, elevation = if (dark) elevation + 1.dp else elevation)
                 .clip(shape)
-                .background(primaryButtonBrush(), shape)
+                .background(softButtonBrush(containerColor), shape)
                 .border(BorderStroke(1.dp, rim), shape),
         contentAlignment = Alignment.Center,
     ) {
@@ -71,9 +76,9 @@ fun SoftPrimaryButton(
             colors =
                 ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
-                    contentColor = scheme.onPrimary,
+                    contentColor = contentColor,
                     disabledContainerColor = Color.Transparent,
-                    disabledContentColor = scheme.onPrimary.copy(alpha = 0.72f),
+                    disabledContentColor = contentColor.copy(alpha = 0.72f),
                 ),
             elevation =
                 ButtonDefaults.buttonElevation(
@@ -89,4 +94,27 @@ fun SoftPrimaryButton(
             content = content,
         )
     }
+}
+
+/** 柔光主操作按钮：页面里最重要的那一个动作（开始/继续记录、完成引导、保存/发送等）。 */
+@Composable
+fun SoftPrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    fillWidth: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    SoftButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        fillWidth = fillWidth,
+        containerColor = scheme.primary,
+        contentColor = scheme.onPrimary,
+        contentPadding = contentPadding,
+        content = content,
+    )
 }

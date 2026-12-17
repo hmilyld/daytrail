@@ -19,3 +19,12 @@ internal val DayTrailShapes =
         large = ContinuousRoundedCornerShape(32.dp),
         extraLarge = ContinuousRoundedCornerShape(40.dp),
     )
+
+/** 底部弹层只圆上沿：与内容卡的 32dp 大圆角同一档，底边和屏幕齐平。 */
+internal val DayTrailSheetShape =
+    ContinuousRoundedCornerShape(
+        topStart = 32.dp,
+        topEnd = 32.dp,
+        bottomEnd = 0.dp,
+        bottomStart = 0.dp,
+    )

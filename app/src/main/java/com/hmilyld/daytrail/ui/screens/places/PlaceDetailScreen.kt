@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,6 +73,7 @@ import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TrailingChevron
@@ -248,7 +248,7 @@ fun PlaceDetailScreen(
     }
 
     if (removing) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { removing = false },
             title = { Text(stringResource(R.string.places_delete_title)) },
             text = { Text(stringResource(R.string.places_delete_body)) },
@@ -278,7 +278,7 @@ fun PlaceDetailScreen(
     }
 
     if (pickingTarget) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { pickingTarget = false },
             title = { Text(stringResource(R.string.places_merge_title)) },
             text = {
@@ -331,7 +331,7 @@ fun PlaceDetailScreen(
     }
 
     pendingTarget?.let { target ->
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { pendingTarget = null },
             title = {
                 Text(

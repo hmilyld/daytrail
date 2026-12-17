@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +57,7 @@ import com.hmilyld.daytrail.data.backup.AutoBackupStatus
 import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
 import com.hmilyld.daytrail.ui.components.CalloutBanner
 import com.hmilyld.daytrail.ui.components.CalloutTone
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.flow.first
@@ -409,7 +409,7 @@ fun AutoBackupScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
+                        SoftPrimaryButton(
                             onClick = ::runNow,
                             enabled = !running && config.treeUri != null,
                             modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),

@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +83,7 @@ import com.hmilyld.daytrail.location.RecordingService
 import com.hmilyld.daytrail.permission.Permissions
 import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.screens.permission.PermissionHealthSummary
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
@@ -404,7 +404,7 @@ fun SettingsScreen(
 
     if (importing) {
         // 导入期间不可取消：事务已经提交，中断只会留下「以为失败了但其实成功」的困惑。
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = {},
             title = { Text(text = stringResource(R.string.import_progress)) },
             text = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
@@ -413,7 +413,7 @@ fun SettingsScreen(
     }
 
     if (showRevokeDialog) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showRevokeDialog = false },
             title = { Text(text = stringResource(R.string.privacy_revoke_title)) },
             text = { Text(text = stringResource(R.string.privacy_revoke_body)) },
@@ -449,7 +449,7 @@ fun SettingsScreen(
     }
 
     if (showBackupNotice) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showBackupNotice = false },
             title = { Text(stringResource(R.string.settings_backup)) },
             text = { Text(stringResource(R.string.backup_notice)) },
@@ -474,7 +474,7 @@ fun SettingsScreen(
     }
 
     if (backupState.backupRunning) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.backup_running)) },
             text = {
@@ -485,7 +485,7 @@ fun SettingsScreen(
     }
 
     if (showAppIdConfirm && backupState.inspection != null) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = {
                 showAppIdConfirm = false
                 container.backupCoordinator.dismissInspection()
@@ -524,7 +524,7 @@ fun SettingsScreen(
                     .atZone(ZoneId.systemDefault())
                     .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             }.getOrDefault(inspection.manifest.createdAt)
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = {
                 showRestoreConfirm = false
                 container.backupCoordinator.dismissInspection()
@@ -577,7 +577,7 @@ fun SettingsScreen(
     }
 
     if (backupState.restoreRunning) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.backup_restore_running)) },
             text = {
@@ -588,7 +588,7 @@ fun SettingsScreen(
     }
 
     if (backupState.restorePrepared) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = {},
             title = { Text(stringResource(R.string.backup_restore_done)) },
             text = {
@@ -1009,7 +1009,7 @@ private fun SettingsContent(
     }
 
     if (showClearDialog) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showClearDialog = false },
             icon = {
                 Icon(

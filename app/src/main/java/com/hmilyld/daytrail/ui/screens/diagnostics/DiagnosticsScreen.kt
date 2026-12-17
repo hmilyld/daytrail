@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +46,7 @@ import com.hmilyld.daytrail.AppContainer
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.db.entity.DiagnosticEventEntity
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.Dispatchers
@@ -169,7 +169,7 @@ fun DiagnosticsScreen(
     }
 
     if (showClear) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showClear = false },
             title = { Text(stringResource(R.string.diagnostics_clear_title)) },
             text = { Text(stringResource(R.string.diagnostics_clear_body)) },

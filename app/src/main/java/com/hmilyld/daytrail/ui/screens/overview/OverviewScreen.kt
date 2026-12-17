@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +71,7 @@ import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.BarChart
 import com.hmilyld.daytrail.ui.components.ChartBar
+import com.hmilyld.daytrail.ui.components.DayTrailDropdownMenu
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.MonthArcChart
 import com.hmilyld.daytrail.ui.components.RingChart
@@ -266,7 +266,7 @@ private fun RangePicker(
             )
         }
 
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DayTrailDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             RECENT_PRESETS.forEach { days ->
                 RangeMenuItem(
                     label = stringResource(R.string.overview_range_recent, days),
