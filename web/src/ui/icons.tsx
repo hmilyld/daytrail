@@ -187,3 +187,23 @@ export function IconCode({ size }: Props) {
     </Svg>
   );
 }
+
+/** 产品介绍站：经纬线地球，和 GitHub 的代码括号区分。 */
+export function IconSite({ size }: Props) {
+  return (
+    <Svg size={size}>
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M3.4 12h17.2M12 3.4c2.6 2.4 4 5.3 4 8.6s-1.4 6.2-4 8.6c-2.6-2.4-4-5.3-4-8.6s1.4-6.2 4-8.6Z" />
+    </Svg>
+  );
+}
+
+/** 外链标记：右上开口的方框与箭头。 */
+export function IconExternal({ size }: Props) {
+  return (
+    <Svg size={size}>
+      <path d="M14 4h6v6M20 4l-8.5 8.5" />
+      <path d="M19 14.2v4.2a1.6 1.6 0 0 1-1.6 1.6H5.6A1.6 1.6 0 0 1 4 18.4V6.6A1.6 1.6 0 0 1 5.6 5h4.2" />
+    </Svg>
+  );
+}

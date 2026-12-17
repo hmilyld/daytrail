@@ -68,6 +68,16 @@ pnpm preview   # 本地预览构建结果
 
 ---
 
+## 设计语言（与介绍站同源）
+
+- `src/styles/theme.css` 的色板、字体、圆角与卡片柔光对齐 `site/src/styles/global.css` 和 App 的 `TrailColors.kt`；改色只改 token，不在组件里写裸色值（地图插画与高德标记除外）。
+- 顶栏品牌字标、左侧菜单、松墨夜页脚分别拆在 `ui/Brand.tsx`、`ui/NavRail.tsx`、`ui/SiteFooter.tsx`；外链单源在 `ui/links.ts`。
+- 左侧菜单「项目」分组与页脚各放一份外链：产品介绍（<https://daytrail.hmilyld.com/>）与 GitHub 源码；都是普通 `<a target="_blank" rel="noopener noreferrer">`，不会发起任何页面请求。
+- 控件保持桌面密度，但材料与交互对齐介绍站：胶囊按钮、选中实色苔墨、按压 `scale(.975)`、赤陶焦点环；深色模式按 `prefers-color-scheme` 映射到 App 深色 tokens。
+- `.places-workbench` 的视口锁定高度由 `app.css` 的 `--topbar-h`、`--body-pad-*`、`--view-head-h`、`--footer-h` 算出；`--footer-h` 由 `SiteFooter` 里的 `ResizeObserver` 按实际高度写入（CSS 里保留 151px 首帧回退值），字体回退或缩放换行时也会跟随。改顶栏、主体间距或视图标题高度时同步更新其余变量；`.rail` 的 sticky 偏移取 `--topbar-h + --body-pad-top + 2px`。
+
+---
+
 ## 硬约束
 
 这几条不是风格偏好 —— 破了就不该合并。对应的 App 侧规则在 `AGENTS.md` 的

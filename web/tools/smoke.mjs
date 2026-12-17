@@ -155,6 +155,41 @@ if (overview.places.length === 0) fail("地点排行是空的");
 
 await shot(dark ? "smoke-dark" : "smoke-overview");
 
+// ── 外链：左侧菜单「项目」与页脚都要有产品介绍站 / GitHub ──────────────
+
+const projectLinks = await evalJs(`
+  (() => {
+    const collect = (selector) =>
+      [...document.querySelectorAll(selector)].map((node) => ({
+        label: node.innerText.trim(),
+        href: node.getAttribute("href"),
+        blank: node.getAttribute("target") === "_blank",
+        safe: (node.getAttribute("rel") ?? "").includes("noopener"),
+        cue: (node.getAttribute("aria-label") ?? "").includes("在新窗口打开"),
+      }));
+    return {
+      rail: collect(".rail-link"),
+      footer: collect(".site-footer a"),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    };
+  })()
+`);
+const expectedLinks = {
+  产品介绍: "https://daytrail.hmilyld.com/",
+  "GitHub 源码": "https://github.com/hmilyld/daytrail",
+};
+for (const group of ["rail", "footer"]) {
+  for (const [label, href] of Object.entries(expectedLinks)) {
+    const link = projectLinks[group].find((item) => item.label === label);
+    if (!link) fail(`${group} 缺少外链「${label}」`);
+    if (link.href !== href) fail(`${group}「${label}」地址应为 ${href}，实际 ${link.href}`);
+    if (!link.blank || !link.safe) fail(`${group}「${label}」应在带 noopener 的新窗口打开`);
+    if (!link.cue) fail(`${group}「${label}」缺少读屏可感知的「在新窗口打开」提示`);
+  }
+}
+if (projectLinks.overflow) fail("页面出现横向溢出");
+console.log("项目外链：", JSON.stringify(projectLinks));
+
 // ── 切换区间时顶栏不能位移（进度提示曾插在按钮中间，每次都"闪"一下）────
 
 const stable = await evalJs(`
@@ -194,6 +229,67 @@ if (stable.moved !== null) {
   fail(`切换区间时顶栏按钮位移了 ${stable.before} → ${stable.moved}px`);
 }
 console.log("顶栏稳定：", JSON.stringify(stable));
+
+// ── 1100px 临界宽度 + 长文件名 + 进度胶囊：顶栏仍必须是单行 ─────────────
+
+await send("Emulation.setDeviceMetricsOverride", {
+  width: 1100,
+  height: 900,
+  deviceScaleFactor: 1,
+  mobile: false,
+});
+await new Promise((resolve) => setTimeout(resolve, 250));
+const narrowStable = await evalJs(`
+  new Promise((resolve) => {
+    // 上一步已经切到「90 天」，这里切回「30 天」才会触发一次新的统计
+    const preset = [...document.querySelectorAll(".topbar .segmented button")].find(
+      (node) => node.textContent.trim() === "30 天",
+    );
+    const target = [...document.querySelectorAll(".topbar .btn")].find(
+      (node) => node.textContent.includes("选择备份"),
+    );
+    const name = document.querySelector(".topbar .source-name");
+    if (!preset || !target || !name) {
+      resolve(null);
+      return;
+    }
+    const originalName = name.textContent;
+    name.textContent = "daytrail-2026-11-30-very-long-backed-up-filename.zip";
+    const bar = document.querySelector(".topbar");
+    const before = Math.round(target.getBoundingClientRect().left);
+    const hBefore = Math.round(bar.getBoundingClientRect().height);
+    let moved = null;
+    let sawBusy = false;
+    let maxHeaderHeight = hBefore;
+    preset.click();
+    const started = performance.now();
+    const tick = () => {
+      const now = Math.round(target.getBoundingClientRect().left);
+      if (now !== before && moved === null) moved = now;
+      maxHeaderHeight = Math.max(maxHeaderHeight, Math.round(bar.getBoundingClientRect().height));
+      if (document.querySelector(".topbar .spinner")) sawBusy = true;
+      if (performance.now() - started > 500) {
+        name.textContent = originalName;
+        resolve({ before, moved, sawBusy, hBefore, maxHeaderHeight });
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })
+`);
+await send("Emulation.clearDeviceMetricsOverride");
+if (!narrowStable) fail("1100px 下找不到区间切换按钮或数据源名称");
+if (!narrowStable.sawBusy) fail("1100px 下进度提示没有出现");
+if (narrowStable.maxHeaderHeight > narrowStable.hBefore + 2) {
+  fail(
+    `1100px 下顶栏在进度提示出现时折行了（${narrowStable.hBefore}px → ${narrowStable.maxHeaderHeight}px）`,
+  );
+}
+if (narrowStable.moved !== null) {
+  fail(`1100px 切换区间时顶栏按钮位移了 ${narrowStable.before} → ${narrowStable.moved}px`);
+}
+console.log("1100px 顶栏稳定：", JSON.stringify(narrowStable));
 
 // ── 「全部」范围要收敛到真实首日 ────────────────────────────────────────
 

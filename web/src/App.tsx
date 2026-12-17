@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeEvent, ComponentType, DragEvent } from "react";
+import type { ChangeEvent, DragEvent } from "react";
 import { DatabaseClient } from "./db/client";
 import type { DayBundle } from "./db/repository";
 import type { AnalyticsPayload, OpenResult } from "./db/protocol";
@@ -24,16 +24,10 @@ import {
 import { presetRange, type Range, type RangePreset } from "./domain/analytics";
 import { RangePicker } from "./ui/RangePicker";
 import { MapSettingsDialog } from "./ui/MapSettingsDialog";
-import {
-  IconCalendar,
-  IconCode,
-  IconFolder,
-  IconMap,
-  IconOverview,
-  IconPin,
-  IconRoute,
-  IconUpload,
-} from "./ui/icons";
+import { Brand, CairnMark } from "./ui/Brand";
+import { NavRail, type ViewId } from "./ui/NavRail";
+import { SiteFooter } from "./ui/SiteFooter";
+import { IconFolder, IconUpload } from "./ui/icons";
 import { readAmapConfig, type AmapConfig } from "./map/amap";
 import { TrajectoryView } from "./ui/views/TrajectoryView";
 import { AtlasView } from "./ui/views/AtlasView";
@@ -41,16 +35,6 @@ import { CalendarView } from "./ui/views/CalendarView";
 import { OverviewView } from "./ui/views/OverviewView";
 import { PlacesView } from "./ui/views/PlacesView";
 import { formatRangeLabel } from "./ui/labels";
-
-type ViewId = "overview" | "atlas" | "trajectory" | "places" | "calendar";
-
-const VIEWS: { id: ViewId; label: string; icon: ComponentType<{ size?: number }> }[] = [
-  { id: "overview", label: "总览", icon: IconOverview },
-  { id: "atlas", label: "地图", icon: IconMap },
-  { id: "trajectory", label: "轨迹", icon: IconRoute },
-  { id: "places", label: "地点", icon: IconPin },
-  { id: "calendar", label: "日历", icon: IconCalendar },
-];
 
 interface SourceInfo {
   readonly name: string;
@@ -340,10 +324,7 @@ export function App() {
       onDrop={onDrop}
     >
       <header className="topbar">
-        <div className="brand">
-          <strong>DayTrail</strong>
-          <span>轨迹分析</span>
-        </div>
+        <Brand subtitle="轨迹分析" />
 
         {hasData ? (
           <span className="source">
@@ -351,7 +332,7 @@ export function App() {
             <span className="source-name" title={source?.name}>
               {source?.name}
             </span>
-            <span>{sourceMeta}</span>
+            <span className="source-meta">{sourceMeta}</span>
           </span>
         ) : null}
 
@@ -360,7 +341,7 @@ export function App() {
           每次切换区间都会把这两个控件挤动一次，看起来就是"闪一下"。
         */}
         {busy || analyticsBusy ? (
-          <span className="source">
+          <span className="source source-busy" role="status">
             <i className="spinner" />
             {busy ?? "正在统计…"}
           </span>
@@ -410,24 +391,11 @@ export function App() {
 
       {hasData && analytics ? (
         <div className="body">
-          <nav className="rail" aria-label="视图">
-            {VIEWS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="rail-item"
-                  aria-current={view === item.id ? "page" : undefined}
-                  onClick={() => setView(item.id)}
-                >
-                  <Icon size={18} />
-                  {item.label}
-                </button>
-              );
-            })}
-            <p className="rail-note">{formatRangeLabel(analytics.range)}</p>
-          </nav>
+          <NavRail
+            view={view}
+            rangeLabel={formatRangeLabel(analytics.range)}
+            onSelect={setView}
+          />
 
           <main className="content">
             {view === "overview" ? (
@@ -478,6 +446,9 @@ export function App() {
         <main className="content content-empty">
           <div className="panel">
             <div className="placeholder">
+              <span className="placeholder-mark">
+                <CairnMark size={42} />
+              </span>
               <h2>这份备份里还没有轨迹</h2>
               <p>
                 导入成功了，但数据库里没有任何一天的数据（可能是刚装好就导出，或者还没开始记录）。
@@ -499,6 +470,9 @@ export function App() {
         <main className="content content-empty">
           <div className="panel">
             <div className="placeholder">
+              <span className="placeholder-mark">
+                <CairnMark size={42} />
+              </span>
               <h2>把备份拖进来</h2>
               <p>
                 手机上：设置 → 备份 → 导出，得到一个 <code>daytrail-*.zip</code>。
@@ -533,18 +507,7 @@ export function App() {
         </main>
       )}
 
-      <footer className="site-footer">
-        <span>© {new Date().getFullYear()} hmilyld · 轨迹数据只存在你的设备上</span>
-        <a
-          className="site-footer-link"
-          href="https://github.com/hmilyld/daytrail"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <IconCode size={14} />
-          GitHub 源码
-        </a>
-      </footer>
+      <SiteFooter />
 
       <input
         ref={fileInputRef}

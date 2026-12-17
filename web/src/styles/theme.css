@@ -1,54 +1,113 @@
 /*
- * 设计 token 来自 Android 端 AGENTS.md 6.7 的默认「苔石」主题，不另起一套：
- * 浅色燕麦纸 #F3EADC、深色松墨夜 #141A17、苔墨主色 #264E40、赤陶起点 #B4482B。
+ * 设计 token 与 `site/src/styles/global.css` 的 @theme 及 App 的 TrailColors.kt 同源：
+ * 浅色燕麦纸 #F3EADC、暖纸卡 #FFFDF8、苔墨主色 #264E40、赤陶 #B4482B、赭石 #8C5E1B；
+ * 深色松墨夜 #141A17 及 M3 深色槽位按 App 的 TrailColors.kt 取色。
  *
  * 字体用系统栈而不是 webfont：这个站点的全部卖点是"数据不出本机"，
  * 从 Google Fonts 拉一个字体就把每次访问的 IP 和一个外部依赖交代出去了。
+ * 字体顺序与 site 保持一致：HarmonyOS Sans SC / MiSans / PingFang SC / Noto Sans SC / 雅黑。
  */
 
 :root {
   color-scheme: light dark;
 
+  /* 底色与表面（与 site 的 paper / tint / card / paper-2 对应） */
   --bg: #f3eadc;
+  --tint: #efe4d2;
   --surface: #fffdf8;
   --surface-alt: #fbf6ec;
   --text: #1e2a24;
   --muted: #5b635b;
-  --border: #e2d5c1;
+  --outline: #dccdb7;
+  --border: var(--outline); /* 兼容旧命名：实线边框 */
+  --hair: rgb(30 42 36 / 0.14);
+  --card-border: rgb(30 42 36 / 0.06);
 
+  /* 语义色：苔墨主色、赤陶（起点 / 今天）、赭石（提醒 / 缺失）、砖红（错误） */
   --accent: #264e40;
+  --accent-strong: #1f4337;
   --accent-soft: #d8e6db;
-  --start: #b4482b;
+  --accent-ink: #123528;
+  --on-accent: #fffbf2;
+
+  --clay: #b4482b;
+  --clay-soft: #f6dccf;
+  --clay-ink: #4a1b0f;
+  --start: var(--clay);
+
   --amber: #8c5e1b;
+  --ochre-soft: #f6e4c1;
+  --ochre-ink: #33230a;
+
   --red: #9a2f26;
+  --red-soft: #f9dad4;
+  --red-ink: #3f0c08;
 
-  --r-sm: 10px;
+  /* 深色松墨夜（site 的深色段与页脚在浅色模式下也使用这一组） */
+  --night: #141a17;
+  --night-2: #1a221e;
+  --night-ink: #ece6d8;
+  --night-muted: #b4b6a8;
+  --night-hair: rgb(236 230 216 / 0.14);
+
+  --r-sm: 12px;
   --r-md: 16px;
-  --r-lg: 20px;
-  --r-xl: 28px;
+  --r-lg: 24px;
+  --r-xl: 26px;
+  --r-pill: 999px;
 
-  --shadow: 0 1px 2px rgba(86, 58, 30, 0.06), 0 8px 24px rgba(86, 58, 30, 0.07);
+  --shadow-card:
+    inset 0 1px 0 #fff,
+    0 28px 50px -38px rgb(70 45 20 / 0.45);
+  --shadow-float:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 12px 28px -18px rgb(70 45 20 / 0.4);
+  --shadow: 0 1px 2px rgb(86 58 30 / 0.06), 0 8px 24px rgb(86 58 30 / 0.07);
 
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
-    "Noto Sans SC", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans:
+    "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI",
+    "Microsoft YaHei", system-ui, sans-serif;
+  --mono:
+    ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", "Roboto Mono", Consolas,
+    monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #141a17;
-    --surface: #1b241f;
-    --surface-alt: #202b25;
+    --tint: #1e2822;
+    --surface: #1a221e;
+    --surface-alt: #1e2822;
     --text: #ece6d8;
     --muted: #b4b6a8;
-    --border: #2f3d35;
+    --outline: #3a453d;
+    --border: var(--outline);
+    --hair: rgb(236 230 216 / 0.14);
+    --card-border: rgb(236 230 216 / 0.08);
 
     --accent: #a6cbb5;
+    --accent-strong: #d4ebdd;
     --accent-soft: #234b3d;
-    --start: #ffb59d;
-    --amber: #e9b96a;
-    --red: #ffb4a8;
+    --accent-ink: #d4ebdd;
+    --on-accent: #0b2219;
 
+    --clay: #ffb59d;
+    --clay-soft: #5a2619;
+    --clay-ink: #ffdacc;
+    --start: var(--clay);
+
+    --amber: #e9b96a;
+    --ochre-soft: #433216;
+    --ochre-ink: #fbe3bc;
+
+    --red: #ffb4a8;
+    --red-soft: #5a130e;
+    --red-ink: #ffdad4;
+
+    --shadow-card: inset 0 1px 0 rgb(236 230 216 / 0.06);
+    --shadow-float:
+      inset 0 1px 0 rgb(236 230 216 / 0.08),
+      0 8px 20px -14px rgb(0 0 0 / 0.5);
     --shadow: none;
   }
 }
@@ -65,8 +124,13 @@ body {
   color: var(--text);
   font-family: var(--sans);
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 /*
@@ -81,8 +145,8 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 button {
@@ -91,9 +155,14 @@ button {
   cursor: pointer;
 }
 
+a {
+  color: inherit;
+}
+
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--clay);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .num {
