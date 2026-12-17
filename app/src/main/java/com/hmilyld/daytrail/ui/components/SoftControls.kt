@@ -51,6 +51,9 @@ fun SoftPrimaryButton(
         )
 
     Box(
+        // 把外层的最小高度（56 / 52 / 48dp）传给内层 Button：
+        // 否则可见胶囊比 Button 高，上下边缘点不到，触达高度还会低于 48dp。
+        propagateMinConstraints = true,
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.55f)
