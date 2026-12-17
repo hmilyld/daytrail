@@ -44,9 +44,9 @@ enum class ThemeMode {
     DARK,
 }
 
-/** 主题色种子。派生强调色族（primary 系列）并按小比例混入中性表面；记录绿 / 提醒琥珀 / 错误红保持固定语义。 */
+/** 主题色种子。默认「苔石」使用路石图标的手工暖纸方案；其余种子只派生强调色族并在暖纸底上轻微染色。 */
 enum class ThemeAccent {
-    BLUE,
+    CAIRN,
     TEAL,
     PURPLE,
     ROSE,
@@ -164,8 +164,8 @@ class SettingsStore(
 
     val themeAccent: Flow<ThemeAccent> =
         context.dataStore.data.map { prefs ->
-            val ordinal = prefs[KEY_THEME_ACCENT] ?: ThemeAccent.BLUE.ordinal
-            ThemeAccent.entries.getOrElse(ordinal) { ThemeAccent.BLUE }
+            val ordinal = prefs[KEY_THEME_ACCENT] ?: ThemeAccent.CAIRN.ordinal
+            ThemeAccent.entries.getOrElse(ordinal) { ThemeAccent.CAIRN }
         }
 
     val navStyle: Flow<NavStyle> =

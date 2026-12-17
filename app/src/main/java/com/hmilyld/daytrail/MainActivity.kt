@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
                 )
             val themeAccent by
                 container.settingsStore.themeAccent.collectAsStateWithLifecycle(
-                    initialValue = ThemeAccent.BLUE,
+                    initialValue = ThemeAccent.CAIRN,
                 )
 
             val darkTheme =

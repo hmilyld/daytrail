@@ -23,7 +23,7 @@ data class SettingsUiState(
     /** 连上 WiFi 时整体暂停采样。 */
     val parkOnWifi: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val themeAccent: ThemeAccent = ThemeAccent.BLUE,
+    val themeAccent: ThemeAccent = ThemeAccent.CAIRN,
     val navStyle: NavStyle = NavStyle.GLASS,
     val navHaptics: Boolean = true,
     val pointCount: Int = 0,

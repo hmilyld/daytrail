@@ -276,7 +276,7 @@ internal fun ThemeMode.labelRes(): Int =
 
 internal fun ThemeAccent.labelRes(): Int =
     when (this) {
-        ThemeAccent.BLUE -> R.string.theme_accent_blue
+        ThemeAccent.CAIRN -> R.string.theme_accent_cairn
         ThemeAccent.TEAL -> R.string.theme_accent_teal
         ThemeAccent.PURPLE -> R.string.theme_accent_purple
         ThemeAccent.ROSE -> R.string.theme_accent_rose
