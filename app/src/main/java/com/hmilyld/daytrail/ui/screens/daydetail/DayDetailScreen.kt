@@ -91,6 +91,8 @@ import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.paperCardBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 import kotlinx.coroutines.isActive
 
 /**
@@ -485,10 +487,12 @@ private fun DayDetailContent(
                         } else {
                             // 与今日页同一套 Hero 卡：地图 + 下方三指标共用一张圆角卡，
                             // 不再让地图通栏铺开、指标另起一张卡。
+                            val heroShape = MaterialTheme.shapes.large
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = MaterialTheme.shapes.medium,
+                                shape = heroShape,
+                                border = paperCardBorder(),
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -496,7 +500,7 @@ private fun DayDetailContent(
                                             start = TrailSpacing.gutter,
                                             end = TrailSpacing.gutter,
                                             top = TrailSpacing.md,
-                                        ),
+                                        ).softShadow(heroShape, elevation = 6.dp),
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     TrackMapPane(
@@ -881,10 +885,12 @@ private fun TrackActionsCard(
             )
     val showEdit = canEditTrack || state.hasManualEdit
 
+    val shape = MaterialTheme.shapes.large
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        border = paperCardBorder(),
+        modifier = modifier.fillMaxWidth().softShadow(shape, elevation = 4.dp),
     ) {
         Column(
             modifier =

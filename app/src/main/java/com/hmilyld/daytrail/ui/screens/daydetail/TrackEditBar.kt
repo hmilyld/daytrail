@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.paperCardBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 手动微调的工具条。
@@ -59,10 +61,11 @@ fun TrackEditBar(
             MaterialTheme.colorScheme.onSurfaceVariant
         }
 
+    val shape = MaterialTheme.shapes.large
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        border = paperCardBorder(),
         modifier =
             modifier
                 .windowInsetsPadding(
@@ -70,7 +73,8 @@ fun TrackEditBar(
                         WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                     ),
                 ).padding(TrailSpacing.md)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .softShadow(shape, elevation = 6.dp),
     ) {
         Column(
             modifier =

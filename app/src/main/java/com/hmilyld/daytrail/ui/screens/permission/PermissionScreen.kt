@@ -50,6 +50,8 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.paperCardBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 权限自检页。
@@ -238,7 +240,7 @@ private fun PermissionContent(
     }
 }
 
-/** 一项权限的状态行：正常显示绿色对勾，异常显示红色感叹号与修复按钮。 */
+/** 一项权限的状态行：正常显示苔墨色对勾，异常显示砖红感叹号与修复按钮。 */
 @Composable
 private fun PermissionRow(
     icon: ImageVector,
@@ -248,10 +250,16 @@ private fun PermissionRow(
     actionLabel: String,
     onAction: () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.medium
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(vertical = TrailSpacing.xs),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        border = paperCardBorder(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = TrailSpacing.xs)
+                .softShadow(shape, elevation = 3.dp),
     ) {
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
@@ -261,7 +269,7 @@ private fun PermissionRow(
             Surface(
                 color =
                     if (ok) {
-                        MaterialTheme.colorScheme.secondaryContainer
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.errorContainer
                     },
@@ -273,7 +281,7 @@ private fun PermissionRow(
                     contentDescription = null,
                     tint =
                         if (ok) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
+                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
                         },
@@ -304,7 +312,7 @@ private fun PermissionRow(
                         contentDescription = null,
                         tint =
                             if (ok) {
-                                MaterialTheme.colorScheme.secondary
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.error
                             },
@@ -356,18 +364,23 @@ fun PermissionHealthSummary(
     Surface(
         color =
             if (healthy) {
-                MaterialTheme.colorScheme.secondaryContainer
+                MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.errorContainer
             },
         contentColor =
             if (healthy) {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onErrorContainer
             },
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth(),
+        border = paperCardBorder(),
+        modifier =
+            modifier.fillMaxWidth().softShadow(
+                MaterialTheme.shapes.medium,
+                elevation = 3.dp,
+            ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = TrailSpacing.md),

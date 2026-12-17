@@ -105,10 +105,10 @@ private fun DayCell(
             level == HeatLevel.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
             // 浅底容器 + 它自己的前景色，这一对由主题保证对比度
             level == HeatLevel.LOW -> MaterialTheme.colorScheme.onPrimaryContainer
-            // 品牌蓝上白字，两侧主题都是 4.5:1
+            // 品牌色上用它自己的前景色，两侧主题都由主题保证对比度
             level == HeatLevel.MAX -> MaterialTheme.colorScheme.onPrimary
-            background.luminance() > DARK_TEXT_LUMINANCE -> TrailColors.OnHeatDark
-            else -> TrailColors.OnHeatLight
+            // 中高热度：在深墨与暖白中选对比度更高的一个，换主题色后也不掉到 AA 以下
+            else -> readableHeatTextColor(background)
         }
 
     Box(
@@ -141,10 +141,29 @@ private fun heatColor(level: Int): Color {
         HeatLevel.NONE -> MaterialTheme.colorScheme.surfaceContainerHigh
         HeatLevel.LOW -> MaterialTheme.colorScheme.primaryContainer
         HeatLevel.MEDIUM -> lerp(card, accent, 0.45f)
-        HeatLevel.HIGH -> lerp(card, accent, 0.72f)
+        // .82 保证所有强调色在浅色卡片上都足够深，暖白字的对比度维持 4.5:1 以上
+        HeatLevel.HIGH -> lerp(card, accent, 0.82f)
         else -> accent
     }
 }
+
+private fun contrastRatio(
+    a: Color,
+    b: Color,
+): Float {
+    val lighter = maxOf(a.luminance(), b.luminance())
+    val darker = minOf(a.luminance(), b.luminance())
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+private fun readableHeatTextColor(background: Color): Color =
+    if (contrastRatio(TrailColors.OnHeatDark, background) >=
+        contrastRatio(TrailColors.OnHeatLight, background)
+    ) {
+        TrailColors.OnHeatDark
+    } else {
+        TrailColors.OnHeatLight
+    }
 
 /** 图例：少 → 多。与 [heatColor] 的分档一一对应。 */
 @Composable
@@ -209,6 +228,3 @@ private val CALENDAR_MAX_WIDTH = 440.dp
  * 一屏三十个实心方块压过了「本月合计」这个主角。
  */
 private val CELL_HEIGHT = 30.dp
-
-/** 超过这个亮度就用深色字。0.179 是黑字与白字对比度相等的分界。 */
-private const val DARK_TEXT_LUMINANCE = 0.18f

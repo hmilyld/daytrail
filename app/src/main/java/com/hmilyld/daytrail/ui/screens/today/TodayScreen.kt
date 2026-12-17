@@ -85,6 +85,7 @@ import com.hmilyld.daytrail.ui.components.MapAccessibilityOverlay
 import com.hmilyld.daytrail.ui.components.Metric
 import com.hmilyld.daytrail.ui.components.MetricRowContent
 import com.hmilyld.daytrail.ui.components.RecordingStatusChip
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TimelineRow
 import com.hmilyld.daytrail.ui.components.TimelineTone
@@ -102,6 +103,9 @@ import com.hmilyld.daytrail.ui.screens.settings.autoBackupLocale
 import com.hmilyld.daytrail.ui.screens.settings.autoBackupStatusLabel
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.paperCardBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -329,16 +333,19 @@ private fun TodayContent(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
             } else {
-                // 地图与三指标合成一张 Hero 卡：地图仍是第一眼看到的信息，
+                // 地图与三指标合成一张柔光纸卡 Hero：地图仍是第一眼看到的信息，
                 // 但不再单独占掉 42% 的高度，中间留给行程。
+                val heroShape = MaterialTheme.shapes.large
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = heroShape,
+                    border = paperCardBorder(),
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = TrailSpacing.gutter),
+                            .padding(horizontal = TrailSpacing.gutter)
+                            .softShadow(heroShape, elevation = 6.dp),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         TodayMapPane(
@@ -781,11 +788,13 @@ private fun TodayTimelineCard(
             )
     }
 
+    val timelineShape = MaterialTheme.shapes.large
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth(),
+        shape = timelineShape,
+        border = paperCardBorder(),
+        modifier = modifier.fillMaxWidth().softShadow(timelineShape, elevation = 5.dp),
     ) {
         Column(
             modifier =
@@ -891,11 +900,13 @@ private fun SamplingChip(
                 .padding(vertical = TrailSpacing.tight),
         contentAlignment = Alignment.Center,
     ) {
+        val chipShape = MaterialTheme.shapes.extraLarge
         Surface(
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.86f),
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = MaterialTheme.shapes.extraLarge,
-            shadowElevation = 2.dp,
+            shape = chipShape,
+            border = glassRimBorder(),
+            modifier = Modifier.softShadow(chipShape, elevation = 3.dp),
         ) {
             Row(
                 modifier =
@@ -936,14 +947,8 @@ private fun FloatingRecordingControls(
 ) {
     when (state) {
         RecordingState.IDLE ->
-            Button(
+            SoftPrimaryButton(
                 onClick = onStart,
-                shape = MaterialTheme.shapes.extraLarge,
-                elevation =
-                    ButtonDefaults.buttonElevation(
-                        defaultElevation = 3.dp,
-                        pressedElevation = 6.dp,
-                    ),
                 contentPadding =
                     PaddingValues(
                         horizontal = TrailSpacing.xl,
@@ -1004,9 +1009,8 @@ private fun FloatingRecordingControls(
 
         RecordingState.PAUSED ->
             FloatingControlPill(modifier = modifier) {
-                Button(
+                SoftPrimaryButton(
                     onClick = onStart,
-                    shape = MaterialTheme.shapes.extraLarge,
                     contentPadding = PaddingValues(horizontal = TrailSpacing.lg),
                     modifier = Modifier.heightIn(min = FLOATING_ACTION_HEIGHT),
                 ) {
@@ -1047,12 +1051,13 @@ private fun FloatingControlPill(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.extraLarge
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.extraLarge,
-        shadowElevation = 4.dp,
-        modifier = modifier,
+        shape = shape,
+        border = glassRimBorder(),
+        modifier = modifier.softShadow(shape, elevation = 8.dp),
     ) {
         Row(
             modifier = Modifier.padding(TrailSpacing.xs),
@@ -1070,9 +1075,10 @@ private fun EmptyMapHint(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.86f),
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         shape = MaterialTheme.shapes.small,
+        border = glassRimBorder(),
         modifier = modifier,
     ) {
         Text(
