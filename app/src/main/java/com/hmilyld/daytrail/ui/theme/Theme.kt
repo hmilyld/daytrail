@@ -195,11 +195,17 @@ internal fun ThemeAccent.colorSchemeFor(dark: Boolean): ColorScheme {
     val base = if (dark) DarkScheme else LightScheme
     val roles = roles(dark)
     val tinted = this != ThemeAccent.CAIRN
+    // 反色场景（Snackbar 操作字等）在浅色方案里落在深色容器上，需要用浅色强调；
+    // 深色方案则反过来。不能沿用 Material 3 默认的紫色 inversePrimary。
+    val inversePrimary = if (dark) roles(dark = false).primary else roles(dark = true).primary
     return base.copy(
         primary = roles.primary,
         onPrimary = roles.onPrimary,
         primaryContainer = roles.primaryContainer,
         onPrimaryContainer = roles.onPrimaryContainer,
+        // 组件若使用 tonalElevation，叠加色必须跟当前主题色一致，而不是固定苔墨
+        surfaceTint = roles.primary,
+        inversePrimary = inversePrimary,
         background = surfaceColor(base.background, dark, page = true),
         surface = surfaceColor(base.surface, dark, page = true),
         surfaceVariant = surfaceColor(base.surfaceVariant, dark),

@@ -113,6 +113,25 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun `surface tint and inverse action colors follow the active accent`() {
+        ThemeAccent.entries.forEach { accent ->
+            listOf(false, true).forEach { dark ->
+                val mode = if (dark) "dark" else "light"
+                val scheme = accent.colorSchemeFor(dark)
+                assertTrue(
+                    "$accent/$mode surfaceTint should match primary",
+                    scheme.surfaceTint == scheme.primary,
+                )
+                assertAa(
+                    "$accent/$mode inversePrimary on inverseSurface",
+                    scheme.inversePrimary,
+                    scheme.inverseSurface,
+                )
+            }
+        }
+    }
+
+    @Test
     fun `cairn default uses warm paper tokens`() {
         val light = ThemeAccent.CAIRN.colorSchemeFor(dark = false)
         assertTrue(light.background == TrailColors.SurfaceLight)
