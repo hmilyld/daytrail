@@ -191,7 +191,7 @@ enum class CalloutTone { INFO, SUCCESS, WARNING, ERROR }
 /**
  * 提示条。
  *
- * 取代散落在各家页面里的「琥珀色药丸 / 红色卡片」：
+ * 取代散落在各家页面里的「赭石色药丸 / 砖红卡片」：
  * 数据缺失、休眠、权限异常都走这一个组件，颜色与留白才不会各写一套。
  */
 @Composable

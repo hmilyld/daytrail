@@ -23,7 +23,7 @@ cd "$ROOT"
 
 DEFAULT_PACKAGE="com.hmilyld.daytrail"
 DEFAULT_NAME="行迹"
-DEFAULT_ICON_COLOR="#2F6BFF"
+DEFAULT_ICON_COLOR="#F2E5D2"
 STEP_TOTAL=7
 
 STRINGS_XML="$ROOT/app/src/main/res/values/strings.xml"
@@ -70,7 +70,7 @@ AI 或自动化（全程不提问）：
   --key-release <Key>    高德 Android 平台 SDK Key（正式版）
   --key-web <Key>        高德 Web 服务 Key（补全路线、地点名反查）
   --key-debug <Key>      高德 Android 平台 SDK Key（调试版，--type debug 时用）
-  --icon-color <#RRGGBB> 图标底色，例如 #E4572E
+  --icon-color <#RRGGBB> 图标底色（浅纸色），例如 #E6EBDD
   --no-build             只做准备（改名、生成签名、出卡片），不编译
   --install              编译完成后安装到已连接的手机
   --use-china-mirrors    下载很慢或打不开时使用国内镜像（阿里云 Maven + 腾讯云 Gradle）
@@ -199,7 +199,7 @@ assert_icon_color() {
     local value
     value=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
     if ! printf '%s' "$value" | grep -Eq '^#[0-9A-F]{6}$'; then
-        die '颜色要写成 #RRGGBB 的形式，例如 #E4572E' 2
+        die '颜色要写成 #RRGGBB 的形式，例如 #E6EBDD' 2
     fi
     printf '%s' "$value"
 }
@@ -758,14 +758,14 @@ elif [ "$NON_INTERACTIVE" -eq 1 ]; then
     FINAL_ICON_COLOR="$CURRENT_ICON_COLOR"
 else
     printf '\n'
-    info '图标底色可以换一个，只改一行，图形（白色路线 + 绿色起点）保持不变。'
-    info '常用配色：#2F6BFF 蓝、#16A34A 绿、#E4572E 橙、#7C3AED 紫、#111827 深灰。'
+    info '图标底色可以换一个，只改一行；三块路石、软陶阴影与高光都画在前景图层里，保持不变。'
+    info '推荐浅纸色：#F2E5D2 燕麦纸（默认）、#F7F0E6 暖白、#E6EBDD 鼠尾草纸；深底会吞掉苔石，不建议。'
     while true; do
         ask_text '图标底色（直接回车 = 保持不变）' "$CURRENT_ICON_COLOR"
         if FINAL_ICON_COLOR=$(assert_icon_color "$ASK_RESULT" 2>/dev/null); then
             break
         fi
-        warn '颜色要写成 #RRGGBB 的形式，例如 #E4572E'
+        warn '颜色要写成 #RRGGBB 的形式，例如 #E6EBDD'
     done
 fi
 

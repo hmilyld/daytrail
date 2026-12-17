@@ -540,8 +540,7 @@ fun SettingsScreen(
                     )
                     // 设置读不出来不影响数据恢复，但必须在按下「确认」之前说清楚，
                     // 否则用户恢复完才发现档位和外观没回来，会以为恢复失败。
-                    // 颜色用 onSurfaceVariant：琥珀色 tertiary 在浅色主题上只有 2:1，
-                    // 只能当图形用（见 TrailColors）。
+                    // 颜色用 onSurfaceVariant：提醒色赭石留给状态图形与容器，不拿来做正文。
                     if (!inspection.settingsReadable) {
                         Text(
                             text = stringResource(R.string.backup_restore_settings_missing),

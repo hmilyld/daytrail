@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -327,6 +328,11 @@ private fun PermissionRow(
                 if (!ok) {
                     FilledTonalButton(
                         onClick = onAction,
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                         // heightIn 而不是 height：字体放大 200% 时固定高度会把文字裁掉
                         modifier = Modifier.padding(top = TrailSpacing.xs).heightIn(min = 40.dp),
                     ) {

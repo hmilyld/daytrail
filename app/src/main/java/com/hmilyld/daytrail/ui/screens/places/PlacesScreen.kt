@@ -445,8 +445,7 @@ private fun PlaceCard(
                     // 只做提示，不自动合并：相距 400 米也可能是两家相邻的店
                     Text(
                         text = stringResource(R.string.places_suspect),
-                        // 不能用 tertiary 琥珀色：它在浅色背景上只有 2.0:1，
-                        // 作为文字远低于 WCAG AA。这是提示而非告警，用中性色即可。
+                        // 不把提醒色当常规正文：这是提示而非告警，统一用中性文字色。
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

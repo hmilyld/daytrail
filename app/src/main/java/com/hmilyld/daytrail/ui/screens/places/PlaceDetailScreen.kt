@@ -640,7 +640,7 @@ private fun PlaceInfoCard(
                             ),
                         ),
                     style = MaterialTheme.typography.labelMedium,
-                    // 同 PlacesScreen：琥珀色文字在浅色背景上只有 2.0:1，不可用于文字
+                    // 同 PlacesScreen：提示文字统一用中性色，提醒色赭石只做状态图形与容器
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
