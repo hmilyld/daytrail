@@ -4,7 +4,7 @@
  * - CHANGELOG.md        → src/data/generated/changelog.zh.json
  * - gradle.properties   → src/data/generated/app-version.json
  *
- * Cloudflare Pages 的 site 项目只以 site/ 为根目录，构建时读不到上一级仓库，
+ * Vercel 项目的 Root Directory 只以 site/ 为根，构建时读不到上一级仓库，
  * 所以这里提交一份快照，并用 `--check` 在本地 / CI 防止快照与源文件漂移。
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";

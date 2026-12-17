@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 构建产物自检：必需文件、站内链接、页面元信息与 CSP 占位符。
- * 在 finalize-headers 之后运行，作为 `pnpm build` / `pnpm verify` 的最后一步。
+ * 构建产物自检：必需文件、站内链接、页面元信息，以及 vercel.json 响应头配置。
+ * 在 sync-headers 之后运行，作为 `pnpm build` / `pnpm verify` 的最后一步。
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -25,7 +25,6 @@ const requiredFiles = [
   "og-en.png",
   "robots.txt",
   "sitemap-index.xml",
-  "_headers",
 ];
 
 for (const file of requiredFiles) {
@@ -107,14 +106,50 @@ for (const expectation of pageExpectations) {
   }
 }
 
-const headersPath = path.join(distDir, "_headers");
-if (existsSync(headersPath)) {
-  const headers = readFileSync(headersPath, "utf8");
-  if (headers.includes("__SCRIPT_HASHES__")) {
-    problems.push("dist/_headers 里的 __SCRIPT_HASHES__ 占位符没有被替换");
+const vercelConfigPath = path.join(siteDir, "vercel.json");
+if (!existsSync(vercelConfigPath)) {
+  problems.push("缺少 site/vercel.json（运行 pnpm --dir site headers 生成）");
+} else {
+  let config = null;
+  try {
+    config = JSON.parse(readFileSync(vercelConfigPath, "utf8"));
+  } catch {
+    problems.push("site/vercel.json 不是合法 JSON");
   }
-  if (!/script-src 'self' 'sha256-[^']+'/.test(headers)) {
-    problems.push("dist/_headers 的 CSP 没有包含内联脚本哈希");
+  if (config) {
+    if (config.trailingSlash !== true) {
+      problems.push("site/vercel.json 必须设置 trailingSlash: true");
+    }
+    const headers = Array.isArray(config.headers) ? config.headers : [];
+    const globalRule = headers.find((rule) => rule.source === "/(.*)");
+    const globalHeaders = Array.isArray(globalRule?.headers) ? globalRule.headers : [];
+    const csp = globalHeaders.find((header) => header.key === "Content-Security-Policy")?.value;
+    if (typeof csp !== "string") {
+      problems.push("site/vercel.json 的全局规则缺少 Content-Security-Policy");
+    } else {
+      const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] ?? "";
+      if (!scriptSrc.includes("'self'") || !scriptSrc.includes("'sha256-")) {
+        problems.push("site/vercel.json 的 CSP script-src 缺少 'self' 或内联脚本哈希");
+      }
+      if (scriptSrc.includes("'unsafe-inline'")) {
+        problems.push("site/vercel.json 的 CSP script-src 不应包含 'unsafe-inline'");
+      }
+    }
+    for (const requiredKey of [
+      "X-Content-Type-Options",
+      "Referrer-Policy",
+      "X-Frame-Options",
+      "Permissions-Policy",
+    ]) {
+      if (!globalHeaders.some((header) => header.key === requiredKey)) {
+        problems.push(`site/vercel.json 缺少安全头 ${requiredKey}`);
+      }
+    }
+    const cacheRule = headers.find((rule) => rule.source === "/_astro/(.*)");
+    const cacheHeader = cacheRule?.headers?.find((header) => header.key === "Cache-Control")?.value;
+    if (typeof cacheHeader !== "string" || !cacheHeader.includes("immutable")) {
+      problems.push("site/vercel.json 缺少 /_astro/(.*) 的 immutable 缓存头");
+    }
   }
 }
 

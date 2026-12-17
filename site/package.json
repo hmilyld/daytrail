@@ -10,12 +10,11 @@
     "dev": "astro dev",
     "preview": "astro preview",
     "sync": "node scripts/sync-content.mjs",
-    "finalize": "node scripts/finalize-headers.mjs",
-    "make:cards": "node scripts/make-cards.mjs",
-    "build": "node scripts/sync-content.mjs --check && astro build && node scripts/finalize-headers.mjs && node scripts/check-dist.mjs",
+    "build": "node scripts/sync-content.mjs --check && astro build && node scripts/sync-headers.mjs --check && node scripts/check-dist.mjs",
     "check": "astro check",
     "test": "node --test tests/*.test.mjs",
-    "verify": "node scripts/sync-content.mjs --check && node --test tests/*.test.mjs && astro check && astro build && node scripts/finalize-headers.mjs && node scripts/check-dist.mjs"
+    "headers": "node scripts/sync-headers.mjs",
+    "verify": "node scripts/sync-content.mjs --check && node --test tests/*.test.mjs && astro check && astro build && node scripts/sync-headers.mjs --check && node scripts/check-dist.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.8",
