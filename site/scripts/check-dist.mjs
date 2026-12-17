@@ -104,6 +104,12 @@ for (const expectation of pageExpectations) {
   if (!/hreflang="zh-CN"/.test(html) || !/hreflang="en"/.test(html)) {
     problems.push(`${expectation.file} 缺少双语 hreflang 链接`);
   }
+  if (
+    !html.includes('src="https://stat.hmilyld.com/script.js"') ||
+    !html.includes('data-website-id="e7bb59da-aaa0-4bd6-b0e6-7b464fbdc5c3"')
+  ) {
+    problems.push(`${expectation.file} 缺少自托管访问统计脚本`);
+  }
 }
 
 const vercelConfigPath = path.join(siteDir, "vercel.json");
@@ -130,6 +136,12 @@ if (!existsSync(vercelConfigPath)) {
       const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] ?? "";
       if (!scriptSrc.includes("'self'") || !scriptSrc.includes("'sha256-")) {
         problems.push("site/vercel.json 的 CSP script-src 缺少 'self' 或内联脚本哈希");
+      }
+      if (!scriptSrc.includes("https://stat.hmilyld.com")) {
+        problems.push("site/vercel.json 的 CSP script-src 未放行 https://stat.hmilyld.com");
+      }
+      if (!/connect-src [^;]*https:\/\/stat\.hmilyld\.com/.test(csp)) {
+        problems.push("site/vercel.json 的 CSP connect-src 未放行 https://stat.hmilyld.com");
       }
       if (scriptSrc.includes("'unsafe-inline'")) {
         problems.push("site/vercel.json 的 CSP script-src 不应包含 'unsafe-inline'");

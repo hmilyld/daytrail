@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Hero from "../components/Hero.astro";
+import ScreensSection from "../components/ScreensSection.astro";
 import PrivacySection from "../components/PrivacySection.astro";
 import TempoSection from "../components/TempoSection.astro";
 import ReviewSection from "../components/ReviewSection.astro";
@@ -40,6 +41,7 @@ const jsonLd = JSON.stringify({
   <script is:inline slot="head" type="application/ld+json" set:html={jsonLd}
   ></script>
   <Hero locale={locale} />
+  <ScreensSection locale={locale} />
   <PrivacySection locale={locale} />
   <TempoSection locale={locale} />
   <ReviewSection locale={locale} />

@@ -46,7 +46,7 @@ export function scriptHashesFromHtml(html) {
 }
 
 export function buildVercelConfig(hashes) {
-  const scriptSrc = ["'self'", ...hashes.map((hash) => `'${hash}'`)].join(" ");
+  const scriptSrc = ["'self'", "https://stat.hmilyld.com", ...hashes.map((hash) => `'${hash}'`)].join(" ");
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -56,7 +56,7 @@ export function buildVercelConfig(hashes) {
     "style-src 'self' 'unsafe-inline'",
     `script-src ${scriptSrc}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    "connect-src 'self' https://stat.hmilyld.com",
   ].join("; ");
 
   return {

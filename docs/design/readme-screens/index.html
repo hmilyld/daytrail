@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行迹 README 截图重绘稿</title>
+<link rel="stylesheet" href="./screens.css">
+</head>
+<body>
+
+<!-- 共用的自绘图标与示意底图 -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="ic-today" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></symbol>
+  <symbol id="ic-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="ic-overview" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="8.5" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.8"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.8"/><rect x="3.5" y="15" width="7" height="5.5" rx="1.8"/></symbol>
+  <symbol id="ic-me" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2"/></symbol>
+  <symbol id="ic-left" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="ic-full" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></symbol>
+  <symbol id="ic-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.2 3 7.4 7 9 4-1.6 7-4.8 7-9V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></symbol>
+  <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2.5h-15L6 16Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="ic-battery" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="9" rx="2.5"/><path d="M21 11v3M7 11v3M10.5 11v3"/></symbol>
+  <symbol id="ic-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17V3.5Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ic-save" viewBox="0 0 24 24"><rect x="6" y="7" width="12" height="12" rx="2.5"/><path d="M9.5 7V4.5h5V7M9 12h6M9 15.5h4"/></symbol>
+  <symbol id="ic-push" viewBox="0 0 24 24"><path d="M4 11.5 20 4l-4.5 16-4-6-7.5-2.5Z"/></symbol>
+  <symbol id="ic-data" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+  <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 24 24"><path d="m3.5 11 8.5-7 8.5 7"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5.5h4v5.5"/></symbol>
+  <symbol id="ic-work" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="11.5" rx="2.4"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/></symbol>
+  <symbol id="ic-gym" viewBox="0 0 24 24"><path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/><rect x="2.5" y="8" width="2.5" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="19" y="8" width="2.5" height="8" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ic-shop" viewBox="0 0 24 24"><path d="M5 8h14l1.2 12H3.8L5 8Z"/><path d="M8.5 9V7a3.5 3.5 0 0 1 7 0v2"/></symbol>
+  <symbol id="ic-client" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8.5 5.6v12.8L19 12 8.5 5.6Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ic-park" viewBox="0 0 24 24"><path d="M12 3.5 6.5 11h3l-3.5 5h5v4.5h2V16h5l-3.5-5h3L12 3.5Z"/></symbol>
+
+  <!-- 示意底图：浅绿街区 + 河道 + 路网；不是高德瓦片 -->
+  <symbol id="map-base" viewBox="0 0 358 194">
+    <rect width="358" height="194" fill="#E8EFE2"/>
+    <path d="M0 0h358v42c-52 10-84 4-128 14s-76 6-118-4S38 38 0 46Z" fill="#D7E5CE"/>
+    <path d="M0 152c62-18 108-8 152 12s112 22 206 4v26H0Z" fill="#D7E5CE"/>
+    <path d="M-8 30c64 14 118-6 186 4s116 6 190 16" fill="none" stroke="#BFD6D1" stroke-width="18" opacity=".9"/>
+    <g fill="none" stroke="#F6F0E4" stroke-width="13" stroke-linecap="round">
+      <path d="M-8 100c58-4 92 8 138 30s116 16 236-16"/>
+      <path d="M122-8c-2 54 14 82 46 112s48 50 36 94"/>
+      <path d="M276-8c-8 44-4 92 14 130s24 48 26 72"/>
+    </g>
+    <g fill="none" stroke="#FFFDF8" stroke-width="8.5" stroke-linecap="round">
+      <path d="M-8 100c58-4 92 8 138 30s116 16 236-16"/>
+      <path d="M122-8c-2 54 14 82 46 112s48 50 36 94"/>
+      <path d="M276-8c-8 44-4 92 14 130s24 48 26 72"/>
+    </g>
+    <g fill="none" stroke="#F2EBDD" stroke-width="3" opacity=".9">
+      <path d="M40 42c16 32 24 72 20 128"/><path d="M178 154c24-26 62-38 100-30"/><path d="M196 34c22 10 52 10 74-2"/>
+    </g>
+    <g class="map-label"><text x="176" y="88">文一路</text><text x="214" y="164">湖滨公园</text></g>
+  </symbol>
+  <symbol id="map-route-today" viewBox="0 0 358 194">
+    <path d="M54 148C74 132 90 136 108 118S134 88 160 98s28 38 58 26 42-38 64-50" fill="none" stroke="#264E40" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="54" cy="148" r="5" fill="#FFFDF8" stroke="#264E40" stroke-width="2.6"/>
+    <circle cx="282" cy="74" r="11" fill="none" stroke="#B4482B" stroke-width="1.6" opacity=".42"/>
+    <circle cx="282" cy="74" r="6.2" fill="#B4482B" stroke="#FFFDF8" stroke-width="2.6"/>
+  </symbol>
+</svg>
+
+<div class="wrap">
+  <div class="gallery-head">
+    <h1>行迹 README 截图 · 重绘稿</h1>
+    <p>按 0.18.0 苔石主题重绘的界面示意，不是真机截图；地图为虚构的示意底图，数据为虚构演示值。生成方式见同目录 <code>render.mjs</code>。</p>
+  </div>
+  <div class="gallery">
+
+    <!-- 01 引导页 -->
+    <div class="item" data-shot="onboarding">
+      <div class="screen onboarding no-dock">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="ob-brand">
+          <svg viewBox="0 0 32 32" width="42" height="42" aria-hidden="true"><ellipse cx="16" cy="23.6" rx="11" ry="5.2" fill="#264E40"/><ellipse cx="15" cy="16.1" rx="7.4" ry="4.2" fill="#B4482B"/><ellipse cx="16.5" cy="9.9" rx="4.2" ry="2.7" fill="#8C5E1B"/></svg>
+          <div><div class="name">行迹<small>DayTrail</small></div><div class="tag">把路记下来，只记给自己。</div></div>
+        </div>
+        <h1>开始之前</h1>
+        <p class="ob-sub">行迹需要在后台持续记录位置。下面四项缺一不可，请逐项授权。</p>
+        <div class="card perm-list">
+          <div class="perm">
+            <span class="perm-ico"><svg class="ic"><use href="#ic-locate"/></svg></span>
+            <div class="perm-main"><b>位置权限</b><p>需要「精确位置」才能记录轨迹。选择「使用应用时允许」并勾选「精确」。</p></div>
+            <span class="perm-action done"><svg class="ic"><use href="#ic-check"/></svg>已授权</span>
+          </div>
+          <div class="perm">
+            <span class="perm-ico"><svg class="ic"><use href="#ic-pin"/></svg></span>
+            <div class="perm-main"><b>始终允许位置</b><p>在系统设置里把位置权限改为「始终允许」，否则息屏后无法继续记录。</p></div>
+            <span class="perm-action">去设置</span>
+          </div>
+          <div class="perm">
+            <span class="perm-ico"><svg class="ic"><use href="#ic-bell"/></svg></span>
+            <div class="perm-main"><b>通知权限</b><p>记录时会在通知栏常驻一条状态，方便随时暂停或结束。</p></div>
+            <span class="perm-action done"><svg class="ic"><use href="#ic-check"/></svg>已授权</span>
+          </div>
+          <div class="perm">
+            <span class="perm-ico"><svg class="ic"><use href="#ic-battery"/></svg></span>
+            <div class="perm-main"><b>电池优化白名单</b><p>加入白名单后，系统不会在后台杀掉记录服务。</p></div>
+            <span class="perm-action">去设置</span>
+          </div>
+        </div>
+        <div class="card consent">
+          <b>行踪轨迹与隐私</b>
+          <p>本应用会记录你的行踪轨迹，它属于敏感个人信息，只有在你同意后才开始记录。数据默认只保存在本机。</p>
+          <span class="link">查看完整隐私政策</span>
+          <div class="check"><span class="box"><svg class="ic"><use href="#ic-check"/></svg></span><span>我已知晓并同意记录我的行踪轨迹（敏感个人信息）</span></div>
+        </div>
+        <div class="ob-foot">
+          <span class="pill-btn primary block">开始使用</span>
+          <span class="text-btn">稍后再说</span>
+        </div>
+      </div>
+      <div class="cap">引导页 <small>01-onboarding.png</small></div>
+    </div>
+
+    <!-- 02 今日 -->
+    <div class="item" data-shot="today">
+      <div class="screen today">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="page-head">
+          <div><h2>今日</h2><div class="sub">12月17日 星期四</div></div>
+          <span class="chip clay"><i></i>记录中</span>
+        </div>
+        <div class="card">
+          <div class="map">
+            <svg class="map-art" viewBox="0 0 358 194" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#map-base"/><use href="#map-route-today"/></svg>
+            <span class="chip glass map-tag">省电档</span>
+            <div class="map-btns">
+              <span class="round"><svg class="ic"><use href="#ic-full"/></svg></span>
+              <span class="round"><svg class="ic"><use href="#ic-locate"/></svg></span>
+            </div>
+          </div>
+          <div class="metrics">
+            <div><b>12.4<small>km</small></b><span>里程</span></div>
+            <div><b>1h 26m</b><span>时长</span></div>
+            <div><b>3</b><span>停留</span></div>
+          </div>
+        </div>
+        <div class="sec-title"><b>今日行程</b><small>107 个采样点</small></div>
+        <div class="card trips">
+          <div class="row"><span class="tick start"><i></i></span><div class="row-main"><b>开始记录</b><span>当天的起点</span></div><span class="row-val"></span></div>
+          <div class="row"><span class="tick"><i></i></span><div class="row-main"><b>家</b><span>停留 42 分钟</span></div><span class="row-val">07:42</span></div>
+          <div class="row"><span class="tick"><i></i></span><div class="row-main"><b>公司</b><span>停留 5 小时 24 分钟</span></div><span class="row-val">08:26</span></div>
+          <div class="row"><span class="tick"><i></i></span><div class="row-main"><b>客户现场</b><span>停留 1 小时 20 分钟</span></div><span class="row-val">14:20</span></div>
+        </div>
+        <div class="float-actions"><span class="pill-btn primary">暂停</span><span class="pill-btn outline">结束</span></div>
+        <div class="dock">
+          <span class="tab on"><svg class="ic"><use href="#ic-today"/></svg>今日</span>
+          <span class="tab"><svg class="ic"><use href="#ic-history"/></svg>历史</span>
+          <span class="tab"><svg class="ic"><use href="#ic-overview"/></svg>总览</span>
+          <span class="tab"><svg class="ic"><use href="#ic-me"/></svg>我的</span>
+        </div>
+      </div>
+      <div class="cap">今日 <small>02-today.png</small></div>
+    </div>
+
+    <!-- 03 历史 -->
+    <div class="item" data-shot="history">
+      <div class="screen history">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="page-head compact">
+          <h2>历史</h2>
+          <span class="month-ctrl"><span class="round plain"><svg class="ic"><use href="#ic-left"/></svg></span><b>2026 年 12 月</b><span class="round plain"><svg class="ic"><use href="#ic-right"/></svg></span></span>
+        </div>
+        <div class="hist-sum"><span>本月合计 <b>128.6</b> km</span><span><b>16</b> 天有轨迹</span></div>
+        <div class="card heat-card">
+          <div class="week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div class="cells" id="heatCells"></div>
+          <div class="heat-legend"><span>颜色越深，当天里程越多</span><span class="legend-dots"><span>少</span><i style="background:rgba(251,246,236,.6);border:1px solid var(--hair)"></i><i style="background:#E7F0E8"></i><i style="background:#C8DDCE"></i><i style="background:#8AB09B"></i><i style="background:#264E40"></i><span>多</span></span></div>
+        </div>
+        <div class="sec-title"><b>每天</b><span>本月</span></div>
+        <div class="card trips">
+          <div class="row"><span class="tick"><i></i></span><div class="row-main"><b>12月17日 周四</b><span>12.4 km · 3 处停留 · 107 个采样点</span></div><svg class="ic chev"><use href="#ic-right"/></svg></div>
+          <div class="row"><span class="tick"><i></i></span><div class="row-main"><b>12月16日 周三</b><span>8.2 km · 2 处停留 · 86 个采样点</span></div><svg class="ic chev"><use href="#ic-right"/></svg></div>
+          <div class="row"><span class="tick"><i></i></span><div class="row-main"><b>12月15日 周二</b><span>无轨迹</span></div><svg class="ic chev"><use href="#ic-right"/></svg></div>
+        </div>
+        <div class="dock">
+          <span class="tab"><svg class="ic"><use href="#ic-today"/></svg>今日</span>
+          <span class="tab on"><svg class="ic"><use href="#ic-history"/></svg>历史</span>
+          <span class="tab"><svg class="ic"><use href="#ic-overview"/></svg>总览</span>
+          <span class="tab"><svg class="ic"><use href="#ic-me"/></svg>我的</span>
+        </div>
+      </div>
+      <div class="cap">历史 <small>03-history.png</small></div>
+    </div>
+
+    <!-- 04 总览 -->
+    <div class="item" data-shot="overview">
+      <div class="screen overview">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="page-head"><div><h2>总览</h2></div></div>
+        <div class="chips"><span class="chip outline">近 30 天</span><span class="chip solid">近 90 天</span><span class="chip outline">2026 年</span><span class="chip outline">全部</span></div>
+        <div class="card hero-num">
+          <div class="label">总里程</div>
+          <div class="big">486.2<small>km</small></div>
+          <div class="mini-stats">
+            <div><b>76 天</b><span>记录天数</span></div>
+            <div><b>6.4 km</b><span>日均</span></div>
+            <div><b>9 座</b><span>去过的城市</span></div>
+          </div>
+        </div>
+        <div class="card ring-card">
+          <div class="card-head"><b>年轮</b><span>每年一圈 · 一天一根</span></div>
+          <div class="ringwrap">
+            <svg id="ring" viewBox="0 0 178 178" aria-hidden="true"></svg>
+            <div class="ring-center"><small>2026</small><b>76 天</b><span>有记录</span></div>
+          </div>
+          <div class="ring-cap">由外向内：1 → 365</div>
+        </div>
+        <div class="card trend">
+          <div class="card-head"><b>里程趋势</b><span>按周 · 空档留白</span></div>
+          <div class="bars" id="trendBars"></div>
+          <div class="bars-x" id="trendLabels"></div>
+        </div>
+        <div class="card map-card">
+          <div class="card-head"><b>地图</b><span class="link">看全部轨迹</span></div>
+          <div class="map-thumb">
+            <svg viewBox="0 0 326 86" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="326" height="86" fill="#E8EFE2"/>
+              <path d="M0 0h326v26c-48 8-76 2-120 10s-80 4-124-4S36 22 0 28Z" fill="#D7E5CE"/>
+              <path d="M-8 22c58 8 108-4 168 2s104 4 172 10" fill="none" stroke="#BFD6D1" stroke-width="12" opacity=".9"/>
+              <g fill="none" stroke="#FFFDF8" stroke-width="4" stroke-linecap="round" opacity=".9"><path d="M-8 56c68-4 108 6 168-10s108-8 172 4"/><path d="M118-6c0 34 12 54 36 70s28 20 36 30"/></g>
+              <g fill="#264E40"><circle cx="116" cy="58" r="13" opacity=".2"/><circle cx="116" cy="58" r="7" opacity=".4"/><circle cx="150" cy="48" r="11" opacity=".2"/><circle cx="150" cy="48" r="5" opacity=".5"/><circle cx="198" cy="40" r="14" opacity=".22"/><circle cx="198" cy="40" r="7" opacity=".45"/><circle cx="238" cy="52" r="10" opacity=".2"/><circle cx="238" cy="52" r="5" opacity=".45"/><circle cx="86" cy="44" r="9" opacity=".18"/><circle cx="176" cy="64" r="8" opacity=".25"/></g>
+            </svg>
+          </div>
+        </div>
+        <div class="dock">
+          <span class="tab"><svg class="ic"><use href="#ic-today"/></svg>今日</span>
+          <span class="tab"><svg class="ic"><use href="#ic-history"/></svg>历史</span>
+          <span class="tab on"><svg class="ic"><use href="#ic-overview"/></svg>总览</span>
+          <span class="tab"><svg class="ic"><use href="#ic-me"/></svg>我的</span>
+        </div>
+      </div>
+      <div class="cap">总览 <small>04-overview.png</small></div>
+    </div>
+
+    <!-- 05 单日详情 -->
+    <div class="item" data-shot="day-detail">
+      <div class="screen daydetail no-dock">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="page-head compact" style="justify-content:flex-start;gap:11px">
+          <span class="round plain"><svg class="ic"><use href="#ic-left"/></svg></span>
+          <div style="flex:1"><h2 style="font-size:23px">12月17日 周四</h2><div class="sub">07:05 – 21:27</div></div>
+          <span class="chip moss">3 处停留</span>
+        </div>
+        <div class="card">
+          <div class="map">
+            <svg class="map-art" viewBox="0 0 358 194" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <use href="#map-base"/>
+              <path d="M40 148C62 134 82 138 104 120S134 88 160 98" fill="none" stroke="#264E40" stroke-width="4.6" stroke-linecap="round"/>
+              <path d="M200 166c26-14 44-32 64-46s38-22 54-44" fill="none" stroke="#264E40" stroke-width="4.6" stroke-linecap="round"/>
+              <circle cx="40" cy="148" r="5" fill="#FFFDF8" stroke="#264E40" stroke-width="2.6"/>
+              <circle cx="160" cy="98" r="6" fill="#264E40" stroke="#FFFDF8" stroke-width="2.4"/>
+              <circle cx="200" cy="166" r="5" fill="#B4482B" stroke="#FFFDF8" stroke-width="2.4"/>
+              <circle cx="318" cy="76" r="6" fill="#264E40" stroke="#FFFDF8" stroke-width="2.4"/>
+              <circle cx="330" cy="60" r="12" fill="none" stroke="#B4482B" stroke-width="1.6" opacity=".38"/>
+              <circle cx="330" cy="60" r="6" fill="#B4482B" stroke="#FFFDF8" stroke-width="2.4"/>
+              <path d="M214 146c18-10 34-24 52-36" fill="none" stroke="#8C5E1B" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9" opacity=".85"/>
+            </svg>
+            <div class="map-btns"><span class="round"><svg class="ic"><use href="#ic-full"/></svg></span></div>
+          </div>
+          <div class="hero-metrics">
+            <div><b>12.4 km</b><span>里程</span></div>
+            <div><b>1h 26m</b><span>移动</span></div>
+            <div><b>9h 44m</b><span>停留</span></div>
+            <div><b>107</b><span>采样点</span></div>
+          </div>
+        </div>
+        <div class="day-hint"><i></i><span>地图上的断线表示数据缺失，不是真的走过；停留点吸附成一个锚点，不画来回漂移的折线。</span></div>
+        <div class="sec-title"><b>当天行程</b><small>5 条 · 2 小时 15 分数据缺失</small></div>
+        <div class="card">
+          <div class="tl-row"><span class="tl-time">07:05</span><span class="tl-mark"></span><div class="tl-title"><b>开始记录</b><span>当天的起点</span></div><span class="tl-dur">/</span></div>
+          <div class="tl-row"><span class="tl-time">07:42</span><span class="tl-mark"></span><div class="tl-title"><b>家</b><span>停留</span></div><span class="tl-dur">42 分钟</span></div>
+          <div class="tl-row"><span class="tl-time">08:26</span><span class="tl-mark"></span><div class="tl-title"><b>公司</b><span>停留</span></div><span class="tl-dur">5 小时 24 分</span></div>
+          <div class="tl-row"><span class="tl-time">14:20</span><span class="tl-mark"></span><div class="tl-title"><b>客户现场</b><span>停留</span></div><span class="tl-dur">1 小时 20 分</span></div>
+          <div class="tl-row gap"><span class="tl-time">15:40</span><span class="tl-mark"></span><div class="tl-title"><b>数据缺失</b><span>这段时间没有任何可用定位</span></div><span class="tl-dur">2 小时 15 分</span></div>
+        </div>
+        <div class="day-actions">
+          <span class="pill-btn outline"><svg class="ic" style="width:15px;height:15px"><use href="#ic-play"/></svg>回放</span>
+          <span class="pill-btn outline">补全路线</span>
+          <span class="pill-btn outline">微调轨迹</span>
+        </div>
+      </div>
+      <div class="cap">单日详情 <small>05-day-detail.png</small></div>
+    </div>
+
+    <!-- 06 地点 -->
+    <div class="item" data-shot="places">
+      <div class="screen no-dock">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="page-head compact" style="justify-content:flex-start;gap:11px">
+          <span class="round plain"><svg class="ic"><use href="#ic-left"/></svg></span>
+          <h2 style="flex:1;font-size:24px">地点</h2>
+          <span class="pill-btn primary" style="height:38px;padding:0 14px;font-size:12.5px"><svg class="ic" style="width:14px;height:14px"><use href="#ic-plus"/></svg>新增地点</span>
+        </div>
+        <p class="places-note">停留超过 8 分钟会自动聚类成地点；可改名、合并，或把家、公司标成角色。</p>
+        <div class="places-list">
+          <div class="place-card">
+            <span class="place-ico"><svg class="ic"><use href="#ic-home"/></svg></span>
+            <div class="place-main"><div class="place-title"><b>家</b><span class="role">家</span></div><span>29 天去过 · 最近 12月17日</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+          <div class="place-card">
+            <span class="place-ico"><svg class="ic"><use href="#ic-work"/></svg></span>
+            <div class="place-main"><div class="place-title"><b>公司</b><span class="role work">公司</span></div><span>20 天去过 · 最近 12月17日</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+          <div class="place-card">
+            <span class="place-ico plain"><svg class="ic"><use href="#ic-gym"/></svg></span>
+            <div class="place-main"><div class="place-title"><b>健身房</b></div><span>5 天去过 · 最近 12月15日</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+          <div class="place-card">
+            <span class="place-ico plain"><svg class="ic"><use href="#ic-shop"/></svg></span>
+            <div class="place-main"><div class="place-title"><b>超市</b></div><span>4 天去过 · 最近 12月12日</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+          <div class="place-card">
+            <span class="place-ico plain"><svg class="ic"><use href="#ic-client"/></svg></span>
+            <div class="place-main"><div class="place-title"><b>客户现场</b></div><span>2 天去过 · 最近 12月8日</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+        </div>
+        <div class="places-foot">
+          <span class="pill-btn outline">补全名称与归属</span>
+          <span class="pill-btn outline">导出 GPX</span>
+        </div>
+      </div>
+      <div class="cap">地点 <small>06-places.png</small></div>
+    </div>
+
+    <!-- 07 我的（设置） -->
+    <div class="item" data-shot="settings">
+      <div class="screen settings">
+        <div class="status"><span>7:52</span><span class="right"><span class="sig"><i></i><i></i><i></i></span><span>5G</span><span class="bar"></span></span></div>
+        <div class="page-head"><div><h2>我的</h2></div></div>
+        <div class="group-label">概览</div>
+        <div class="card grp">
+          <div class="set-row">
+            <span class="set-ico"><svg class="ic"><use href="#ic-shield"/></svg></span>
+            <div class="set-main"><b>权限</b><span>定位、通知、后台定位均已授权</span></div>
+            <span class="badge">已授权</span>
+          </div>
+          <div class="set-row">
+            <span class="set-ico plain"><svg class="ic"><use href="#ic-pin"/></svg></span>
+            <div class="set-main"><b>地点</b><span>所有地点和常去的家或公司</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+        </div>
+        <div class="group-label">偏好</div>
+        <div class="card grp">
+          <div class="set-row">
+            <span class="set-ico plain"><svg class="ic"><use href="#ic-theme"/></svg></span>
+            <div class="set-main"><b>主题</b><span>苔石 · 跟随系统</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+          <div class="set-row">
+            <span class="set-ico plain"><svg class="ic"><use href="#ic-save"/></svg></span>
+            <div class="set-main"><b>记录与省电</b><span>省电档 · 自动休眠开启</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+          <div class="set-row">
+            <span class="set-ico plain"><svg class="ic"><use href="#ic-push"/></svg></span>
+            <div class="set-main"><b>消息推送</b><span>未配置接收方</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+        </div>
+        <div class="group-label">数据</div>
+        <div class="card grp">
+          <div class="set-row">
+            <span class="set-ico plain"><svg class="ic"><use href="#ic-data"/></svg></span>
+            <div class="set-main"><b>数据与隐私</b><span>导出、备份恢复、存储占用、诊断日志与隐私同意</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+        </div>
+        <div class="group-label">关于</div>
+        <div class="card grp">
+          <div class="set-row">
+            <span class="set-ico plain"><svg class="ic"><use href="#ic-info"/></svg></span>
+            <div class="set-main"><b>关于与更新</b><span>版本 0.18.0 · 更新说明、仓库与检查更新</span></div>
+            <svg class="ic chev"><use href="#ic-right"/></svg>
+          </div>
+        </div>
+        <div class="dock">
+          <span class="tab"><svg class="ic"><use href="#ic-today"/></svg>今日</span>
+          <span class="tab"><svg class="ic"><use href="#ic-history"/></svg>历史</span>
+          <span class="tab"><svg class="ic"><use href="#ic-overview"/></svg>总览</span>
+          <span class="tab on"><svg class="ic"><use href="#ic-me"/></svg>我的</span>
+        </div>
+      </div>
+      <div class="cap">我的（设置） <small>07-settings.png</small></div>
+    </div>
+
+    <!-- 08 隐私与合规弹窗 -->
+    <div class="item" data-shot="privacy">
+      <div class="screen privacy">
+        <div class="bg-under" aria-hidden="true">
+          <div class="status" style="visibility:hidden"><span>7:52</span></div>
+          <div class="page-head"><div><h2>我的</h2></div></div>
+          <div class="under-card">
+            <div class="under-row"><span class="set-ico"><svg class="ic"><use href="#ic-shield"/></svg></span><span class="bar" style="max-width:120px"></span></div>
+            <div class="under-row"><span class="set-ico online"><svg class="ic"><use href="#ic-pin"/></svg></span><span class="bar" style="max-width:160px"></span></div>
+          </div>
+          <div class="under-card">
+            <div class="under-row"><span class="set-ico online"><svg class="ic"><use href="#ic-theme"/></svg></span><span class="bar" style="max-width:100px"></span></div>
+            <div class="under-row"><span class="set-ico online"><svg class="ic"><use href="#ic-save"/></svg></span><span class="bar" style="max-width:140px"></span></div>
+            <div class="under-row"><span class="set-ico online"><svg class="ic"><use href="#ic-push"/></svg></span><span class="bar" style="max-width:110px"></span></div>
+          </div>
+          <div class="dock">
+            <span class="tab"><svg class="ic"><use href="#ic-today"/></svg>今日</span>
+            <span class="tab"><svg class="ic"><use href="#ic-history"/></svg>历史</span>
+            <span class="tab"><svg class="ic"><use href="#ic-overview"/></svg>总览</span>
+            <span class="tab on"><svg class="ic"><use href="#ic-me"/></svg>我的</span>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="privacy-dialog">
+          <h3>隐私政策摘要</h3>
+          <div class="policy-body">
+            <p><b>1. 记录什么：</b>定位坐标、时间与精度，由这些推算里程和停留。行踪轨迹属于敏感个人信息。</p>
+            <p><b>2. 存在哪：</b>全部保存在本机的应用私有目录，不上传服务器，也不进入云备份与设备迁移。</p>
+            <p><b>3. 何时联网：</b>只有你主动点「补全路线」，或新建地点、点「补全名称」时，才会把相关坐标发给高德 Web 服务；消息推送默认不开启，配置与密钥不进备份。</p>
+            <p><b>4. 地图 SDK：</b>高德地图 SDK 会自行采集设备标识、网络状态与粗略位置，用于加载地图。</p>
+            <p><b>5. 诊断日志：</b>只记录状态变化（例如「进入休眠」），不含坐标；只有你手动导出时才离开本机。</p>
+            <p><b>6. 检查更新：</b>会向 GitHub 发起请求，携带 IP 地址与当前版本号。</p>
+            <p><b>7. 不采集：</b>剪贴板、通讯录、短信、相册、IMEI、账号信息。</p>
+            <p><b>8. 撤回：</b>随时可在「我的 → 数据与隐私 → 隐私与合规」撤回同意，撤回后立即停止记录。</p>
+            <p>完整版本见项目仓库 docs/privacy-policy.md。</p>
+          </div>
+          <div class="dialog-actions">
+            <span class="text-btn danger">撤回同意并停止记录</span>
+            <span class="text-btn">关闭</span>
+          </div>
+        </div>
+      </div>
+      <div class="cap">隐私与合规 <small>08-privacy.png</small></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const shot = params.get("shot");
+  if (shot) {
+    document.body.classList.add("shot");
+    const active = document.querySelector(`.item[data-shot="${shot}"]`);
+    if (active) active.classList.add("active");
+  }
+
+  /* 历史热力月历：2026 年 12 月，1 日是周二（周一开头，前面补 11 月 30 日） */
+  const heat = document.getElementById("heatCells");
+  if (heat) {
+    const km = [8.6, 3.2, 12.4, 0, 6.1, 4.8, 7.3, 14.2, 0, 2.4, 8.9, 11.6, 5.1, 9.8, 0, 13.5, 12.4, 4.6, 6.3, 0, 3.1, 10.2, 7.8, 5.4, 8.1, 0, 2.9, 6.7, 9.4, 4.1, 7.2];
+    const level = (v) => (v === 0 ? 0 : v < 4.5 ? 1 : v < 8 ? 2 : v < 11 ? 3 : 4);
+    const cells = ['<span class="cell out"><span class="d">30</span></span>'];
+    for (let i = 0; i < km.length; i++) {
+      const day = i + 1, v = km[i], lv = level(v);
+      cells.push(`<span class="cell${lv ? " l" + lv : ""}${day === 17 ? " today" : ""}"><span class="d">${day}</span>${v ? `<span class="k">${v.toFixed(1)}</span>` : ""}</span>`);
+    }
+    for (let d = 1; d <= 3; d++) cells.push(`<span class="cell out"><span class="d">${d}</span></span>`);
+    heat.innerHTML = cells.join("");
+  }
+
+  /* 年轮：一年一圈，365 根日柱（确定性示意） */
+  const ring = document.getElementById("ring");
+  if (ring) {
+    const NS = "http://www.w3.org/2000/svg";
+    const cx = 89, cy = 89, r0 = 42;
+    [42, 52, 62, 71].forEach((r) => {
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", r);
+      c.setAttribute("fill", "none"); c.setAttribute("stroke", "rgba(30,42,36,.11)"); c.setAttribute("stroke-width", "0.9");
+      ring.appendChild(c);
+    });
+    for (let day = 0; day < 365; day++) {
+      // 近 90 天 + 之前零散记录：近似 76 天有记录
+      const inRecent = day >= 275;
+      const active = inRecent ? (day * 37) % 10 > 2 : day % 6 === 0;
+      const ang = ((-90 + day / 365 * 360) * Math.PI) / 180;
+      const seed = (day * 0.73) % 1;
+      const len = active ? 3.5 + 20 * Math.sqrt(0.25 + seed * 0.6) : 1.2;
+      const line = document.createElementNS(NS, "line");
+      line.setAttribute("x1", (cx + Math.cos(ang) * r0).toFixed(2));
+      line.setAttribute("y1", (cy + Math.sin(ang) * r0).toFixed(2));
+      line.setAttribute("x2", (cx + Math.cos(ang) * (r0 + len)).toFixed(2));
+      line.setAttribute("y2", (cy + Math.sin(ang) * (r0 + len)).toFixed(2));
+      line.setAttribute("stroke", "#264E40");
+      line.setAttribute("stroke-width", "1.4");
+      line.setAttribute("stroke-linecap", "round");
+      line.setAttribute("opacity", active ? (0.34 + seed * 0.5).toFixed(2) : "0.13");
+      ring.appendChild(line);
+    }
+    // 今天：用赤陶标记当天位置（约第 351 天）
+    const todayAng = ((-90 + 351 / 365 * 360) * Math.PI) / 180;
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", (cx + Math.cos(todayAng) * (r0 + 25)).toFixed(2));
+    dot.setAttribute("cy", (cy + Math.sin(todayAng) * (r0 + 25)).toFixed(2));
+    dot.setAttribute("r", "2.4"); dot.setAttribute("fill", "#B4482B");
+    ring.appendChild(dot);
+  }
+
+  /* 里程趋势：12 周柱状，含一周空档 */
+  const bars = document.getElementById("trendBars");
+  const labels = document.getElementById("trendLabels");
+  if (bars && labels) {
+    const weeks = [32, 48, 40, 58, 0, 28, 44, 66, 54, 62, 76, 58];
+    bars.innerHTML = weeks.map((v) => `<span class="b${v ? "" : " none"}"><i style="height:${v ? Math.round(v * 0.72) : 3}px"></i></span>`).join("");
+    labels.innerHTML = weeks.map((_, i) => `<span>${i % 2 === 0 ? "W" + (i + 1) : ""}</span>`).join("");
+  }
+})();
+</script>
+</body>
+</html>
