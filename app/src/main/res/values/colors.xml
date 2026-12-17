@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 浅色主题下的窗口底色，深色值在 values-night 覆盖 -->
-    <color name="window_background">#F5F7FA</color>
+    <!-- 启动窗口底：燕麦纸，与默认主题页面底一致 -->
+    <color name="window_background">#F3EADC</color>
 </resources>

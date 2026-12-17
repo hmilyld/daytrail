@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#2F6BFF</color>
+    <!-- 路石图标的燕麦纸底色；导向前也读这里，所以须与 icon 背景一致 -->
+    <color name="ic_launcher_background">#F2E5D2</color>
 </resources>
