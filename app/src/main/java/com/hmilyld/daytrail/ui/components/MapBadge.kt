@@ -7,7 +7,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 压在地图上的小徽标：一段范围的里程与天数、或「4 处地点 · 3 个区县」。
@@ -23,8 +26,9 @@ fun MapBadge(
 ) {
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.88f),
+        border = glassRimBorder(),
+        modifier = modifier.softShadow(CircleShape, elevation = 3.dp),
     ) {
         Text(
             text = text,

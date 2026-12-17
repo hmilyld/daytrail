@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -55,8 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -68,6 +65,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
+import com.hmilyld.daytrail.ui.theme.navigationBarContainerColor
+import com.hmilyld.daytrail.ui.theme.navigationIndicatorRim
+import com.hmilyld.daytrail.ui.theme.navigationPlatter
+import com.hmilyld.daytrail.ui.theme.navigationPlatterColor
+import com.hmilyld.daytrail.ui.theme.softShadow
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassOptics
@@ -164,7 +166,10 @@ internal fun GlassBottomBar(
                         ).copy(alpha = 0.52f),
                     )
                 } else {
-                    tint(scheme.primary.copy(alpha = 0.05f))
+                    // 浅色叠一点苔墨暖色，让玻璃像覆在燕麦纸上的霜面，而不是冷灰玻璃。
+                    tint(
+                        lerp(scheme.surfaceContainerLow, scheme.primary, 0.08f).copy(alpha = 0.62f),
+                    )
                 }
                 optics(
                     GlassOptics.regular.copy(
@@ -204,11 +209,8 @@ internal fun GlassBottomBar(
                 .padding(horizontal = GlassBottomBarSideMargin)
                 .padding(bottom = GlassBottomBarBottomMargin)
                 .height(GlassBottomBarHeight)
-                .shadow(
-                    elevation = if (dark) 10.dp else 12.dp,
-                    shape = CircleShape,
-                    clip = false,
-                ).hazeGlass(
+                .softShadow(CircleShape, elevation = if (dark) 10.dp else 8.dp)
+                .hazeGlass(
                     input = HazeInput.Backdrop(hazeState),
                     style = glassStyle,
                 ).padding(GlassBottomBarInnerPadding),
@@ -248,9 +250,7 @@ internal fun GlassBottomBar(
                     label = "glassNavIndicator",
                 )
             // 选中托盘用相对不透明的主题色混合（类似 FlClash 的 platter），
-            // 比纯半透明 wash 更清晰，又不铺高饱和实色块。
-            val selectedContainer = selectedNavigationPlatter()
-
+            // 与标准底栏共用 navigationPlatter 的底色与光边。
             Box(
                 modifier =
                     Modifier
@@ -262,8 +262,7 @@ internal fun GlassBottomBar(
                         .graphicsLayer {
                             scaleX = indicatorScale
                             scaleY = indicatorScale
-                        }.clip(MaterialTheme.shapes.extraLarge)
-                        .background(selectedContainer),
+                        }.navigationPlatter(MaterialTheme.shapes.extraLarge),
             )
 
             Row(
@@ -348,21 +347,6 @@ internal fun GlassBottomBar(
 }
 
 /**
- * 导航选中托盘：surfaceContainerLow 混入主题色，浅色 16% / 深色 24%，保持近不透明。
- * 玻璃浮层与标准底栏 / 导航栏共用同一套选中语义（见 AGENTS.md 6.7、6.10）。
- */
-@Composable
-private fun selectedNavigationPlatter(): Color {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
-    return lerp(
-        scheme.surfaceContainerLow,
-        scheme.primary,
-        if (dark) 0.24f else 0.16f,
-    ).copy(alpha = 0.94f)
-}
-
-/**
  * 标准底栏（导航样式选「标准」时的回退）：占一条高度的 Material 3 NavigationBar。
  * 关闭玻璃后内容不再穿过导航，Today 的控制胶囊会自动回到卡片内 28dp。
  */
@@ -377,11 +361,14 @@ internal fun DayTrailBottomBar(
         NavigationBarItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,
             selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = selectedNavigationPlatter(),
+            indicatorColor = navigationPlatterColor(),
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    NavigationBar {
+    NavigationBar(
+        containerColor = navigationBarContainerColor(),
+        tonalElevation = 0.dp,
+    ) {
         TopLevelDestination.entries.forEach { item ->
             val label = stringResource(item.labelRes)
             val selected = item == current
@@ -397,6 +384,12 @@ internal fun DayTrailBottomBar(
                     Icon(
                         imageVector = if (selected) item.filledIcon else item.icon,
                         contentDescription = null,
+                        modifier =
+                            if (selected) {
+                                Modifier.navigationIndicatorRim(width = 64.dp, height = 32.dp)
+                            } else {
+                                Modifier
+                            },
                     )
                 },
                 label = { Text(text = label) },
@@ -419,7 +412,7 @@ internal fun DayTrailRail(
         NavigationRailItemDefaults.colors(
             selectedIconColor = MaterialTheme.colorScheme.primary,
             selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = selectedNavigationPlatter(),
+            indicatorColor = navigationPlatterColor(),
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -439,6 +432,12 @@ internal fun DayTrailRail(
                     Icon(
                         imageVector = if (selected) item.filledIcon else item.icon,
                         contentDescription = null,
+                        modifier =
+                            if (selected) {
+                                Modifier.navigationIndicatorRim(width = 56.dp, height = 32.dp)
+                            } else {
+                                Modifier
+                            },
                     )
                 },
                 label = { Text(text = label) },

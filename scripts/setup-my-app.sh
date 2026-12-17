@@ -23,7 +23,7 @@ cd "$ROOT"
 
 DEFAULT_PACKAGE="com.hmilyld.daytrail"
 DEFAULT_NAME="行迹"
-DEFAULT_ICON_COLOR="#2F6BFF"
+DEFAULT_ICON_COLOR="#F2E5D2"
 STEP_TOTAL=7
 
 STRINGS_XML="$ROOT/app/src/main/res/values/strings.xml"
@@ -70,7 +70,7 @@ AI 或自动化（全程不提问）：
   --key-release <Key>    高德 Android 平台 SDK Key（正式版）
   --key-web <Key>        高德 Web 服务 Key（补全路线、地点名反查）
   --key-debug <Key>      高德 Android 平台 SDK Key（调试版，--type debug 时用）
-  --icon-color <#RRGGBB> 图标底色，例如 #E4572E
+  --icon-color <#RRGGBB> 图标底色（浅纸色），例如 #E6EBDD
   --no-build             只做准备（改名、生成签名、出卡片），不编译
   --install              编译完成后安装到已连接的手机
   --use-china-mirrors    下载很慢或打不开时使用国内镜像（阿里云 Maven + 腾讯云 Gradle）
@@ -195,11 +195,29 @@ assert_package_name() {
     printf '%s' "$value"
 }
 
+icon_color_luminance() {
+    awk -v h="$1" 'BEGIN {
+        hex = toupper(h)
+        digits = "0123456789ABCDEF"
+        r = ((index(digits, substr(hex, 2, 1)) - 1) * 16 + (index(digits, substr(hex, 3, 1)) - 1)) / 255
+        g = ((index(digits, substr(hex, 4, 1)) - 1) * 16 + (index(digits, substr(hex, 5, 1)) - 1)) / 255
+        b = ((index(digits, substr(hex, 6, 1)) - 1) * 16 + (index(digits, substr(hex, 7, 1)) - 1)) / 255
+        if (r <= 0.04045) r = r / 12.92; else r = exp(2.4 * log((r + 0.055) / 1.055))
+        if (g <= 0.04045) g = g / 12.92; else g = exp(2.4 * log((g + 0.055) / 1.055))
+        if (b <= 0.04045) b = b / 12.92; else b = exp(2.4 * log((b + 0.055) / 1.055))
+        printf "%.6f", 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }'
+}
+
 assert_icon_color() {
-    local value
+    local value luminance
     value=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
     if ! printf '%s' "$value" | grep -Eq '^#[0-9A-F]{6}$'; then
-        die '颜色要写成 #RRGGBB 的形式，例如 #E4572E' 2
+        die '颜色要写成 #RRGGBB 的形式，例如 #E6EBDD' 2
+    fi
+    luminance=$(icon_color_luminance "$value")
+    if ! awk -v l="$luminance" 'BEGIN { exit (l >= 0.55) ? 0 : 1 }'; then
+        die '图标底色要选浅纸色（太深会吞掉深绿苔石）；推荐 #F2E5D2、#F7F0E6、#E6EBDD' 2
     fi
     printf '%s' "$value"
 }
@@ -758,14 +776,14 @@ elif [ "$NON_INTERACTIVE" -eq 1 ]; then
     FINAL_ICON_COLOR="$CURRENT_ICON_COLOR"
 else
     printf '\n'
-    info '图标底色可以换一个，只改一行，图形（白色路线 + 绿色起点）保持不变。'
-    info '常用配色：#2F6BFF 蓝、#16A34A 绿、#E4572E 橙、#7C3AED 紫、#111827 深灰。'
+    info '图标底色可以换一个，只改一行；三块路石、软陶阴影与高光都画在前景图层里，保持不变。'
+    info '推荐浅纸色：#F2E5D2 燕麦纸（默认）、#F7F0E6 暖白、#E6EBDD 鼠尾草纸；深底会吞掉苔石，会被拒绝。'
     while true; do
         ask_text '图标底色（直接回车 = 保持不变）' "$CURRENT_ICON_COLOR"
         if FINAL_ICON_COLOR=$(assert_icon_color "$ASK_RESULT" 2>/dev/null); then
             break
         fi
-        warn '颜色要写成 #RRGGBB 的形式，例如 #E4572E'
+        warn '颜色要写成 #RRGGBB 的浅纸色，例如 #E6EBDD（深底会吞掉苔石）'
     done
 fi
 

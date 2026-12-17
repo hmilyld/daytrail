@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -64,6 +63,7 @@ import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.Metric
 import com.hmilyld.daytrail.ui.components.MetricRow
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TrailingChevron
 import com.hmilyld.daytrail.ui.components.TripFormat
@@ -222,8 +222,8 @@ private fun TripBody(
  * 多日折线的配色：从主题主色按色相错开。
  *
  * 不借用 `secondary`（起点/记录中）和 `tertiary`（数据缺失）——这两色在地图上有
- * 明确语义，当成「第 N 天」会让人把绿色线读成正在记录、把琥珀线读成数据有问题。
- * 四个色相都落在蓝紫区间，深浅与主色一致。
+ * 明确语义，当成「第 N 天」会让人把赤陶线读成正在记录、把赭石线读成数据有问题。
+ * 四个色相从主色错开，深浅与主色一致。
  */
 @Composable
 private fun tripDayColors(): List<Color> {
@@ -315,10 +315,8 @@ private fun TripSummaryCard(summary: TripSummary) {
     val title = TripFormat.title(summary, untitled, stringResource(R.string.trip_route_separator))
     val range = TripFormat.dateRange(summary, stringResource(R.string.trip_date_separator))
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
+    PaperCard(
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(TrailSpacing.lg)) {

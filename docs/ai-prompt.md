@@ -67,7 +67,7 @@
 
 1. `gradle.properties` → `app.applicationId`、`app.updateRepo`
 2. `app/src/main/res/values/strings.xml` → 应用显示名（`app_name` 与两处正文品牌词）
-3. `app/src/main/res/values/ic_launcher_background.xml` → 图标底色
+3. `app/src/main/res/values/ic_launcher_background.xml` → 图标底色（只选浅纸色）
 4. `app/keystore/release.jks` 与 `keystore.properties`（仅当两者都不存在时生成）
 5. `local.properties` → 只增改 `AMAP_KEY_RELEASE` / `AMAP_KEY_WEB` / `AMAP_KEY_DEBUG`
 6. `dist/` 下的产物（`amap-fill-card.txt`、`setup-result.json`、`setup-log.txt`）

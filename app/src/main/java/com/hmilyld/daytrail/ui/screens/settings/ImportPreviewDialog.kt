@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -23,6 +22,7 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.import.ConflictStrategy
 import com.hmilyld.daytrail.data.import.ImportFormat
 import com.hmilyld.daytrail.data.import.ImportPreview
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -41,7 +41,7 @@ fun ImportPreviewDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.import_dialog_title)) },
         text = {

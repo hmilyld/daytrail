@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +45,7 @@ import com.hmilyld.daytrail.domain.CityUnit
 import com.hmilyld.daytrail.domain.CityVisitDay
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.MapBadge
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.map.AmapView
 import com.hmilyld.daytrail.ui.components.map.CityPlacesOverlay
@@ -171,37 +171,41 @@ private fun CityDetailContent(
                 MetricsCard(state = state)
             }
             item(key = "map") {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(200.dp)
-                            .clip(MaterialTheme.shapes.medium),
+                PaperCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
                 ) {
-                    if (mapAvailable) {
-                        AmapView(
-                            modifier = Modifier.fillMaxSize(),
-                            onMapCreated = { map -> amap = map },
-                        )
-                        CityPlacesOverlay(
-                            amap = amap,
-                            places = state.places,
-                            fitKey = cityCode,
-                        )
-                        MapBadge(
-                            text =
-                                stringResource(
-                                    R.string.city_detail_places,
-                                    state.places.size,
-                                    state.units.size,
-                                ),
-                            modifier =
-                                Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(TrailSpacing.sm),
-                        )
-                    } else {
-                        MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(200.dp),
+                    ) {
+                        if (mapAvailable) {
+                            AmapView(
+                                modifier = Modifier.fillMaxSize(),
+                                onMapCreated = { map -> amap = map },
+                            )
+                            CityPlacesOverlay(
+                                amap = amap,
+                                places = state.places,
+                                fitKey = cityCode,
+                            )
+                            MapBadge(
+                                text =
+                                    stringResource(
+                                        R.string.city_detail_places,
+                                        state.places.size,
+                                        state.units.size,
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(TrailSpacing.sm),
+                            )
+                        } else {
+                            MapUnavailablePlaceholder(modifier = Modifier.fillMaxSize())
+                        }
                     }
                 }
             }

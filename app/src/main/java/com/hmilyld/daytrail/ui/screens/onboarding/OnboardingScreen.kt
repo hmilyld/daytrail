@@ -27,8 +27,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -54,6 +53,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hmilyld.daytrail.DayTrailApplication
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
+import com.hmilyld.daytrail.ui.components.PaperCard
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.launch
@@ -150,7 +152,7 @@ fun OnboardingScreen(
     )
 
     if (showPolicy) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showPolicy = false },
             title = { Text(text = stringResource(R.string.privacy_dialog_title)) },
             text = {
@@ -301,9 +303,10 @@ private fun OnboardingContent(
 
             Spacer(modifier = Modifier.height(TrailSpacing.xxl))
 
-            Button(
+            SoftPrimaryButton(
                 onClick = onFinish,
                 enabled = consentChecked,
+                fillWidth = true,
                 // heightIn 而不是 height：字体放大 200% 时固定高度会把文字裁掉
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
@@ -351,10 +354,14 @@ private fun PermissionItem(
     actionLabel: String?,
     onAction: () -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(vertical = TrailSpacing.tight),
+    val shape = MaterialTheme.shapes.medium
+    PaperCard(
+        shape = shape,
+        elevation = 3.dp,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = TrailSpacing.tight),
     ) {
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
@@ -364,9 +371,9 @@ private fun PermissionItem(
             Surface(
                 color =
                     if (granted) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
                         MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
                     },
                 shape = CircleShape,
                 modifier = Modifier.size(40.dp),
@@ -376,9 +383,9 @@ private fun PermissionItem(
                     contentDescription = null,
                     tint =
                         if (granted) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
                             MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     modifier = Modifier.padding(TrailSpacing.snug),
                 )
@@ -400,6 +407,11 @@ private fun PermissionItem(
                 if (!granted && actionLabel != null) {
                     FilledTonalButton(
                         onClick = onAction,
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                         modifier = Modifier.padding(top = TrailSpacing.xs),
                     ) {
                         Text(text = actionLabel)
@@ -410,7 +422,7 @@ private fun PermissionItem(
                 Icon(
                     imageVector = Icons.Outlined.Check,
                     contentDescription = stringResource(R.string.onboarding_granted),
-                    tint = MaterialTheme.colorScheme.secondary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -464,9 +476,10 @@ private fun PrivacyConsentBlock(
     onCheckedChange: (Boolean) -> Unit,
     onShowPolicy: () -> Unit,
 ) {
-    Surface(
+    PaperCard(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
         modifier = Modifier.fillMaxWidth().padding(bottom = TrailSpacing.lg),
     ) {
         Column(modifier = Modifier.padding(TrailSpacing.lg)) {

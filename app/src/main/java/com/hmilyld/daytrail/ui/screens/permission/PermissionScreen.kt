@@ -22,7 +22,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
+import com.hmilyld.daytrail.ui.components.PaperCard
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -211,9 +213,9 @@ private fun PermissionContent(
                         onAction = onOpenBatterySettings,
                     )
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    PaperCard(
                         shape = MaterialTheme.shapes.medium,
+                        elevation = 3.dp,
                         modifier = Modifier.fillMaxWidth().padding(top = TrailSpacing.lg),
                     ) {
                         Column(modifier = Modifier.padding(TrailSpacing.lg)) {
@@ -238,7 +240,7 @@ private fun PermissionContent(
     }
 }
 
-/** 一项权限的状态行：正常显示绿色对勾，异常显示红色感叹号与修复按钮。 */
+/** 一项权限的状态行：正常显示苔墨色对勾，异常显示砖红感叹号与修复按钮。 */
 @Composable
 private fun PermissionRow(
     icon: ImageVector,
@@ -248,9 +250,9 @@ private fun PermissionRow(
     actionLabel: String,
     onAction: () -> Unit,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    PaperCard(
         shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
         modifier = Modifier.fillMaxWidth().padding(vertical = TrailSpacing.xs),
     ) {
         Row(
@@ -261,7 +263,7 @@ private fun PermissionRow(
             Surface(
                 color =
                     if (ok) {
-                        MaterialTheme.colorScheme.secondaryContainer
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.errorContainer
                     },
@@ -273,7 +275,7 @@ private fun PermissionRow(
                     contentDescription = null,
                     tint =
                         if (ok) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
+                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onErrorContainer
                         },
@@ -304,7 +306,7 @@ private fun PermissionRow(
                         contentDescription = null,
                         tint =
                             if (ok) {
-                                MaterialTheme.colorScheme.secondary
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.error
                             },
@@ -319,6 +321,11 @@ private fun PermissionRow(
                 if (!ok) {
                     FilledTonalButton(
                         onClick = onAction,
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                         // heightIn 而不是 height：字体放大 200% 时固定高度会把文字裁掉
                         modifier = Modifier.padding(top = TrailSpacing.xs).heightIn(min = 40.dp),
                     ) {
@@ -353,20 +360,21 @@ fun PermissionHealthSummary(
         onPauseOrDispose {}
     }
 
-    Surface(
+    PaperCard(
+        shape = MaterialTheme.shapes.medium,
         color =
             if (healthy) {
-                MaterialTheme.colorScheme.secondaryContainer
+                MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.errorContainer
             },
         contentColor =
             if (healthy) {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onErrorContainer
             },
-        shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -389,7 +397,10 @@ fun PermissionHealthSummary(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = onOpen) {
+            SoftPrimaryButton(
+                onClick = onOpen,
+                modifier = Modifier.heightIn(min = TrailSpacing.minTouchTarget),
+            ) {
                 Text(text = stringResource(R.string.permission_check))
             }
         }

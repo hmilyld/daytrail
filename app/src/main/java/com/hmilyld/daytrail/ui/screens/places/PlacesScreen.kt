@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,14 +28,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +67,11 @@ import com.hmilyld.daytrail.data.export.PlaceExportResult
 import com.hmilyld.daytrail.data.geocode.NamingFailure
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
+import com.hmilyld.daytrail.ui.components.DayTrailDropdownMenu
 import com.hmilyld.daytrail.ui.components.EmptyState
+import com.hmilyld.daytrail.ui.components.PaperCard
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -224,7 +226,7 @@ fun PlacesScreen(
                                 contentDescription = stringResource(R.string.places_export),
                             )
                         }
-                        DropdownMenu(
+                        DayTrailDropdownMenu(
                             expanded = showOverflow,
                             onDismissRequest = { showOverflow = false },
                         ) {
@@ -241,11 +243,23 @@ fun PlacesScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            SoftPrimaryButton(
                 onClick = onAddPlace,
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.places_add)) },
-            )
+                contentPadding =
+                    PaddingValues(
+                        horizontal = TrailSpacing.lg,
+                        vertical = TrailSpacing.md,
+                    ),
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                Text(text = stringResource(R.string.places_add))
+            }
         },
     ) { innerPadding ->
         Box(
@@ -284,13 +298,10 @@ fun PlacesScreen(
                         // 否则用户只会以为「补全名称」坏了。文案与「补全路线」的 Key 检查对齐。
                         if (needsBackfillCount > 0 && !viewModel.canBackfill) {
                             item(key = "naming_no_key_hint") {
-                                Card(
-                                    colors =
-                                        CardDefaults.cardColors(
-                                            containerColor =
-                                                MaterialTheme.colorScheme.surfaceContainer,
-                                        ),
+                                PaperCard(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
                                     shape = MaterialTheme.shapes.medium,
+                                    elevation = 3.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
@@ -315,7 +326,7 @@ fun PlacesScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.places_export_title)) },
             text = {
@@ -388,13 +399,10 @@ private fun PlaceCard(
             stringResource(R.string.places_never_visited)
         }
 
-    Card(
+    PaperCard(
         onClick = onClick,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
         shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -445,8 +453,7 @@ private fun PlaceCard(
                     // 只做提示，不自动合并：相距 400 米也可能是两家相邻的店
                     Text(
                         text = stringResource(R.string.places_suspect),
-                        // 不能用 tertiary 琥珀色：它在浅色背景上只有 2.0:1，
-                        // 作为文字远低于 WCAG AA。这是提示而非告警，用中性色即可。
+                        // 不把提醒色当常规正文：这是提示而非告警，统一用中性文字色。
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

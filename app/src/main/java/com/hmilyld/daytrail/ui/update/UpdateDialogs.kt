@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +22,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.update.UpdateInfo
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import java.util.Locale
@@ -65,7 +65,7 @@ fun UpdateDialogs(coordinator: UpdateCoordinator) {
         is UpdateUiState.Available -> AvailableDialog(coordinator, current.info)
 
         is UpdateUiState.Downloading ->
-            AlertDialog(
+            DayTrailDialog(
                 onDismissRequest = {},
                 title = {
                     Text(
@@ -101,7 +101,7 @@ private fun AvailableDialog(
     val context = LocalContext.current
     val hasApk = info.apkUrl != null
 
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = coordinator::postpone,
         title = { Text(text = stringResource(R.string.update_available_title, info.versionName)) },
         text = {
@@ -161,7 +161,7 @@ private fun ReadyDialog(
 ) {
     val needsPermission = coordinator.installPermissionRequired
 
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = coordinator::dismiss,
         title = { Text(text = stringResource(R.string.update_ready_title)) },
         text = {
@@ -194,7 +194,7 @@ private fun MessageDialog(
     body: String,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title) },
         text = { Text(text = body) },

@@ -21,9 +21,9 @@ import com.hmilyld.daytrail.ui.theme.TrailSpacing
  * 可选中的胶囊：时间范围、筛选条件。
  *
  * 为什么不用 M3 的 `FilterChip`：它的选中态默认吃 `secondaryContainer`，
- * 而本应用把 `secondary` 留给「起点 / 记录中」，于是筛选胶囊选中后会变成绿色，
- * 看起来像「记录已开启」。这里统一用实色 `primary` / `onPrimary`，与分段按钮、
- * 导航选中语义一致。
+ * 而本应用把 `secondary` 留给「起点 / 记录中 / 当前位置」（赤陶），
+ * 于是筛选胶囊选中后会变成赤陶色，看起来像「记录已开启」。这里统一用实色
+ * `primary` / `onPrimary`，与分段按钮、导航选中语义一致。
  *
  * 不用 `modifier` 传权重之外的东西：胶囊本身只负责外观与点击。
  */

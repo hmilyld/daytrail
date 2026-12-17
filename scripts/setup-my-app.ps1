@@ -59,7 +59,7 @@ Set-Location $root
 
 $script:DefaultPackage = 'com.hmilyld.daytrail'
 $script:DefaultName = '行迹'
-$script:DefaultIconColor = '#2F6BFF'
+$script:DefaultIconColor = '#F2E5D2'
 $script:StepTotal = 7
 $script:StringsPath = Join-Path $root 'app/src/main/res/values/strings.xml'
 $script:IconColorPath = Join-Path $root 'app/src/main/res/values/ic_launcher_background.xml'
@@ -94,7 +94,7 @@ AI 或自动化（全程不提问）：
   -KeyRelease <Key>     高德 Android 平台 SDK Key（正式版）
   -KeyWeb <Key>         高德 Web 服务 Key（补全路线、地点名反查）
   -KeyDebug <Key>       高德 Android 平台 SDK Key（调试版，-Type debug 时用）
-  -IconColor <#RRGGBB>  图标底色，例如 #E4572E
+  -IconColor <#RRGGBB>  图标底色（浅纸色），例如 #E6EBDD
   -NoBuild              只做准备（改名、生成签名、出卡片），不编译
   -Install              编译完成后安装到已连接的手机
   -UseChinaMirrors      下载很慢或打不开时使用国内镜像（阿里云 Maven + 腾讯云 Gradle）
@@ -331,13 +331,31 @@ function Assert-PackageName {
     return $Value
 }
 
+function Get-IconColorLuminance {
+    param([string]$Hex)
+    $channels = @()
+    foreach ($index in 1, 3, 5) {
+        $srgb = [Convert]::ToInt32($Hex.Substring($index, 2), 16) / 255.0
+        if ($srgb -le 0.04045) {
+            $channels += $srgb / 12.92
+        } else {
+            $channels += [Math]::Pow(($srgb + 0.055) / 1.055, 2.4)
+        }
+    }
+    return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2]
+}
+
 function Assert-IconColor {
     param([string]$Value)
     $Value = $Value.Trim()
     if ($Value -notmatch '^#[0-9A-Fa-f]{6}$') {
-        throw '颜色要写成 #RRGGBB 的形式，例如 #E4572E'
+        throw '颜色要写成 #RRGGBB 的形式，例如 #E6EBDD'
     }
-    return $Value.ToUpperInvariant()
+    $normalized = $Value.ToUpperInvariant()
+    if ((Get-IconColorLuminance $normalized) -lt 0.55) {
+        throw '图标底色要选浅纸色（太深会吞掉深绿苔石）；推荐 #F2E5D2、#F7F0E6、#E6EBDD'
+    }
+    return $normalized
 }
 
 function New-RandomPassword {
@@ -516,7 +534,7 @@ if (-not (Test-Path $script:LocalPropertiesPath)) {
 $currentName = Get-StringResourceValue -Key 'app_name'
 if (-not $currentName) { $currentName = $script:DefaultName }
 $currentPackage = Get-AppApplicationId -Root $root
-$currentIconColor = '#2F6BFF'
+$currentIconColor = '#F2E5D2'
 if (Test-Path $script:IconColorPath) {
     $iconText = Get-TextFile $script:IconColorPath
     $iconMatch = [regex]::Match($iconText, '<color name="ic_launcher_background">(#[0-9A-Fa-f]{6})</color>')
@@ -819,8 +837,8 @@ if ($IconColor) {
     $finalIconColor = $currentIconColor
 } else {
     Write-Host ''
-    Write-Host '  图标底色可以换一个，只改一行，图形（白色路线 + 绿色起点）保持不变。'
-    Write-Host '  常用配色：#2F6BFF 蓝、#16A34A 绿、#E4572E 橙、#7C3AED 紫、#111827 深灰。'
+    Write-Host '  图标底色可以换一个，只改一行；三块路石、软陶阴影与高光都画在前景图层里，保持不变。'
+    Write-Host '  推荐浅纸色：#F2E5D2 燕麦纸（默认）、#F7F0E6 暖白、#E6EBDD 鼠尾草纸；深底会吞掉苔石，会被拒绝。'
     while ($true) {
         try {
             $finalIconColor = Assert-IconColor (Read-TextInput '图标底色（直接回车 = 保持不变）' $currentIconColor)

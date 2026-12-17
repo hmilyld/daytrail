@@ -21,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +41,7 @@ import com.hmilyld.daytrail.ui.components.DayListRow
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.HeatCalendar
 import com.hmilyld.daytrail.ui.components.HeatLegend
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TabPageHeader
 import com.hmilyld.daytrail.ui.components.TripListRow
@@ -242,10 +242,8 @@ private fun MonthEmptyCard() {
 /** 本月合计。数字是主角，热力日历是它的脚注。 */
 @Composable
 private fun MonthSummaryCard(state: HistoryUiState) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
+    PaperCard(
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(TrailSpacing.lg)) {

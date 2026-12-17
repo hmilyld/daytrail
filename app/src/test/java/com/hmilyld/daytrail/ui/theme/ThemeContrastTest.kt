@@ -87,14 +87,79 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun `semantic roles meet AA on every theme color`() {
+        ThemeAccent.entries.forEach { accent ->
+            listOf(false, true).forEach { dark ->
+                val mode = if (dark) "dark" else "light"
+                val scheme = accent.colorSchemeFor(dark)
+                val pairs =
+                    listOf(
+                        "onSecondary on secondary" to (scheme.onSecondary to scheme.secondary),
+                        "onSecondaryContainer on secondaryContainer" to
+                            (scheme.onSecondaryContainer to scheme.secondaryContainer),
+                        "onTertiary on tertiary" to (scheme.onTertiary to scheme.tertiary),
+                        "onTertiaryContainer on tertiaryContainer" to
+                            (scheme.onTertiaryContainer to scheme.tertiaryContainer),
+                        "onError on error" to (scheme.onError to scheme.error),
+                        "onErrorContainer on errorContainer" to
+                            (scheme.onErrorContainer to scheme.errorContainer),
+                        "secondary on background" to (scheme.secondary to scheme.background),
+                        "error on background" to (scheme.error to scheme.background),
+                        "tertiary on background" to (scheme.tertiary to scheme.background),
+                        "secondary on card" to
+                            (scheme.secondary to scheme.surfaceContainerLow),
+                        "error on card" to (scheme.error to scheme.surfaceContainerLow),
+                        "tertiary on card" to (scheme.tertiary to scheme.surfaceContainerLow),
+                    )
+                pairs.forEach { (label, pair) ->
+                    assertAa("$accent/$mode $label", pair.first, pair.second)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `surface tint and inverse action colors follow the active accent`() {
+        ThemeAccent.entries.forEach { accent ->
+            listOf(false, true).forEach { dark ->
+                val mode = if (dark) "dark" else "light"
+                val scheme = accent.colorSchemeFor(dark)
+                assertTrue(
+                    "$accent/$mode surfaceTint should match primary",
+                    scheme.surfaceTint == scheme.primary,
+                )
+                assertAa(
+                    "$accent/$mode inversePrimary on inverseSurface",
+                    scheme.inversePrimary,
+                    scheme.inverseSurface,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `cairn default uses warm paper tokens`() {
+        val light = ThemeAccent.CAIRN.colorSchemeFor(dark = false)
+        assertTrue(light.background == TrailColors.SurfaceLight)
+        assertTrue(light.primary == TrailColors.Moss40)
+        assertTrue(light.secondary == TrailColors.Clay40)
+        assertTrue(light.surfaceContainerLow == TrailColors.SurfaceContainerLowLight)
+        val dark = ThemeAccent.CAIRN.colorSchemeFor(dark = true)
+        assertTrue(dark.background == TrailColors.SurfaceDark)
+        assertTrue(dark.primary == TrailColors.Moss80)
+        assertTrue(dark.secondary == TrailColors.Clay80)
+        assertTrue(dark.surfaceContainerLow == TrailColors.SurfaceContainerLowDark)
+    }
+
+    @Test
     fun `neutral surfaces are tinted by the accent seed`() {
         ThemeAccent.entries.forEach { accent ->
             listOf(false, true).forEach { dark ->
-                val plain = ThemeAccent.BLUE.colorSchemeFor(dark)
+                val plain = ThemeAccent.CAIRN.colorSchemeFor(dark)
                 val scheme = accent.colorSchemeFor(dark)
                 val base =
-                    if (accent == ThemeAccent.BLUE) {
-                        // BLUE 以自己为基准，与 SLATE 比较确认不是同一套中性色。
+                    if (accent == ThemeAccent.CAIRN) {
+                        // CAIRN 以自己为基准，与 SLATE 比较确认不是同一套中性色。
                         ThemeAccent.SLATE.colorSchemeFor(dark)
                     } else {
                         plain

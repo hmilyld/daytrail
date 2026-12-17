@@ -111,9 +111,9 @@ export function TrackMap({
       map.remove(overlaysRef.current);
       const overlays: unknown[] = [];
 
-      const accent = readColor("--accent", "#2f6bff");
-      const green = readColor("--green", "#16a34a");
-      const amber = readColor("--amber", "#f59e0b");
+      const accent = readColor("--accent", "#264e40");
+      const startColor = readColor("--start", "#b4482b");
+      const amber = readColor("--amber", "#8c5e1b");
 
       for (const part of history) {
         if (part.length < 2) continue;
@@ -170,7 +170,7 @@ export function TrackMap({
           new namespace.Marker({
             position: [first.longitude, first.latitude],
             anchor: "center",
-            content: `<div class="amap-dot amap-dot--start" style="--dot:${green}"></div>`,
+            content: `<div class="amap-dot amap-dot--start" style="--dot:${startColor}"></div>`,
           }),
         );
       }

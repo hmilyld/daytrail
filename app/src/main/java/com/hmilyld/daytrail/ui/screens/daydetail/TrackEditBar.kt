@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
+import com.hmilyld.daytrail.ui.components.PaperCard
+import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -59,10 +59,9 @@ fun TrackEditBar(
             MaterialTheme.colorScheme.onSurfaceVariant
         }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
+    PaperCard(
         shape = MaterialTheme.shapes.large,
-        tonalElevation = 3.dp,
+        elevation = 6.dp,
         modifier =
             modifier
                 .windowInsetsPadding(
@@ -123,7 +122,7 @@ fun TrackEditBar(
                 ) {
                     Text(stringResource(R.string.edit_action_discard))
                 }
-                Button(
+                SoftPrimaryButton(
                     onClick = onSave,
                     enabled = !state.saving,
                     modifier = Modifier.heightIn(min = TOUCH_MIN),

@@ -13,8 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,8 +40,10 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.Changelog
 import com.hmilyld.daytrail.data.export.ExportFormat
 import com.hmilyld.daytrail.data.export.ExportRange
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.dialogSurface
 import com.hmilyld.daytrail.ui.update.UpdateNotesView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +57,7 @@ internal fun PrivacyDialog(
     onDismiss: () -> Unit,
     onRevoke: () -> Unit,
 ) {
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.privacy_dialog_title)) },
         text = {
@@ -122,7 +124,7 @@ internal fun ExportDialog(
         option != ExportRangeOption.CUSTOM ||
             (fromDate != null && toDate != null && !fromDate.isAfter(toDate))
 
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(imageVector = Icons.Outlined.IosShare, contentDescription = null) },
         title = { Text(text = stringResource(R.string.export_title)) },
@@ -222,8 +224,16 @@ internal fun ExportDialog(
                 initialSelectedDateMillis =
                     customFrom?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
             )
+        val pickerColors =
+            DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            )
         DatePickerDialog(
             onDismissRequest = { pickingStart = false },
+            modifier = Modifier.dialogSurface(),
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 0.dp,
+            colors = pickerColors,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -246,7 +256,7 @@ internal fun ExportDialog(
                 }
             },
         ) {
-            DatePicker(state = state)
+            DatePicker(state = state, colors = pickerColors)
         }
     }
 
@@ -256,8 +266,16 @@ internal fun ExportDialog(
                 initialSelectedDateMillis =
                     customTo?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
             )
+        val pickerColors =
+            DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            )
         DatePickerDialog(
             onDismissRequest = { pickingEnd = false },
+            modifier = Modifier.dialogSurface(),
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 0.dp,
+            colors = pickerColors,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -280,7 +298,7 @@ internal fun ExportDialog(
                 }
             },
         ) {
-            DatePicker(state = state)
+            DatePicker(state = state, colors = pickerColors)
         }
     }
 }
@@ -337,7 +355,7 @@ internal fun VersionNotesDialog(
         }
     val version = remember(versionName) { Changelog.normalizeVersion(versionName) }
 
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(imageVector = Icons.Outlined.Info, contentDescription = null) },
         title = { Text(text = stringResource(R.string.settings_version_notes_title, version)) },

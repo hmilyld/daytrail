@@ -62,7 +62,7 @@ fun CurrentLocationMarker(
     val currentOnLocation by rememberUpdatedState(onLocationChanged)
 
     var marker by remember { mutableStateOf<Marker?>(null) }
-    val dotColor = MaterialTheme.colorScheme.primary.toArgb()
+    val dotColor = MaterialTheme.colorScheme.secondary.toArgb()
     val icon = remember(dotColor) { createLocationIcon(dotColor) }
 
     // 是否已经自动居中过。只在首次定位时移动镜头，
@@ -178,9 +178,9 @@ private const val INITIAL_ZOOM = 17f
 /**
  * 用代码绘制定位图标：水滴形图钉 + 白色描边 + 白色中心点。
  *
- * 早期画的是实心圆点，蓝色圆点在地图上和「停留点」「采样点」太像，
- * 用户很难一眼找到自己。水滴图钉是各家地图的通用语义：
- * 尖角所在的位置就是「我现在在这里」。
+ * 早期画的是实心圆点，和「停留点」「采样点」太像，用户很难一眼找到自己。
+ * 现在用赤陶色（`secondary`）水滴图钉 + 白描边 + 白心，把「此刻位置」和苔墨轨迹、
+ * 赭石停留区分开；尖角所在的位置就是「我现在在这里」。
  *
  * 停留点、起终点仍然是圆点（`MapIcons.dot`），所以两者不会混。
  *

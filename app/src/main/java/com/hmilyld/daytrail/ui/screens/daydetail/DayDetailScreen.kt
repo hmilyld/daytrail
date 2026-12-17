@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -69,11 +68,13 @@ import com.hmilyld.daytrail.domain.TrackPlayback
 import com.hmilyld.daytrail.domain.TrackVertex
 import com.hmilyld.daytrail.ui.UiText
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.EmptyState
 import com.hmilyld.daytrail.ui.components.MapAccessibilityOverlay
 import com.hmilyld.daytrail.ui.components.Metric
 import com.hmilyld.daytrail.ui.components.MetricRow
 import com.hmilyld.daytrail.ui.components.MetricRowContent
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TimelineRow
 import com.hmilyld.daytrail.ui.components.TimelineTone
@@ -91,6 +92,8 @@ import com.hmilyld.daytrail.ui.resolve
 import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 import kotlinx.coroutines.isActive
 
 /**
@@ -256,7 +259,7 @@ private fun DayDetailContent(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text(stringResource(R.string.edit_discard_title)) },
             text = { Text(stringResource(R.string.edit_discard_body)) },
@@ -282,7 +285,7 @@ private fun DayDetailContent(
     val selectedEntry = state.entries.firstOrNull { entryKey(it) == selectedEntryKey }
     if (selectedEntry != null) {
         val entry = selectedEntry
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { selectedEntryKey = null },
             title = { Text(stringResource(R.string.timeline_detail_title)) },
             text = {
@@ -485,10 +488,7 @@ private fun DayDetailContent(
                         } else {
                             // 与今日页同一套 Hero 卡：地图 + 下方三指标共用一张圆角卡，
                             // 不再让地图通栏铺开、指标另起一张卡。
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                shape = MaterialTheme.shapes.medium,
+                            PaperCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
@@ -497,6 +497,8 @@ private fun DayDetailContent(
                                             end = TrailSpacing.gutter,
                                             top = TrailSpacing.md,
                                         ),
+                                shape = MaterialTheme.shapes.large,
+                                elevation = 6.dp,
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     TrackMapPane(
@@ -663,15 +665,18 @@ private fun TrackMapPane(
             // 全屏时标题栏被隐藏，把日期压在图上，否则不知道在看哪一天。
             // 编辑态同样铺满，所以复用这个角标。
             if (expanded || editing) {
+                val dateShape = MaterialTheme.shapes.extraLarge
                 Surface(
                     color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = dateShape,
+                    border = glassRimBorder(),
                     modifier =
                         Modifier
                             .align(Alignment.TopStart)
                             .immersiveSafePadding(expanded || editing)
-                            .padding(TrailSpacing.md),
+                            .padding(TrailSpacing.md)
+                            .softShadow(dateShape, elevation = 4.dp),
                 ) {
                     Text(
                         text = state.title,
@@ -881,10 +886,9 @@ private fun TrackActionsCard(
             )
     val showEdit = canEditTrack || state.hasManualEdit
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+    PaperCard(
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
     ) {
         Column(
             modifier =

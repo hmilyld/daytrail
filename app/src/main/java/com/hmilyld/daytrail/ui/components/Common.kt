@@ -23,6 +23,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 空状态。图标是装饰性的（contentDescription = null），
@@ -102,14 +104,17 @@ fun MapAccessibilityOverlay(
 ) {
     if (text.isBlank()) return
 
+    val shape = MaterialTheme.shapes.small
     Surface(
         color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.88f),
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shape = MaterialTheme.shapes.small,
+        shape = shape,
+        border = glassRimBorder(),
         modifier =
-            modifier.clearAndSetSemantics {
-                contentDescription = text
-            },
+            modifier
+                .clearAndSetSemantics {
+                    contentDescription = text
+                }.softShadow(shape, elevation = 3.dp),
     ) {
         Text(
             text = text,

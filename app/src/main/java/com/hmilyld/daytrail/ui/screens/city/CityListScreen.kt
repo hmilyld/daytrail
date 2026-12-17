@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +45,7 @@ import com.hmilyld.daytrail.domain.CityCatalog
 import com.hmilyld.daytrail.domain.CityRow
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.EmptyState
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
@@ -168,6 +171,7 @@ private fun CityBody(
     modifier: Modifier = Modifier,
 ) {
     val rows = CityCatalog.rows(state.provinces, state.expandedCities)
+    val groups = remember(rows) { groupCityRows(rows) }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -178,7 +182,8 @@ private fun CityBody(
                 top = TrailSpacing.xs,
                 bottom = TrailSpacing.xl,
             ),
-        verticalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
+        // 每个省是一张独立的柔光纸卡，卡片之间留出明确间隔，不再让行直接漂在页底上。
+        verticalArrangement = Arrangement.spacedBy(TrailSpacing.md),
     ) {
         item(key = "summary") {
             SectionCard {
@@ -203,27 +208,94 @@ private fun CityBody(
                 )
             }
         }
-        items(rows, key = { row -> rowKey(row) }) { row ->
-            when (row) {
-                is CityRow.Province ->
-                    ProvinceRow(
-                        name = row.name,
-                        selfDays = row.selfDays,
-                        unitCount = row.unitCount,
-                    )
-                is CityRow.City ->
-                    CityNodeRow(
-                        row = row,
-                        expanded = row.code in state.expandedCities,
-                        onToggle = { onToggleCity(row.code) },
-                        onOpen = { onOpenCity(row.code, row.name) },
-                    )
-                is CityRow.County ->
-                    CountyRowView(
-                        name = row.name,
-                        visitDays = row.visitDays,
-                        onOpen = { onOpenCity(row.cityCode, row.cityName) },
-                    )
+        items(groups, key = { group -> group.key }) { group ->
+            ProvinceCard(
+                group = group,
+                expandedCities = state.expandedCities,
+                onToggleCity = onToggleCity,
+                onOpenCity = onOpenCity,
+            )
+        }
+    }
+}
+
+/** 一个省连同它下面的城市 / 县行，合成一张卡片。 */
+private data class CityGroup(
+    val key: String,
+    val province: CityRow.Province,
+    val children: List<CityRow>,
+)
+
+/**
+ * 把 [CityCatalog.rows] 的扁平列表按省切回一组组。
+ *
+ * 组的 key 带序号：省名可能为空（未知省份），不能只拿名字当 LazyColumn key。
+ */
+private fun groupCityRows(rows: List<CityRow>): List<CityGroup> {
+    val groups = mutableListOf<CityGroup>()
+    var province: CityRow.Province? = null
+    var children = mutableListOf<CityRow>()
+
+    fun flush() {
+        val header = province ?: return
+        groups +=
+            CityGroup(
+                key = "p-${groups.size}-${header.name}",
+                province = header,
+                children = children,
+            )
+        children = mutableListOf()
+    }
+
+    rows.forEach { row ->
+        if (row is CityRow.Province) {
+            flush()
+            province = row
+        } else {
+            children += row
+        }
+    }
+    flush()
+    return groups
+}
+
+@Composable
+private fun ProvinceCard(
+    group: CityGroup,
+    expandedCities: Set<String>,
+    onToggleCity: (String) -> Unit,
+    onOpenCity: (String, String) -> Unit,
+) {
+    PaperCard(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            ProvinceRow(
+                name = group.province.name,
+                selfDays = group.province.selfDays,
+                unitCount = group.province.unitCount,
+                hasChildren = group.children.isNotEmpty(),
+            )
+            group.children.forEach { row ->
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = TrailSpacing.lg),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                when (row) {
+                    is CityRow.City ->
+                        CityNodeRow(
+                            row = row,
+                            expanded = row.code in expandedCities,
+                            onToggle = { onToggleCity(row.code) },
+                            onOpen = { onOpenCity(row.code, row.name) },
+                        )
+                    is CityRow.County ->
+                        CountyRowView(
+                            name = row.name,
+                            visitDays = row.visitDays,
+                            onOpen = { onOpenCity(row.cityCode, row.cityName) },
+                        )
+                    // 组内不会再出现省行；保留分支让 when 保持穷尽。
+                    is CityRow.Province -> Unit
+                }
             }
         }
     }
@@ -234,17 +306,23 @@ private fun ProvinceRow(
     name: String,
     selfDays: Int?,
     unitCount: Int,
+    hasChildren: Boolean,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = TrailSpacing.md, bottom = TrailSpacing.xs),
+                .padding(
+                    start = TrailSpacing.lg,
+                    end = TrailSpacing.lg,
+                    top = TrailSpacing.md,
+                    bottom = if (hasChildren) TrailSpacing.sm else TrailSpacing.md,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = name.ifBlank { stringResource(R.string.cities_unknown) },
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
@@ -274,7 +352,10 @@ private fun CityNodeRow(
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
                 .clickable(onClick = onOpen)
-                .padding(start = TrailSpacing.sm, end = 0.dp),
+                .padding(
+                    start = TrailSpacing.lg,
+                    end = if (row.expandable) TrailSpacing.xs else TrailSpacing.lg,
+                ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -335,7 +416,7 @@ private fun CountyRowView(
                 .semantics(mergeDescendants = true) {
                     contentDescription = "$name，$label"
                     role = Role.Button
-                }.padding(start = TrailSpacing.lg, end = TrailSpacing.sm),
+                }.padding(start = TrailSpacing.xl, end = TrailSpacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -353,11 +434,3 @@ private fun CountyRowView(
         )
     }
 }
-
-/** LazyColumn 的 key：省与市用名称 + code，县用「市 code + 名称」。 */
-private fun rowKey(row: CityRow): String =
-    when (row) {
-        is CityRow.Province -> "p-${row.name}"
-        is CityRow.City -> "c-${row.code}"
-        is CityRow.County -> "u-${row.cityCode}-${row.name}"
-    }

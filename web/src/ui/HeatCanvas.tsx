@@ -124,7 +124,7 @@ export function HeatCanvas({
       };
 
       const style = getComputedStyle(canvas);
-      const accent = parseHexColor(style.getPropertyValue("--accent") || "#2f6bff");
+      const accent = parseHexColor(style.getPropertyValue("--accent") || "#264e40");
       const accentRgb = `${accent[0]},${accent[1]},${accent[2]}`;
 
       if (cells.length > 0) {
@@ -168,8 +168,8 @@ export function HeatCanvas({
       if (places.length > 0) {
         context.font = "11px -apple-system, 'Segoe UI', 'PingFang SC', sans-serif";
         context.textBaseline = "middle";
-        const textColor = style.getPropertyValue("--text").trim() || "#101828";
-        const halo = style.getPropertyValue("--surface").trim() || "#ffffff";
+        const textColor = style.getPropertyValue("--text").trim() || "#1e2a24";
+        const halo = style.getPropertyValue("--surface").trim() || "#fffdf8";
 
         for (const place of places) {
           const { x, y } = project(place.point);
@@ -177,7 +177,7 @@ export function HeatCanvas({
 
           context.beginPath();
           context.arc(x, y, 3.5, 0, Math.PI * 2);
-          context.fillStyle = accentRgb ? `rgba(${accentRgb},0.95)` : "#2f6bff";
+          context.fillStyle = accentRgb ? `rgba(${accentRgb},0.95)` : "#264e40";
           context.fill();
           context.lineWidth = 1.5;
           context.strokeStyle = halo;

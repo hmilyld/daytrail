@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#12151A</color>
+    <!-- 启动窗口底：松墨夜，与默认深色主题页面底一致 -->
+    <color name="window_background">#141A17</color>
 </resources>

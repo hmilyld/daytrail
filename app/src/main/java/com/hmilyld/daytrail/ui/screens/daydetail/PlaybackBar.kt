@@ -14,13 +14,11 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,9 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.domain.TrackPlayback
+import com.hmilyld.daytrail.ui.components.DayTrailDropdownMenu
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
 /** 回放状态。只活在界面层；不写进 DataStore，也不进 ViewModel 的数据状态。 */
@@ -98,10 +99,10 @@ fun PlaybackBar(
         )
     var speedMenu by remember { mutableStateOf(false) }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.small,
+    PaperCard(
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
     ) {
         Column(
             modifier =
@@ -168,7 +169,7 @@ fun PlaybackBar(
                     ) {
                         Text(speedLabel)
                     }
-                    DropdownMenu(
+                    DayTrailDropdownMenu(
                         expanded = speedMenu,
                         onDismissRequest = { speedMenu = false },
                     ) {

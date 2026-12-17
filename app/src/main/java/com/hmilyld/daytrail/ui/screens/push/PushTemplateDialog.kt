@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.push.PushTemplate
 import com.hmilyld.daytrail.domain.PushVariables
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.domain.PushTemplate as TemplateRenderer
 
@@ -46,7 +46,7 @@ internal fun PushTemplateDialog(
     val unknown = TemplateRenderer.unknownVariables(body)
     val canSave = title.isNotBlank() && body.isNotBlank()
 
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

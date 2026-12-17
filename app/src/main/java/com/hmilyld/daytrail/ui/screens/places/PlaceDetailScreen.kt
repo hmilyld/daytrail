@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,7 +31,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -75,6 +73,8 @@ import com.hmilyld.daytrail.data.db.entity.PlaceRole
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.domain.StaySpan
 import com.hmilyld.daytrail.ui.appViewModelFactory
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SectionCard
 import com.hmilyld.daytrail.ui.components.TrailingChevron
 import com.hmilyld.daytrail.ui.components.map.AmapView
@@ -248,7 +248,7 @@ fun PlaceDetailScreen(
     }
 
     if (removing) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { removing = false },
             title = { Text(stringResource(R.string.places_delete_title)) },
             text = { Text(stringResource(R.string.places_delete_body)) },
@@ -278,7 +278,7 @@ fun PlaceDetailScreen(
     }
 
     if (pickingTarget) {
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { pickingTarget = false },
             title = { Text(stringResource(R.string.places_merge_title)) },
             text = {
@@ -331,7 +331,7 @@ fun PlaceDetailScreen(
     }
 
     pendingTarget?.let { target ->
-        AlertDialog(
+        DayTrailDialog(
             onDismissRequest = { pendingTarget = null },
             title = {
                 Text(
@@ -590,9 +590,8 @@ private fun PlaceInfoCard(
             stringResource(R.string.places_never_visited)
         }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+    PaperCard(
+        shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -640,7 +639,7 @@ private fun PlaceInfoCard(
                             ),
                         ),
                     style = MaterialTheme.typography.labelMedium,
-                    // 同 PlacesScreen：琥珀色文字在浅色背景上只有 2.0:1，不可用于文字
+                    // 同 PlacesScreen：提示文字统一用中性色，提醒色赭石只做状态图形与容器
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

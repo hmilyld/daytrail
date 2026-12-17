@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +37,7 @@ import com.hmilyld.daytrail.data.push.PushChannel
 import com.hmilyld.daytrail.data.push.PushChannelKind
 import com.hmilyld.daytrail.data.push.PushChannelSender
 import com.hmilyld.daytrail.domain.PushVariables
+import com.hmilyld.daytrail.ui.components.DayTrailDialog
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 
@@ -90,7 +90,7 @@ internal fun PushChannelDialog(
     val httpsOk = draft.endpoint.startsWith("https://", ignoreCase = true)
     val canSave = draft.name.isNotBlank() && httpsOk && draft.complete
 
-    AlertDialog(
+    DayTrailDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

@@ -77,8 +77,8 @@
     <string name="settings_about_title">关于与更新</string>
     <string name="settings_about_entry_desc">版本 %1$s · 更新说明、仓库与检查更新</string>
     <string name="theme_section_accent">主题色</string>
-    <string name="theme_section_accent_desc">整页底色、按钮、选中态与轨迹线会一起协同；记录绿、提醒琥珀、错误红保持不变</string>
-    <string name="theme_accent_blue">蓝</string>
+    <string name="theme_section_accent_desc">整页暖纸底色、按钮、选中态与轨迹线随主题协同；记录中为赤陶、提醒为赭石、错误为砖红</string>
+    <string name="theme_accent_cairn">苔石</string>
     <string name="theme_accent_teal">青</string>
     <string name="theme_accent_purple">紫</string>
     <string name="theme_accent_rose">玫红</string>
