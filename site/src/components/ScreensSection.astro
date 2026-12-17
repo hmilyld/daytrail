@@ -1,0 +1,128 @@
+---
+import { Image } from "astro:assets";
+import shot01 from "../assets/screenshots/01-onboarding.png";
+import shot02 from "../assets/screenshots/02-today.png";
+import shot03 from "../assets/screenshots/03-history.png";
+import shot04 from "../assets/screenshots/04-overview.png";
+import shot05 from "../assets/screenshots/05-day-detail.png";
+import shot06 from "../assets/screenshots/06-places.png";
+import shot07 from "../assets/screenshots/07-settings.png";
+import shot08 from "../assets/screenshots/08-privacy.png";
+import { landingCopy } from "../i18n/landing";
+import type { Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const s = landingCopy[locale].screens;
+
+// 与 README 共用同一组重绘图片；id 与 locale 文案里的 items 一一对应。
+const IMAGES: Record<string, ImageMetadata> = {
+  onboarding: shot01,
+  today: shot02,
+  history: shot03,
+  overview: shot04,
+  "day-detail": shot05,
+  places: shot06,
+  settings: shot07,
+  privacy: shot08,
+};
+---
+
+<section id="screens" class="bg-tint py-[52px] min-[700px]:py-[70px]">
+  <div class="wrap">
+    <div class="max-w-[600px]">
+      <p class="kicker">{s.kicker}</p>
+      <h2 class="section-title">{s.title}</h2>
+      <p class="section-lead">{s.lead}</p>
+    </div>
+
+    <div
+      class="screens-strip mt-7"
+      role="region"
+      aria-label={s.kicker}
+      tabindex="0"
+    >
+      {
+        s.items.map((item) => (
+          <figure class="screenshot">
+            <Image
+              src={IMAGES[item.id]}
+              alt={item.alt}
+              widths={[222, 360, 480]}
+              sizes="(max-width: 640px) 58vw, 222px"
+              format="webp"
+              quality={82}
+              loading="lazy"
+              decoding="async"
+              class="screenshot-img"
+            />
+            <figcaption>{item.label}</figcaption>
+          </figure>
+        ))
+      }
+    </div>
+
+    <p class="mt-3 text-[12px] leading-[1.6] text-muted">{s.note}</p>
+  </div>
+</section>
+
+<style>
+  .screens-strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: clamp(196px, 56vw, 222px);
+    gap: 18px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-outline) transparent;
+    padding: 4px 4px 18px;
+    margin-inline: -4px;
+  }
+
+  .screens-strip:focus-visible {
+    outline: 2px solid var(--color-clay);
+    outline-offset: 4px;
+    border-radius: 20px;
+  }
+
+  .screenshot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  .screenshot-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 22px;
+    border: 1px solid rgb(30 42 36 / 0.08);
+    background: var(--color-paper);
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.55) inset,
+      0 24px 40px -28px rgb(50 40 20 / 0.5);
+    transition: transform 0.18s ease;
+  }
+
+  @media (hover: hover) {
+    .screenshot:hover .screenshot-img {
+      transform: translateY(-3px);
+    }
+  }
+
+  .screenshot figcaption {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-muted);
+    letter-spacing: 0.02em;
+  }
+</style>

@@ -56,7 +56,8 @@ site/
     ├── pages/               路由：/、/en/、/faq/、/en/faq/、/changelog/、/en/changelog/、404
     ├── views/               每个页面的组合视图（HomePage / FaqPage / ChangelogPage / NotFoundPage）
     ├── layouts/BaseLayout.astro
-    ├── components/          顶栏、页脚、品牌字标、路石标志、首屏手机模型与各区块
+    ├── components/          顶栏、页脚、品牌字标、路石标志、首屏手机模型、界面图带与各区块
+    ├── assets/screenshots/  README 与首页共用的 8 张 780×1688 重绘界面示意（勿手改，跑 render.mjs）
     ├── i18n/                聚合入口（landing / faq / common / changelog-page / not-found）
     │   ├── types.ts         全部文案字典的接口
     │   └── locales/         中英文数据（landing.zh/en.ts、faq.zh/en.ts）

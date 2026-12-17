@@ -49,6 +49,14 @@ export interface LandingCopy {
     ogSummary: string;
     ogTags: string[];
   };
+  /** 首页「界面」横向图带：与 README 共用同一组重绘示意 PNG */
+  screens: {
+    kicker: string;
+    title: string;
+    lead: string;
+    note: string;
+    items: { id: string; label: string; alt: string }[];
+  };
   phone: {
     time: string;
     net: string;

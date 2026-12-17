@@ -19,6 +19,22 @@ export const landingZh: LandingCopy = {
     phoneAria:
       "行迹「今日」页示意：记录中的地图与路线、12.4 公里里程、1 小时 26 分钟时长、3 次停留，以及今日行程列表",
   },
+  screens: {
+    kicker: "界面",
+    title: "先看看它在手机里的样子。",
+    lead: "从第一次授权，到每天的路线、停留和一年年长出来的年轮——八个关键页面摊开给你看。",
+    note: "以上为按当前版本重绘的界面示意，不是真机截图；地图为示意底图，示例数据为演示值。",
+    items: [
+      { id: "onboarding", label: "引导页", alt: "行迹界面示意：开始之前的授权与隐私同意" },
+      { id: "today", label: "今日", alt: "行迹界面示意：今日地图、里程指标与今日行程" },
+      { id: "history", label: "历史", alt: "行迹界面示意：历史月历与每日记录" },
+      { id: "overview", label: "总览", alt: "行迹界面示意：总览数字、年轮与里程趋势" },
+      { id: "day-detail", label: "单日详情", alt: "行迹界面示意：单日地图、行程时间轴与数据缺失" },
+      { id: "places", label: "地点", alt: "行迹界面示意：地点列表与家、公司角色" },
+      { id: "settings", label: "我的", alt: "行迹界面示意：我的页面四组设置入口" },
+      { id: "privacy", label: "隐私与合规", alt: "行迹界面示意：隐私政策摘要弹窗" },
+    ],
+  },
   phone: {
     time: "07:52",
     net: "5G · 84%",

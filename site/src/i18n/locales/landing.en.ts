@@ -19,6 +19,22 @@ export const landingEn: LandingCopy = {
     phoneAria:
       "DayTrail Today screen mock-up: an active route on the map, 12.4 km travelled, 1 h 26 m recorded, 3 stays, and today's trip list",
   },
+  screens: {
+    kicker: "A look inside",
+    title: "See what it looks like on the phone first.",
+    lead: "From the first permission screen to daily routes, stays and a year in rings — eight key screens, all in one strip.",
+    note: "Redrawn illustrations of the current version, not device captures. The map is an illustrative basemap and all sample data is fictional.",
+    items: [
+      { id: "onboarding", label: "Onboarding", alt: "DayTrail interface illustration: permissions and privacy consent" },
+      { id: "today", label: "Today", alt: "DayTrail interface illustration: today's map, metrics and timeline" },
+      { id: "history", label: "History", alt: "DayTrail interface illustration: monthly heat calendar and daily records" },
+      { id: "overview", label: "Overview", alt: "DayTrail interface illustration: summary numbers, year ring and distance trend" },
+      { id: "day-detail", label: "Day detail", alt: "DayTrail interface illustration: day map, timeline and a data gap" },
+      { id: "places", label: "Places", alt: "DayTrail interface illustration: place list with Home and Work roles" },
+      { id: "settings", label: "Me", alt: "DayTrail interface illustration: the Me screen with four settings groups" },
+      { id: "privacy", label: "Privacy", alt: "DayTrail interface illustration: privacy policy summary dialog" },
+    ],
+  },
   phone: {
     time: "07:52",
     net: "5G · 84%",

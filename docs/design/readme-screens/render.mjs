@@ -2,13 +2,14 @@
 /**
  * 生成 README 的 8 张界面重绘 PNG：
  * 用本机 Edge / Chrome 无头模式打开 index.html?shot=<id>，按 390×844 @2x 截成 780×1688。
- * 只用 Node 与系统浏览器，不新增 npm 依赖；产物写入 docs/screenshots/。
+ * 只用 Node 与系统浏览器，不新增 npm 依赖；产物写入 site/src/assets/screenshots/
+ * （README 与 site 首页共用同一份文件）。
  *
  * 用法：node docs/design/readme-screens/render.mjs
  * 可用 BROWSER_PATH 指定浏览器可执行文件。
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -16,7 +17,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const designDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(designDir, "..", "..", "..");
 const htmlPath = path.join(designDir, "index.html");
-const outDir = path.join(repoRoot, "docs", "screenshots");
+const outDir = path.join(repoRoot, "site", "src", "assets", "screenshots");
+mkdirSync(outDir, { recursive: true });
 
 const WIDTH = 390;
 const HEIGHT = 844;
@@ -93,7 +95,7 @@ try {
         `${fileName} 尺寸是 ${width}×${height}，应为 ${expectedWidth}×${expectedHeight}`,
       );
     }
-    console.log(`已生成 docs/screenshots/${fileName}（${width}×${height}，${Math.round(statSync(outPath).size / 1024)} KB）`);
+    console.log(`已生成 site/src/assets/screenshots/${fileName}（${width}×${height}，${Math.round(statSync(outPath).size / 1024)} KB）`);
   }
 } catch (error) {
   failed = true;
