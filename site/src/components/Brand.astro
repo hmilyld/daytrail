@@ -1,0 +1,31 @@
+---
+import Logo from "./Logo.astro";
+
+interface Props {
+  variant?: "light" | "dark";
+  size?: number;
+}
+
+const { variant = "light", size = 27 } = Astro.props;
+const dark = variant === "dark";
+---
+
+<span
+  class:list={[
+    "inline-flex items-center gap-2.5",
+    dark
+      ? "text-[15px] font-bold text-night-ink"
+      : "text-[16px] font-bold tracking-[-0.01em]",
+  ]}
+>
+  <Logo variant={variant} size={size} />
+  <span
+    >行迹<span
+      class:list={[
+        "ml-0.5 font-mono text-[11px] font-medium tracking-normal",
+        dark ? "text-night-muted" : "text-muted",
+      ]}
+      >DayTrail</span
+    ></span
+  >
+</span>

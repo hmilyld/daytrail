@@ -246,6 +246,112 @@
   .prose-changelog a:hover {
     text-decoration-color: currentColor;
   }
+
+  /* 采样档位节拍图：客户端切换档位时会重建圆点，因此样式放在全局而不是组件作用域 */
+  .tempo-seg button {
+    min-height: 38px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .tempo-seg button[aria-pressed="true"] {
+    background: var(--color-moss);
+    color: var(--color-on-moss);
+  }
+
+  .tempo-instrument {
+    padding: 18px 18px 14px;
+    border: 1px solid rgb(30 42 36 / 0.06);
+    border-radius: 26px;
+    background: var(--color-card);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 28px 50px -36px rgb(70 45 20 / 0.5);
+  }
+
+  .tempo-rails {
+    border-top: 1px solid var(--color-hair);
+  }
+
+  .tempo-rail-row {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) 62px;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-hair);
+  }
+
+  .tempo-rail-label {
+    font-size: 12.5px;
+    font-weight: 550;
+  }
+
+  .tempo-rail {
+    position: relative;
+    height: 28px;
+    margin-right: 6px;
+  }
+
+  .tempo-rail::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: var(--color-hair);
+  }
+
+  .tempo-tick {
+    position: absolute;
+    top: 50%;
+    width: 1px;
+    height: 9px;
+    background: rgb(30 42 36 / 0.22);
+    transform: translate(-50%, -50%);
+  }
+
+  .tempo-dot {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--color-moss);
+    box-shadow: 0 0 0 2px var(--color-card);
+    animation: tempo-dot-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .tempo-rail-val {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+@keyframes tempo-dot-in {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

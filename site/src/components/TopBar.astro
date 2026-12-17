@@ -1,7 +1,13 @@
 ---
-import Logo from "./Logo.astro";
+import Brand from "./Brand.astro";
 import { navCopy } from "../i18n/common";
-import { pagePath, otherLocale, type Locale, type PageKey } from "../lib/site";
+import {
+  pagePath,
+  otherLocale,
+  WEB_URL,
+  type Locale,
+  type PageKey,
+} from "../lib/site";
 
 interface Props {
   locale: Locale;
@@ -35,16 +41,10 @@ const langBase =
   <div class="wrap flex min-h-[60px] items-center justify-between gap-4">
     <a
       href={home}
-      class="inline-flex shrink-0 items-center gap-2.5 no-underline"
+      class="shrink-0 no-underline"
       aria-label={t.home}
     >
-      <Logo size={27} />
-      <span class="text-[16px] font-bold tracking-[-0.01em]"
-        >行迹<span
-          class="ml-0.5 font-mono text-[11px] font-medium tracking-normal text-muted"
-          >DayTrail</span
-        ></span
-      >
+      <Brand size={27} />
     </a>
 
     <nav
@@ -75,7 +75,7 @@ const langBase =
         aria-current={current === "changelog" ? "page" : undefined}
         >{t.changelog}</a
       >
-      <a class={pageLinkClass} href="https://web.daytrail.hmilyld.com/">{t.web}</a>
+      <a class={pageLinkClass} href={WEB_URL}>{t.web}</a>
     </nav>
 
     <div class="flex items-center gap-2">

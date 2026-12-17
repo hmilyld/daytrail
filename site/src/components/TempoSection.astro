@@ -1,5 +1,6 @@
 ---
 import { landingCopy } from "../i18n/landing";
+import { dotPositions, TEMPO_TICKS } from "../lib/tempo";
 import type { Locale } from "../lib/site";
 
 interface Props {
@@ -10,17 +11,6 @@ const { locale } = Astro.props;
 const copy = landingCopy[locale];
 const s = copy.tempo;
 const initial = s.tiers[0];
-const TICKS = [10, 20, 50];
-const MAX_RAIL_MINUTES = 10;
-
-function dotPositions(stepMin: number): number[] {
-  const positions: number[] = [];
-  for (let index = 0; index * stepMin <= MAX_RAIL_MINUTES + 1e-9; index++) {
-    positions.push(Number((((index * stepMin) / MAX_RAIL_MINUTES) * 100).toFixed(2)));
-  }
-  return positions;
-}
-
 const initialAria = `${initial.label} — ${initial.rows
   .map((row) => `${row.label} ${row.duration}`)
   .join(" · ")}`;
@@ -96,7 +86,7 @@ const tierDataJson = JSON.stringify(s.tiers).replace(/</g, "\\u003c");
               <div class="tempo-rail-row">
                 <span class="tempo-rail-label">{row.label}</span>
                 <div class="tempo-rail">
-                  {TICKS.map((tick) => (
+                  {TEMPO_TICKS.map((tick) => (
                     <i class="tempo-tick" style={`left:${tick}%`} />
                   ))}
                   {dotPositions(row.stepMin).map((position, index) => (
@@ -126,21 +116,8 @@ const tierDataJson = JSON.stringify(s.tiers).replace(/</g, "\\u003c");
 <script type="application/json" id="tempo-data" set:html={tierDataJson}></script>
 
 <script>
-  interface TierRow {
-    label: string;
-    stepMin: number;
-    duration: string;
-  }
-
-  interface Tier {
-    key: string;
-    label: string;
-    note: string;
-    rows: TierRow[];
-  }
-
-  const TICKS = [10, 20, 50];
-  const MAX_RAIL_MINUTES = 10;
+  import { dotPositions, TEMPO_TICKS } from "../lib/tempo";
+  import type { TempoTier } from "../lib/tempo";
 
   const dataElement = document.getElementById("tempo-data");
   const railsElement = document.getElementById("tempo-rails");
@@ -149,17 +126,7 @@ const tierDataJson = JSON.stringify(s.tiers).replace(/</g, "\\u003c");
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".tempo-seg button"));
 
   if (dataElement && railsElement && noteElement && tierLabelElement) {
-    const tiers = JSON.parse(dataElement.textContent ?? "[]") as Tier[];
-
-    const dotPositions = (stepMin: number): number[] => {
-      const positions: number[] = [];
-      for (let index = 0; index * stepMin <= MAX_RAIL_MINUTES + 1e-9; index++) {
-        positions.push(
-          Number((((index * stepMin) / MAX_RAIL_MINUTES) * 100).toFixed(2)),
-        );
-      }
-      return positions;
-    };
+    const tiers = JSON.parse(dataElement.textContent ?? "[]") as TempoTier[];
 
     const renderTier = (key: string) => {
       const tier = tiers.find((item) => item.key === key) ?? tiers[0];
@@ -169,7 +136,7 @@ const tierDataJson = JSON.stringify(s.tiers).replace(/</g, "\\u003c");
       tierLabelElement.textContent = tier.label;
       railsElement.innerHTML = tier.rows
         .map((row) => {
-          const ticks = TICKS.map(
+          const ticks = TEMPO_TICKS.map(
             (tick) => `<i class="tempo-tick" style="left:${tick}%"></i>`,
           ).join("");
           const dots = dotPositions(row.stepMin)
@@ -197,110 +164,3 @@ const tierDataJson = JSON.stringify(s.tiers).replace(/</g, "\\u003c");
     });
   }
 </script>
-
-<style is:global>
-  .tempo-seg button {
-    min-height: 38px;
-    padding: 9px 16px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--color-ink);
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      background 0.18s ease,
-      color 0.18s ease;
-  }
-
-  .tempo-seg button[aria-pressed="true"] {
-    background: var(--color-moss);
-    color: var(--color-on-moss);
-  }
-
-  .tempo-instrument {
-    padding: 18px 18px 14px;
-    border: 1px solid rgb(30 42 36 / 0.06);
-    border-radius: 26px;
-    background: var(--color-card);
-    box-shadow:
-      inset 0 1px 0 #fff,
-      0 28px 50px -36px rgb(70 45 20 / 0.5);
-  }
-
-  .tempo-rails {
-    border-top: 1px solid var(--color-hair);
-  }
-
-  .tempo-rail-row {
-    display: grid;
-    grid-template-columns: 58px minmax(0, 1fr) 62px;
-    gap: 10px;
-    align-items: center;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--color-hair);
-  }
-
-  .tempo-rail-label {
-    font-size: 12.5px;
-    font-weight: 550;
-  }
-
-  .tempo-rail {
-    position: relative;
-    height: 28px;
-    margin-right: 6px;
-  }
-
-  .tempo-rail::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 1px;
-    background: var(--color-hair);
-  }
-
-  .tempo-tick {
-    position: absolute;
-    top: 50%;
-    width: 1px;
-    height: 9px;
-    background: rgb(30 42 36 / 0.22);
-    transform: translate(-50%, -50%);
-  }
-
-  .tempo-dot {
-    position: absolute;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    margin: -4px 0 0 -4px;
-    border-radius: 50%;
-    background: var(--color-moss);
-    box-shadow: 0 0 0 2px var(--color-card);
-    animation: tempo-dot-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-  }
-
-  .tempo-rail-val {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--color-muted);
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  @keyframes tempo-dot-in {
-    from {
-      transform: scale(0);
-      opacity: 0;
-    }
-    to {
-      transform: scale(1);
-      opacity: 1;
-    }
-  }
-</style>

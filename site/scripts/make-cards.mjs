@@ -2,13 +2,16 @@
 /**
  * 生成静态分享图（og-zh.png / og-en.png）与 apple-touch-icon.png。
  * 用本机 Edge / Chrome 无头模式渲染固定尺寸的 HTML，再截图成 PNG。
- * 只在视觉改动后手动运行：`pnpm --dir site make:cards`；产物提交进仓库。
+ * 分享图文案（标题、摘要、标签、手机卡片字段）直接读取 src/i18n/landing.ts，
+ * 不再在脚本里维护第二份产品文案；只在视觉改动后手动运行：
+ * `pnpm --dir site make:cards`；产物提交进仓库。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { landingCopy } from "../src/i18n/landing.ts";
 
 const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = path.join(siteDir, "public");
@@ -150,6 +153,16 @@ const iconHtml = `<!doctype html>
   </svg>
 </body></html>`;
 
+const cardFromCopy = (copy) => ({
+  preset: copy.phone.mapTag,
+  distance: copy.phone.metrics.distance,
+  duration: copy.phone.metrics.duration,
+  stays: copy.phone.metrics.stays,
+});
+
+const zh = landingCopy.zh;
+const en = landingCopy.en;
+
 const cards = [
   {
     file: "og-zh.png",
@@ -157,10 +170,10 @@ const cards = [
     height: 630,
     html: ogHtml({
       lang: "zh-CN",
-      headline: "你走过的路，<br>留在你手里。",
-      sub: "本地优先的个人轨迹记录应用。无账号、无服务器，数据只写进这台手机。",
-      tags: ["Android 12+", "MIT 开源", "本地优先", "无账号"],
-      card: { preset: "省电档", distance: "里程 km", duration: "时长", stays: "次停留" },
+      headline: `${zh.hero.titleLine1}<br>${zh.hero.titleLine2}`,
+      sub: zh.share.ogSummary,
+      tags: zh.share.ogTags,
+      card: cardFromCopy(zh),
     }),
   },
   {
@@ -169,10 +182,10 @@ const cards = [
     height: 630,
     html: ogHtml({
       lang: "en",
-      headline: "The road you walk,<br>stays with you.",
-      sub: "A local-first track recorder for Android. No account, no server — your data stays on your phone.",
-      tags: ["Android 12+", "MIT licensed", "Local-first", "No account"],
-      card: { preset: "Saver", distance: "km distance", duration: "duration", stays: "stays" },
+      headline: `${en.hero.titleLine1}<br>${en.hero.titleLine2}`,
+      sub: en.share.ogSummary,
+      tags: en.share.ogTags,
+      card: cardFromCopy(en),
     }),
   },
   { file: "apple-touch-icon.png", width: 180, height: 180, html: iconHtml },

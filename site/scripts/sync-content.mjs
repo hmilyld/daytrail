@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * 把仓库根目录的两份唯一数据源同步进介绍站：
- * - CHANGELOG.md        → src/data/changelog.zh.json
- * - gradle.properties   → src/data/app-version.json
+ * - CHANGELOG.md        → src/data/generated/changelog.zh.json
+ * - gradle.properties   → src/data/generated/app-version.json
  *
  * Cloudflare Pages 的 site 项目只以 site/ 为根目录，构建时读不到上一级仓库，
  * 所以这里提交一份快照，并用 `--check` 在本地 / CI 防止快照与源文件漂移。
@@ -15,7 +15,7 @@ const siteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const repoRoot = path.resolve(siteDir, "..");
 const changelogSource = path.join(repoRoot, "CHANGELOG.md");
 const gradlePropertiesSource = path.join(repoRoot, "gradle.properties");
-const dataDir = path.join(siteDir, "src", "data");
+const dataDir = path.join(siteDir, "src", "data", "generated");
 const changelogOut = path.join(dataDir, "changelog.zh.json");
 const versionOut = path.join(dataDir, "app-version.json");
 

@@ -1,5 +1,5 @@
 import enOverrides from "../data/changelog.en.json";
-import zhSnapshot from "../data/changelog.zh.json";
+import zhSnapshot from "../data/generated/changelog.zh.json";
 import type { Locale } from "./site";
 
 export interface ChangelogSection {

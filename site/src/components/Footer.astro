@@ -1,5 +1,5 @@
 ---
-import Logo from "./Logo.astro";
+import Brand from "./Brand.astro";
 import { footerCopy } from "../i18n/common";
 import {
   GITHUB_URL,
@@ -30,16 +30,7 @@ const external = new Set([GITHUB_URL, RELEASES_URL, PRIVACY_URL, THIRD_PARTY_URL
   <div class="wrap">
     <div class="flex flex-wrap items-start justify-between gap-5">
       <div>
-        <div
-          class="flex items-center gap-2 text-[15px] font-bold text-night-ink"
-        >
-          <Logo variant="dark" size={25} />
-          <span>行迹<span
-              class="ml-0.5 font-mono text-[11px] font-medium text-night-muted"
-              >DayTrail</span
-            ></span
-          >
-        </div>
+        <Brand variant="dark" size={25} />
         <p class="mt-1.5">{t.tagline}</p>
       </div>
       <nav

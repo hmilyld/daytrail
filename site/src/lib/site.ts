@@ -1,9 +1,7 @@
-import versionData from "../data/app-version.json";
+import versionData from "../data/generated/app-version.json";
 
 export type Locale = "zh" | "en";
 export type PageKey = "home" | "faq" | "changelog";
-
-export const LOCALES: readonly Locale[] = ["zh", "en"] as const;
 
 export const SITE_URL = "https://daytrail.hmilyld.com";
 export const WEB_URL = "https://web.daytrail.hmilyld.com/";
@@ -27,7 +25,7 @@ const PAGE_PATHS: Record<PageKey, string> = {
 };
 
 /** 中文是默认语言不带前缀；英文页面统一挂在 /en/ 下。 */
-export function localizePath(locale: Locale, path: string): string {
+function localizePath(locale: Locale, path: string): string {
   if (locale === "zh") return path;
   return path === "/" ? "/en/" : `/en${path}`;
 }

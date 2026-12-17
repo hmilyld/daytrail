@@ -29,8 +29,9 @@ pnpm --dir site preview    # 预览 site/dist
 
 其他脚本：
 
-- `pnpm --dir site sync`：把仓库根目录的 `CHANGELOG.md` 与 `gradle.properties` 同步成 `src/data/changelog.zh.json`、`src/data/app-version.json`。根目录这两份文件仍是唯一数据源；`build` 与 `verify` 会以 `--check` 校验快照，忘记同步时直接失败。
-- `pnpm --dir site make:cards`：用本机 Edge / Chrome 无头模式重新生成 `public/og-zh.png`、`public/og-en.png`、`public/apple-touch-icon.png`（可用 `BROWSER_PATH` 指定浏览器）。只在视觉改动后手动运行，产物提交进仓库。
+- `pnpm --dir site sync`：把仓库根目录的 `CHANGELOG.md` 与 `gradle.properties` 同步成 `src/data/generated/changelog.zh.json`、`src/data/generated/app-version.json`。根目录这两份文件仍是唯一数据源；`build` 与 `verify` 会以 `--check` 校验快照，忘记同步时直接失败。
+- `pnpm --dir site make:cards`：用本机 Edge / Chrome 无头模式重新生成 `public/og-zh.png`、`public/og-en.png`、`public/apple-touch-icon.png`（可用 `BROWSER_PATH` 指定浏览器）。分享图文案直接读取 `src/i18n/landing.ts`，不在脚本里重复维护；只在文案或视觉改动后手动运行，产物提交进仓库。
+- `pnpm --dir site test`：运行 `tests/` 下的 `node:test` 单测（内容同步解析、行内 Markdown、年轮、采样节拍）；Node 22 原生执行 `.ts` 测试目标。
 
 ## 目录结构
 
@@ -38,30 +39,40 @@ pnpm --dir site preview    # 预览 site/dist
 site/
 ├── astro.config.mjs         i18n、sitemap、Tailwind Vite 插件
 ├── public/                  favicon、og 图、robots、_headers（CSP）
-├── scripts/
-│   ├── sync-content.mjs     根目录数据源 → src/data 快照（含 --check 与单测）
+├── scripts/                 构建期可执行脚本
+│   ├── sync-content.mjs     根目录数据源 → src/data/generated 快照（含 --check）
 │   ├── finalize-headers.mjs 构建后把内联脚本 sha256 写进 dist/_headers 的 CSP
 │   ├── check-dist.mjs       构建产物自检：必需文件、站内链接、元信息、占位符
-│   └── make-cards.mjs       生成分享图与 touch icon
+│   └── make-cards.mjs       生成分享图与 touch icon（文案来自 src/i18n/landing.ts）
+├── tests/                   node:test 单测，按被测模块命名
+│   ├── sync-content.test.mjs
+│   ├── markdown.test.mjs
+│   ├── year-ring.test.mjs
+│   └── tempo.test.mjs
 └── src/
     ├── pages/               路由：/、/en/、/faq/、/en/faq/、/changelog/、/en/changelog/、404
     ├── views/               每个页面的组合视图（HomePage / FaqPage / ChangelogPage / NotFoundPage）
     ├── layouts/BaseLayout.astro
-    ├── components/          顶栏、页脚、路石标志、首屏手机模型与各区块
-    ├── i18n/                界面文案、FAQ、页面文案（zh / en 各一份）
-    ├── data/                同步得到的版本与日志快照；changelog.en.json 是英文翻译覆盖文件
-    ├── lib/                 站点常量与路径、日志合并、行内 Markdown、年轮示意数据
-    └── styles/global.css    Tailwind 入口与苔石 tokens
+    ├── components/          顶栏、页脚、品牌字标、路石标志、首屏手机模型与各区块
+    ├── i18n/                聚合入口（landing / faq / common / changelog-page / not-found）
+    │   ├── types.ts         全部文案字典的接口
+    │   └── locales/         中英文数据（landing.zh/en.ts、faq.zh/en.ts）
+    ├── data/
+    │   ├── generated/       同步得到的版本与日志快照（不要手改）
+    │   └── changelog.en.json 英文翻译覆盖文件
+    ├── lib/                 站点常量与路径、日志合并、行内 Markdown、年轮示意、采样节拍
+    └── styles/global.css    Tailwind 入口、苔石 tokens 与跨组件共享的组件样式
 ```
 
-FAQ 与更新日志使用类型化数据（`src/i18n/faq.ts`、`src/data/*.json`），没有引入 Markdown 渲染管线。
+FAQ 与更新日志使用类型化数据（`src/i18n/`、`src/data/*.json`），没有引入 Markdown 渲染管线。跨组件共享的类样式（如采样节拍图）统一放在 `global.css` 的 `@layer components`，组件内只保留真正作用域内的样式。
 
 ## 设计约定
 
 - **颜色只取自 App 的苔石主题**（`TrailColors.kt`）：燕麦纸 `#F3EADC`、暖纸卡 `#FFFDF8`、苔墨 `#264E40`、赤陶 `#B4482B`（只用于记录 / 当前位置 / 今天）、赭石 `#8C5E1B`、松墨夜 `#141A17`。tokens 定义在 `src/styles/global.css` 的 `@theme` 里，组件里不写裸色值（地图示意图与插画里的固定色除外，它们复刻自 App 插画）。
 - **不改变「无外部请求」的承诺**：系统字体栈、内联 SVG、无统计脚本。新增依赖前先问它会不会让页面多一次网络请求。
 - **手机模型只用 HTML / CSS / SVG 重绘**，不使用截图。
-- **复制与翻译**：所有页面文案在 `src/i18n/`；英文更新日志翻译放 `src/data/changelog.en.json`，按版本号作 key，未翻译的旧版本在英文页显示中文原文并自动加「Chinese original」标记。最近几版已补齐（0.18.0 / 0.17.0 / 0.16.1 / 0.16.0 / 0.15.0）。
+- **文案与翻译**：所有页面文案在 `src/i18n/`，中英文数据分文件放在 `src/i18n/locales/`；英文更新日志翻译放 `src/data/changelog.en.json`，按版本号作 key，未翻译的旧版本在英文页显示中文原文并自动加「Chinese original」标记。最近几版已补齐（0.18.0 / 0.17.0 / 0.16.1 / 0.16.0 / 0.15.0）。
+- **分享图单一来源**：OG 图里的标题、摘要、标签与手机卡片文案由 `make-cards.mjs` 从 `landing.ts` 读取；改对外口径时同步更新 `share` 字段，再重新运行 `make:cards`。
 - **更新日志单一来源**：先在根目录 `CHANGELOG.md` 写，再跑 `pnpm --dir site sync`。推荐同步更新 `changelog.en.json`；`sync`/单测会挡住快照漂移与版本号不一致。
 - **CSP**：`public/_headers` 的 `script-src` 带 `__SCRIPT_HASHES__` 占位符，Astro 会把小脚本内联进 HTML，所以 `finalize-headers.mjs` 构建后计算每个内联脚本的 sha256 并替换占位符；`check-dist.mjs` 断言没有残留占位符。改 CSP 或改脚本部署方式时保留这条链路。
 - **无障碍**：`prefers-reduced-motion` 下不跑路线绘制与计数，全部链接与 FAQ 可用键盘操作（FAQ 用原生 `<details>`），触达目标不小于 44px，焦点环可见。

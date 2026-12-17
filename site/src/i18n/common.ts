@@ -1,20 +1,9 @@
 import type { Locale } from "../lib/site";
+import type { FooterCopy, NavCopy } from "./types";
 
-export interface NavCopy {
-  home: string;
-  privacy: string;
-  tempo: string;
-  review: string;
-  faq: string;
-  changelog: string;
-  web: string;
-  cta: string;
-  primaryLabel: string;
-  languageLabel: string;
-  skipToContent: string;
-  zhLabel: string;
-  enLabel: string;
-}
+export type { FooterCopy, NavCopy } from "./types";
+
+const YEAR = new Date().getFullYear();
 
 export const navCopy: Record<Locale, NavCopy> = {
   zh: {
@@ -49,20 +38,6 @@ export const navCopy: Record<Locale, NavCopy> = {
   },
 };
 
-export interface FooterCopy {
-  tagline: string;
-  navLabel: string;
-  links: {
-    github: string;
-    releases: string;
-    web: string;
-    privacy: string;
-    thirdParty: string;
-  };
-  license: string;
-  staticNote: string;
-}
-
 export const footerCopy: Record<Locale, FooterCopy> = {
   zh: {
     tagline: "把路记下来，只记给自己。",
@@ -74,7 +49,7 @@ export const footerCopy: Record<Locale, FooterCopy> = {
       privacy: "隐私政策",
       thirdParty: "第三方组件",
     },
-    license: "© 2026 行迹 DayTrail · MIT License",
+    license: `© ${YEAR} 行迹 DayTrail · MIT License`,
     staticNote: "这个页面是静态的：没有 Cookie、统计脚本或外部字体请求。",
   },
   en: {
@@ -87,7 +62,7 @@ export const footerCopy: Record<Locale, FooterCopy> = {
       privacy: "Privacy policy",
       thirdParty: "Third-party notices",
     },
-    license: "© 2026 DayTrail · MIT License",
+    license: `© ${YEAR} DayTrail · MIT License`,
     staticNote: "This page is static: no cookies, analytics scripts or external font requests.",
   },
 };
