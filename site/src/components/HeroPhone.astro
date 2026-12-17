@@ -1,0 +1,426 @@
+---
+import { landingCopy } from "../i18n/landing";
+import type { Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = landingCopy[locale];
+const p = copy.phone;
+---
+
+<div class="relative">
+  <div class="phone-shell" role="group" aria-label={copy.hero.phoneAria}>
+    <div class="phone-screen">
+      <div class="phone-status" aria-hidden="true">
+        <span>{p.time}</span><span>{p.net}</span>
+      </div>
+      <div class="flex items-start justify-between px-1 pb-2.5">
+        <div>
+          <div class="text-[20px] leading-tight font-bold tracking-[-0.02em]">
+            {p.title}
+          </div>
+          <div class="mt-0.5 text-[11.5px] text-muted">{p.date}</div>
+        </div>
+        <span class="status-chip"><i></i>{p.recording}</span>
+      </div>
+
+      <div class="hero-card">
+        <div class="mini-map">
+          <svg
+            class="map"
+            viewBox="0 0 280 170"
+            preserveAspectRatio="xMidYMid slice"
+            role="img"
+            aria-label={p.mapAria}
+          >
+            <rect width="280" height="170" fill="#E6EEDF"></rect>
+            <path
+              d="M0 0h280v50c-42 8-56 22-96 18S112 42 72 54 24 72 0 66Z"
+              fill="#D8E5CF"></path>
+            <path d="M-10 152c60-24 104-12 156 20L-10 194Z" fill="#D8E5CF"
+            ></path>
+            <path
+              d="M-10 26c62 10 118-14 178-2s84-8 124 4"
+              fill="none"
+              stroke="#BFD6D1"
+              stroke-width="15"
+              opacity=".9"></path>
+            <g
+              fill="none"
+              stroke="#F7F1E5"
+              stroke-width="10"
+              stroke-linecap="round"
+            >
+              <path d="M-8 96c52-8 88 4 128 18s96 10 170-18"></path>
+              <path d="M96-8c4 46 18 74 58 104s58 48 62 84"></path>
+            </g>
+            <g
+              fill="none"
+              stroke="#FFFDF8"
+              stroke-width="6.5"
+              stroke-linecap="round"
+            >
+              <path d="M-8 96c52-8 88 4 128 18s96 10 170-18"></path>
+              <path d="M96-8c4 46 18 74 58 104s58 48 62 84"></path>
+            </g>
+            <g
+              fill="none"
+              stroke="#F7F1E5"
+              stroke-width="3"
+              stroke-linecap="round"
+              opacity=".9"
+            >
+              <path d="M22 10c22 44 16 86 6 150"></path>
+              <path d="M150 160c8-40 34-56 70-60s44-16 54-34"></path>
+            </g>
+            <path
+              class="route"
+              pathLength="1"
+              d="M 30 134 C 48 120, 62 126, 78 110 S 98 86, 122 96 S 150 124, 176 112 S 202 92, 218 78"
+              fill="none"
+              stroke="#264E40"
+              stroke-width="4.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+            <circle
+              cx="30"
+              cy="134"
+              r="4.6"
+              fill="#FFFDF8"
+              stroke="#264E40"
+              stroke-width="2.4"></circle>
+            <g class="pulse-ring">
+              <circle
+                cx="218"
+                cy="78"
+                r="10"
+                fill="none"
+                stroke="#B4482B"
+                stroke-width="1.6"></circle>
+            </g>
+            <circle
+              class="here"
+              cx="218"
+              cy="78"
+              r="5.6"
+              fill="#B4482B"
+              stroke="#FFFDF8"
+              stroke-width="2.4"></circle>
+          </svg>
+          <span class="map-tag">{p.mapTag}</span>
+          <span class="map-btn" aria-hidden="true">
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="#264E40"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><path d="M6 2H2v4M10 2h4v4M14 10v4h-4M2 10v4h4"></path></svg
+            >
+          </span>
+        </div>
+
+        <div class="phone-metrics">
+          <div>
+            <b data-count data-to="12.4" data-dec="1">12.4</b>
+            <span>{p.metrics.distance}</span>
+          </div>
+          <div>
+            <b data-count data-min="86">1h 26m</b>
+            <span>{p.metrics.duration}</span>
+          </div>
+          <div>
+            <b data-count data-to="3" data-dec="0">3</b>
+            <span>{p.metrics.stays}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-trips">
+        <div class="mb-0.5 text-[11px] font-semibold text-muted">
+          {p.tripsTitle}
+        </div>
+        {
+          p.trips.map((trip) => (
+            <div class="flex items-center gap-2 py-1.5 text-[12px] [&+&]:border-t [&+&]:border-hair">
+              <span class="w-[34px] flex-none font-mono text-[10px] text-muted">
+                {trip.time}
+              </span>
+              <span class="flex-1 truncate">{trip.name}</span>
+              <span class="flex-none font-mono text-[10.5px] text-muted">
+                {trip.km}
+              </span>
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="flex justify-end gap-1.5 pt-2.5">
+        <span class="phone-pause">{p.pause}</span>
+        <span class="phone-stop">{p.stop}</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .phone-shell {
+    width: 100%;
+    max-width: 304px;
+    margin-inline: auto;
+    padding: 9px;
+    border-radius: 44px;
+    background: #1c2721;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 253 248 / 0.1),
+      0 40px 64px -34px rgb(50 40 20 / 0.55),
+      0 16px 28px -20px rgb(50 40 20 / 0.35);
+  }
+
+  .phone-screen {
+    padding: 12px 11px;
+    border-radius: 36px;
+    background: var(--color-paper);
+    overflow: hidden;
+  }
+
+  .phone-status {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 10px 7px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--color-muted);
+  }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--color-clay-soft);
+    color: var(--color-clay-ink);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .status-chip i {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-clay);
+  }
+
+  .hero-card {
+    padding: 8px 8px 4px;
+    border: 1px solid rgb(30 42 36 / 0.06);
+    border-radius: 22px;
+    background: var(--color-card);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 14px 24px -20px rgb(70 45 20 / 0.4);
+  }
+
+  .mini-map {
+    position: relative;
+    height: 152px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #e6eedf;
+  }
+
+  .map {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .map-tag {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgb(255 253 248 / 0.9);
+    box-shadow: 0 2px 6px rgb(30 42 36 / 0.08);
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+
+  .map-btn {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgb(255 253 248 / 0.92);
+    box-shadow: 0 2px 8px rgb(30 42 36 / 0.12);
+  }
+
+  .phone-metrics {
+    display: flex;
+    padding: 10px 2px 8px;
+  }
+
+  .phone-metrics > div {
+    flex: 1;
+    text-align: center;
+  }
+
+  .phone-metrics > div + div {
+    border-left: 1px solid var(--color-hair);
+  }
+
+  .phone-metrics b {
+    display: block;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-metrics span {
+    display: block;
+    margin-top: 1px;
+    font-size: 10.5px;
+    color: var(--color-muted);
+  }
+
+  .phone-trips {
+    margin-top: 8px;
+    padding: 10px 12px 8px;
+    border: 1px solid rgb(30 42 36 / 0.05);
+    border-radius: 18px;
+    background: var(--color-paper-2);
+  }
+
+  .phone-pause,
+  .phone-stop {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .phone-pause {
+    background: var(--color-moss);
+    color: var(--color-on-moss);
+  }
+
+  .phone-stop {
+    border: 1px solid var(--color-outline);
+    background: var(--color-paper-2);
+  }
+
+  .route {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: hp-draw 1.9s cubic-bezier(0.55, 0.06, 0.25, 1) 0.35s forwards;
+  }
+
+  .here {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hp-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) 1.9s forwards;
+  }
+
+  .pulse-ring {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hp-pulse 3s ease-out 2.3s infinite;
+  }
+
+  @keyframes hp-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes hp-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes hp-pulse {
+    0% {
+      opacity: 0.55;
+      transform: scale(0.8);
+    }
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(2.5);
+    }
+  }
+
+  @media (max-width: 699px) {
+    .phone-shell {
+      max-width: 286px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .route {
+      stroke-dashoffset: 0;
+      animation: none;
+    }
+    .here {
+      opacity: 1;
+      animation: none;
+    }
+    .pulse-ring {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const counters = document.querySelectorAll<HTMLElement>("[data-count]");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const formatMinutes = (value: number) =>
+    value >= 60
+      ? `${Math.floor(value / 60)}h ${Math.round(value % 60)}m`
+      : `${Math.round(value)}m`;
+
+  if (!reduceMotion) {
+    counters.forEach((el) => {
+      const minutes = el.dataset.min ? Number(el.dataset.min) : null;
+      const decimals = Number(el.dataset.dec ?? "0");
+      const target = minutes ?? Number(el.dataset.to ?? "0");
+      const format =
+        minutes !== null ? formatMinutes : (value: number) => value.toFixed(decimals);
+      const start = performance.now() + 250;
+      const duration = 1500;
+
+      el.textContent = format(0);
+      const tick = (now: number) => {
+        const progress = Math.min(1, Math.max(0, (now - start) / duration));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = format(target * eased);
+        if (progress < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+</script>

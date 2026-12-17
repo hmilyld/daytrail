@@ -1,0 +1,34 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<svg
+  class={className}
+  viewBox="0 0 600 520"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1"
+  aria-hidden="true"
+>
+  <g transform="rotate(-14 330 240)" opacity=".55">
+    <ellipse cx="330" cy="240" rx="280" ry="190"></ellipse>
+    <ellipse cx="330" cy="240" rx="246" ry="166"></ellipse>
+    <ellipse cx="330" cy="240" rx="210" ry="140"></ellipse>
+    <ellipse cx="330" cy="240" rx="172" ry="113"></ellipse>
+    <ellipse cx="330" cy="240" rx="136" ry="88"></ellipse>
+    <ellipse cx="330" cy="240" rx="98" ry="62"></ellipse>
+    <ellipse cx="330" cy="240" rx="60" ry="36"></ellipse>
+    <ellipse cx="330" cy="240" rx="24" ry="13"></ellipse>
+  </g>
+  <g transform="rotate(18 90 430)" opacity=".35">
+    <ellipse cx="90" cy="430" rx="190" ry="120"></ellipse>
+    <ellipse cx="90" cy="430" rx="152" ry="94"></ellipse>
+    <ellipse cx="90" cy="430" rx="112" ry="68"></ellipse>
+    <ellipse cx="90" cy="430" rx="72" ry="42"></ellipse>
+    <ellipse cx="90" cy="430" rx="34" ry="19"></ellipse>
+  </g>
+</svg>

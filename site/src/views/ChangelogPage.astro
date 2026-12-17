@@ -1,0 +1,129 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Contours from "../components/Contours.astro";
+import { changelogPageCopy } from "../i18n/pages";
+import { getChangelog } from "../lib/changelog";
+import { renderInlineMarkdown } from "../lib/markdown";
+import { releaseTagUrl, type Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = changelogPageCopy[locale];
+const releases = getChangelog(locale);
+const hasUntranslated = releases.some((release) => !release.translated);
+---
+
+<BaseLayout
+  locale={locale}
+  page="changelog"
+  title={t.metaTitle}
+  description={t.metaDescription}
+>
+  <section class="relative overflow-hidden border-b border-hair">
+    <Contours
+      class="pointer-events-none absolute -top-[45%] -right-[8%] h-auto w-[min(620px,80%)] text-moss opacity-40"
+    />
+    <div class="wrap relative py-12 min-[700px]:py-16">
+      <p class="kicker">{t.kicker}</p>
+      <h1
+        class="mt-3 max-w-[22em] text-[clamp(2rem,5vw,2.9rem)] leading-[1.16] font-bold tracking-[-0.035em] text-balance"
+      >
+        {t.title}
+      </h1>
+      <p class="mt-4 max-w-[44em] text-[14.5px] leading-[1.8] text-muted text-pretty">
+        {t.lead}
+      </p>
+    </div>
+  </section>
+
+  <section class="py-8 min-[700px]:py-12">
+    <div class="wrap">
+      {
+        hasUntranslated && (
+          <p class="mb-8 rounded-[16px] border border-ochre/25 bg-ochre-soft/60 px-4 py-3 text-[13px] leading-[1.7] text-ink">
+            {t.untranslatedNote}
+          </p>
+        )
+      }
+
+      <div class="border-t border-hair">
+        {
+          releases.map((release, index) => (
+            <article
+              id={`v${release.version}`}
+              class="grid gap-4 border-b border-hair py-8 min-[760px]:grid-cols-[200px_minmax(0,1fr)] min-[760px]:gap-10 min-[760px]:py-10"
+            >
+              <header class="min-[760px]:sticky min-[760px]:top-24 min-[760px]:self-start">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-mono text-[21px] font-bold tracking-[-0.02em]">
+                    v{release.version}
+                  </h2>
+                  {index === 0 && (
+                    <span class="rounded-full bg-clay-soft px-2.5 py-0.5 text-[11px] font-semibold text-clay-ink">
+                      {t.latest}
+                    </span>
+                  )}
+                </div>
+                <time
+                  datetime={release.date}
+                  class="mt-1 block font-mono text-[11.5px] text-muted"
+                >
+                  {release.date}
+                </time>
+                {!release.translated && (
+                  <span class="mt-2 inline-block rounded-full border border-ochre/30 px-2.5 py-0.5 text-[11px] font-semibold text-ochre">
+                    {t.untranslatedTag}
+                  </span>
+                )}
+                <div class="mt-3">
+                  <a
+                    class="text-[12px] font-semibold text-moss underline decoration-moss/30 underline-offset-4 transition-colors hover:decoration-moss"
+                    href={releaseTagUrl(release.version)}
+                    rel="noopener noreferrer"
+                  >
+                    {t.viewRelease}
+                  </a>
+                </div>
+              </header>
+
+              <div>
+                {release.summary.map((paragraph) => (
+                  <p class="mb-3 text-[14px] leading-[1.8] text-muted">
+                    {paragraph}
+                  </p>
+                ))}
+                {release.sections.map((section) => (
+                  <section class="mt-5 first:mt-0">
+                    {section.title && (
+                      <h3 class="mb-2 flex items-center gap-2 text-[12.5px] font-semibold text-moss">
+                        <span
+                          class="h-[2px] w-3 rounded bg-current"
+                          aria-hidden="true"
+                        />
+                        {section.title}
+                      </h3>
+                    )}
+                    <ul class="prose-changelog space-y-2 text-[13.5px] leading-[1.75]">
+                      {section.items.map((item) => (
+                        <li class="flex gap-2.5">
+                          <span
+                            class="mt-[9px] h-1.5 w-1.5 flex-none rounded-full bg-outline"
+                            aria-hidden="true"
+                          />
+                          <span set:html={renderInlineMarkdown(item)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+</BaseLayout>

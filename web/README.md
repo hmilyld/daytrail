@@ -1,6 +1,6 @@
 # DayTrail Web
 
-> 线上地址：<https://daytrail.hmilyld.com>
+> 线上地址：<https://web.daytrail.hmilyld.com>（产品介绍站在 <https://daytrail.hmilyld.com>）
 
 把 DayTrail 的备份在电脑上打开，看轨迹、看统计。
 

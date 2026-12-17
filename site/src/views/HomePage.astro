@@ -1,0 +1,49 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Hero from "../components/Hero.astro";
+import PrivacySection from "../components/PrivacySection.astro";
+import TempoSection from "../components/TempoSection.astro";
+import ReviewSection from "../components/ReviewSection.astro";
+import DataSection from "../components/DataSection.astro";
+import MoreSection from "../components/MoreSection.astro";
+import GetSection from "../components/GetSection.astro";
+import { landingCopy } from "../i18n/landing";
+import { APP_VERSION, GITHUB_URL, HTML_LANG, type Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = landingCopy[locale];
+const jsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: locale === "zh" ? "行迹 DayTrail" : "DayTrail",
+  operatingSystem: "Android 12+",
+  applicationCategory: "UtilitiesApplication",
+  softwareVersion: APP_VERSION,
+  license: "https://opensource.org/license/mit",
+  inLanguage: HTML_LANG[locale],
+  description: copy.metaDescription,
+  sameAs: GITHUB_URL,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "CNY" },
+}).replace(/</g, "\\u003c");
+---
+
+<BaseLayout
+  locale={locale}
+  page="home"
+  title={copy.metaTitle}
+  description={copy.metaDescription}
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={jsonLd}
+  ></script>
+  <Hero locale={locale} />
+  <PrivacySection locale={locale} />
+  <TempoSection locale={locale} />
+  <ReviewSection locale={locale} />
+  <DataSection locale={locale} />
+  <MoreSection locale={locale} />
+  <GetSection locale={locale} />
+</BaseLayout>

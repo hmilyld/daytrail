@@ -1,0 +1,26 @@
+---
+/** 路石（cairn）标志：三块叠放的软陶石头，颜色取自 App 启动图标。 */
+interface Props {
+  variant?: "light" | "dark";
+  size?: number;
+  class?: string;
+}
+
+const { variant = "light", size = 27, class: className } = Astro.props;
+const palette =
+  variant === "dark"
+    ? { base: "#A6CBB5", middle: "#FFB59D", top: "#E9B96A" }
+    : { base: "#264E40", middle: "#B4482B", top: "#8C5E1B" };
+---
+
+<svg
+  viewBox="0 0 32 32"
+  width={size}
+  height={size}
+  aria-hidden="true"
+  class={className}
+>
+  <ellipse cx="16" cy="23.6" rx="11" ry="5.2" fill={palette.base}></ellipse>
+  <ellipse cx="15" cy="16.1" rx="7.4" ry="4.2" fill={palette.middle}></ellipse>
+  <ellipse cx="16.5" cy="9.9" rx="4.2" ry="2.7" fill={palette.top}></ellipse>
+</svg>

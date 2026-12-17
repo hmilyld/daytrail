@@ -1,0 +1,31 @@
+{
+  "name": "daytrail-site",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "preview": "astro preview",
+    "sync": "node scripts/sync-content.mjs",
+    "finalize": "node scripts/finalize-headers.mjs",
+    "make:cards": "node scripts/make-cards.mjs",
+    "build": "node scripts/sync-content.mjs --check && astro build && node scripts/finalize-headers.mjs && node scripts/check-dist.mjs",
+    "check": "astro check",
+    "test": "node --test scripts/*.test.mjs",
+    "verify": "node scripts/sync-content.mjs --check && node --test scripts/*.test.mjs && astro check && astro build && node scripts/finalize-headers.mjs && node scripts/check-dist.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "3.7.8",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.2",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "typescript": "~6.0.3"
+  }
+}

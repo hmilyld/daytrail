@@ -1,0 +1,183 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Contours from "../components/Contours.astro";
+import { faqCopy } from "../i18n/faq";
+import { navCopy } from "../i18n/common";
+import { HTML_LANG, ISSUES_URL, SECURITY_URL, type Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = faqCopy[locale];
+const nav = navCopy[locale];
+const flatItems = t.groups.flatMap((group) => group.items);
+
+const jsonLd = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  inLanguage: HTML_LANG[locale],
+  mainEntity: flatItems.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: item.answer.join(" "),
+    },
+  })),
+}).replace(/</g, "\\u003c");
+---
+
+<BaseLayout
+  locale={locale}
+  page="faq"
+  title={t.metaTitle}
+  description={t.metaDescription}
+>
+  <script is:inline slot="head" type="application/ld+json" set:html={jsonLd}
+  ></script>
+
+  <section class="relative overflow-hidden border-b border-hair">
+    <Contours
+      class="pointer-events-none absolute -top-[45%] -right-[8%] h-auto w-[min(620px,80%)] text-moss opacity-40"
+    />
+    <div class="wrap relative py-12 min-[700px]:py-16">
+      <p class="kicker">{t.kicker}</p>
+      <h1
+        class="mt-3 max-w-[20em] text-[clamp(2rem,5vw,2.9rem)] leading-[1.16] font-bold tracking-[-0.035em] text-balance"
+      >
+        {t.title}
+      </h1>
+      <p class="mt-4 max-w-[44em] text-[14.5px] leading-[1.8] text-muted text-pretty">
+        {t.lead}
+      </p>
+    </div>
+  </section>
+
+  <section class="py-12 min-[700px]:py-16">
+    <div
+      class="wrap grid gap-10 min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:gap-16"
+    >
+      <aside class="hidden min-[900px]:block">
+        <nav class="sticky top-24" aria-label={nav.primaryLabel}>
+          <ul class="space-y-1.5 border-l border-hair pl-4 text-[13px]">
+            {
+              t.groups.map((group, groupIndex) => (
+                <li>
+                  <a
+                    class="block py-1 text-muted no-underline transition-colors hover:text-ink"
+                    href={`#group-${groupIndex + 1}`}
+                  >
+                    {group.title}
+                  </a>
+                </li>
+              ))
+            }
+            <li>
+              <a
+                class="block py-1 text-moss no-underline transition-colors hover:text-moss-dark"
+                href="#still-questions"
+              >
+                {t.help.title}
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+
+      <div>
+        <nav
+          class="mb-8 flex flex-wrap gap-2 min-[900px]:hidden"
+          aria-label={nav.primaryLabel}
+        >
+          {
+            t.groups.map((group, groupIndex) => (
+              <a
+                class="rounded-full border border-outline bg-card px-3 py-1.5 text-[12.5px] font-medium no-underline"
+                href={`#group-${groupIndex + 1}`}
+              >
+                {group.title}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="space-y-12">
+          {
+            t.groups.map((group, groupIndex) => (
+              <section
+                id={`group-${groupIndex + 1}`}
+                aria-labelledby={`group-title-${groupIndex + 1}`}
+              >
+                <h2
+                  id={`group-title-${groupIndex + 1}`}
+                  class="text-[19px] font-bold tracking-[-0.015em]"
+                >
+                  {group.title}
+                </h2>
+                <div class="mt-3 border-t border-hair">
+                  {group.items.map((item, itemIndex) => (
+                    <details
+                      id={item.id}
+                      class="group border-b border-hair"
+                      open={groupIndex === 0 && itemIndex === 0}
+                    >
+                      <summary class="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] leading-[1.5] font-semibold [&::-webkit-details-marker]:hidden">
+                        <span>{item.question}</span>
+                        <span
+                          class="grid h-7 w-7 flex-none place-items-center rounded-full border border-outline bg-card text-moss transition-transform duration-200 group-open:rotate-45"
+                          aria-hidden="true"
+                        >
+                          <svg
+                            width="13"
+                            height="13"
+                            viewBox="0 0 14 14"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            ><path d="M7 1.5v11M1.5 7h11"></path></svg
+                          >
+                        </span>
+                      </summary>
+                      <div class="space-y-2.5 pr-2 pb-5 text-[14px] leading-[1.8] text-muted min-[700px]:pr-10">
+                        {item.answer.map((paragraph) => (
+                          <p>{paragraph}</p>
+                        ))}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            ))
+          }
+        </div>
+
+        <div
+          id="still-questions"
+          class="mt-14 rounded-[24px] border border-[rgb(30_42_36/0.06)] bg-card p-6 shadow-[inset_0_1px_0_#fff,0_28px_50px_-38px_rgb(70_45_20/0.45)]"
+        >
+          <h2 class="text-[18px] font-bold tracking-[-0.015em]">
+            {t.help.title}
+          </h2>
+          <p class="mt-2 max-w-[42em] text-[13.5px] leading-[1.75] text-muted">
+            {t.help.body}
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2.5">
+            <a
+              class="btn btn-primary btn-sm"
+              href={ISSUES_URL}
+              rel="noopener noreferrer">{t.help.cta}</a
+            >
+            <a
+              class="btn btn-ghost btn-sm"
+              href={SECURITY_URL}
+              rel="noopener noreferrer">{t.help.securityCta}</a
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

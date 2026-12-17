@@ -1,0 +1,306 @@
+---
+import { landingCopy } from "../i18n/landing";
+import type { Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = landingCopy[locale];
+const s = copy.tempo;
+const initial = s.tiers[0];
+const TICKS = [10, 20, 50];
+const MAX_RAIL_MINUTES = 10;
+
+function dotPositions(stepMin: number): number[] {
+  const positions: number[] = [];
+  for (let index = 0; index * stepMin <= MAX_RAIL_MINUTES + 1e-9; index++) {
+    positions.push(Number((((index * stepMin) / MAX_RAIL_MINUTES) * 100).toFixed(2)));
+  }
+  return positions;
+}
+
+const initialAria = `${initial.label} — ${initial.rows
+  .map((row) => `${row.label} ${row.duration}`)
+  .join(" · ")}`;
+const tierDataJson = JSON.stringify(s.tiers).replace(/</g, "\\u003c");
+---
+
+<section id="tempo" class="py-[52px] min-[700px]:py-[70px]">
+  <div class="wrap">
+    <div class="max-w-[600px]">
+      <p class="kicker">{s.kicker}</p>
+      <h2 class="section-title">{s.titleLine1}<br />{s.titleLine2}</h2>
+      <p class="section-lead">{s.lead}</p>
+    </div>
+
+    <div
+      class="mt-[34px] grid items-center gap-7 min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] min-[700px]:gap-[34px]"
+    >
+      <div>
+        <div
+          class="tempo-seg mb-4 inline-flex gap-1 rounded-full border border-hair bg-tint p-1"
+          role="group"
+          aria-label={s.groupLabel}
+        >
+          {
+            s.tiers.map((tier, index) => (
+              <button
+                type="button"
+                data-tier={tier.key}
+                aria-pressed={index === 0 ? "true" : "false"}
+              >
+                {tier.button}
+              </button>
+            ))
+          }
+        </div>
+
+        <p
+          id="tempo-note"
+          class="text-[14.5px] leading-[1.8] min-[700px]:min-h-[52px]"
+          aria-live="polite"
+        >
+          {initial.note}
+        </p>
+
+        <ul class="mt-[18px]">
+          {
+            s.ticks.map((tick, index) => (
+              <li
+                class:list={[
+                  "relative border-t border-hair py-2.5 pr-0 pl-[18px] text-[13px] leading-[1.65] text-muted",
+                  "before:absolute before:top-[17px] before:left-0.5 before:h-1.5 before:w-1.5 before:rounded-full before:bg-moss",
+                  index === s.ticks.length - 1 && "border-b",
+                ]}
+              >
+                {tick}
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="tempo-instrument">
+        <div
+          class="flex items-baseline justify-between pb-2 text-[12px] text-muted"
+        >
+          <span>{s.instrumentHead}</span>
+          <span id="tempo-tier" class="font-bold text-moss">{initial.label}</span>
+        </div>
+
+        <div class="tempo-rails" id="tempo-rails" role="img" aria-label={initialAria}>
+          {
+            initial.rows.map((row) => (
+              <div class="tempo-rail-row">
+                <span class="tempo-rail-label">{row.label}</span>
+                <div class="tempo-rail">
+                  {TICKS.map((tick) => (
+                    <i class="tempo-tick" style={`left:${tick}%`} />
+                  ))}
+                  {dotPositions(row.stepMin).map((position, index) => (
+                    <i
+                      class="tempo-dot"
+                      style={`left:${position}%;animation-delay:${index * 22}ms`}
+                    />
+                  ))}
+                </div>
+                <span class="tempo-rail-val">{row.duration}</span>
+              </div>
+            ))
+          }
+        </div>
+
+        <div
+          class="flex flex-wrap justify-between gap-2.5 pt-[11px] text-[11.5px] text-muted"
+        >
+          <span>{s.instrumentFootLeft}</span>
+          <span>{s.instrumentFootRight}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="tempo-data" set:html={tierDataJson}></script>
+
+<script>
+  interface TierRow {
+    label: string;
+    stepMin: number;
+    duration: string;
+  }
+
+  interface Tier {
+    key: string;
+    label: string;
+    note: string;
+    rows: TierRow[];
+  }
+
+  const TICKS = [10, 20, 50];
+  const MAX_RAIL_MINUTES = 10;
+
+  const dataElement = document.getElementById("tempo-data");
+  const railsElement = document.getElementById("tempo-rails");
+  const noteElement = document.getElementById("tempo-note");
+  const tierLabelElement = document.getElementById("tempo-tier");
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".tempo-seg button"));
+
+  if (dataElement && railsElement && noteElement && tierLabelElement) {
+    const tiers = JSON.parse(dataElement.textContent ?? "[]") as Tier[];
+
+    const dotPositions = (stepMin: number): number[] => {
+      const positions: number[] = [];
+      for (let index = 0; index * stepMin <= MAX_RAIL_MINUTES + 1e-9; index++) {
+        positions.push(
+          Number((((index * stepMin) / MAX_RAIL_MINUTES) * 100).toFixed(2)),
+        );
+      }
+      return positions;
+    };
+
+    const renderTier = (key: string) => {
+      const tier = tiers.find((item) => item.key === key) ?? tiers[0];
+      if (!tier) return;
+
+      noteElement.textContent = tier.note;
+      tierLabelElement.textContent = tier.label;
+      railsElement.innerHTML = tier.rows
+        .map((row) => {
+          const ticks = TICKS.map(
+            (tick) => `<i class="tempo-tick" style="left:${tick}%"></i>`,
+          ).join("");
+          const dots = dotPositions(row.stepMin)
+            .map(
+              (position, index) =>
+                `<i class="tempo-dot" style="left:${position}%;animation-delay:${index * 22}ms"></i>`,
+            )
+            .join("");
+          return `<div class="tempo-rail-row"><span class="tempo-rail-label">${row.label}</span><div class="tempo-rail">${ticks}${dots}</div><span class="tempo-rail-val">${row.duration}</span></div>`;
+        })
+        .join("");
+      railsElement.setAttribute(
+        "aria-label",
+        `${tier.label} — ${tier.rows.map((row) => `${row.label} ${row.duration}`).join(" · ")}`,
+      );
+    };
+
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        buttons.forEach((item) =>
+          item.setAttribute("aria-pressed", String(item === button)),
+        );
+        renderTier(button.dataset.tier ?? tiers[0]?.key ?? "");
+      });
+    });
+  }
+</script>
+
+<style is:global>
+  .tempo-seg button {
+    min-height: 38px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .tempo-seg button[aria-pressed="true"] {
+    background: var(--color-moss);
+    color: var(--color-on-moss);
+  }
+
+  .tempo-instrument {
+    padding: 18px 18px 14px;
+    border: 1px solid rgb(30 42 36 / 0.06);
+    border-radius: 26px;
+    background: var(--color-card);
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 28px 50px -36px rgb(70 45 20 / 0.5);
+  }
+
+  .tempo-rails {
+    border-top: 1px solid var(--color-hair);
+  }
+
+  .tempo-rail-row {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) 62px;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-hair);
+  }
+
+  .tempo-rail-label {
+    font-size: 12.5px;
+    font-weight: 550;
+  }
+
+  .tempo-rail {
+    position: relative;
+    height: 28px;
+    margin-right: 6px;
+  }
+
+  .tempo-rail::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: var(--color-hair);
+  }
+
+  .tempo-tick {
+    position: absolute;
+    top: 50%;
+    width: 1px;
+    height: 9px;
+    background: rgb(30 42 36 / 0.22);
+    transform: translate(-50%, -50%);
+  }
+
+  .tempo-dot {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--color-moss);
+    box-shadow: 0 0 0 2px var(--color-card);
+    animation: tempo-dot-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+
+  .tempo-rail-val {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  @keyframes tempo-dot-in {
+    from {
+      transform: scale(0);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+</style>

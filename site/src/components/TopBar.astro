@@ -1,0 +1,117 @@
+---
+import Logo from "./Logo.astro";
+import { navCopy } from "../i18n/common";
+import { pagePath, otherLocale, type Locale, type PageKey } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+  current?: PageKey | null;
+}
+
+const { locale, current = null } = Astro.props;
+const t = navCopy[locale];
+const other = otherLocale(locale);
+const home = pagePath(locale, "home");
+
+const anchors = [
+  { hash: "privacy", label: t.privacy },
+  { hash: "tempo", label: t.tempo },
+  { hash: "review", label: t.review },
+];
+
+const otherHref = current ? pagePath(other, current) : pagePath(other, "home");
+const zhHref = locale === "zh" ? pagePath("zh", current ?? "home") : otherHref;
+const enHref = locale === "en" ? pagePath("en", current ?? "home") : otherHref;
+const pageLinkClass =
+  "transition-colors hover:text-ink";
+
+const langBase =
+  "rounded-full px-2 py-1 text-[12px] font-semibold transition-colors";
+---
+
+<header
+  class="sticky top-0 z-30 border-b border-hair bg-paper/88 backdrop-blur-md"
+>
+  <div class="wrap flex min-h-[60px] items-center justify-between gap-4">
+    <a
+      href={home}
+      class="inline-flex shrink-0 items-center gap-2.5 no-underline"
+      aria-label={t.home}
+    >
+      <Logo size={27} />
+      <span class="text-[16px] font-bold tracking-[-0.01em]"
+        >行迹<span
+          class="ml-0.5 font-mono text-[11px] font-medium tracking-normal text-muted"
+          >DayTrail</span
+        ></span
+      >
+    </a>
+
+    <nav
+      class="hidden items-center gap-x-5 text-[13px] text-muted min-[820px]:flex"
+      aria-label={t.primaryLabel}
+    >
+      {
+        anchors.map((item) => (
+          <a class={pageLinkClass} href={`${home}#${item.hash}`}>
+            {item.label}
+          </a>
+        ))
+      }
+      <a
+        class:list={[
+          pageLinkClass,
+          current === "faq" && "font-semibold text-ink",
+        ]}
+        href={pagePath(locale, "faq")}
+        aria-current={current === "faq" ? "page" : undefined}>{t.faq}</a
+      >
+      <a
+        class:list={[
+          pageLinkClass,
+          current === "changelog" && "font-semibold text-ink",
+        ]}
+        href={pagePath(locale, "changelog")}
+        aria-current={current === "changelog" ? "page" : undefined}
+        >{t.changelog}</a
+      >
+      <a class={pageLinkClass} href="https://web.daytrail.hmilyld.com/">{t.web}</a>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <div
+        class="flex items-center gap-0.5"
+        role="group"
+        aria-label={t.languageLabel}
+      >
+        <a
+          href={zhHref}
+          lang="zh-CN"
+          hreflang="zh-CN"
+          class:list={[
+            langBase,
+            locale === "zh"
+              ? "bg-moss text-on-moss"
+              : "text-muted hover:text-ink",
+          ]}
+          aria-current={locale === "zh" ? "true" : undefined}>{t.zhLabel}</a
+        >
+        <a
+          href={enHref}
+          lang="en"
+          hreflang="en"
+          class:list={[
+            langBase,
+            locale === "en"
+              ? "bg-moss text-on-moss"
+              : "text-muted hover:text-ink",
+          ]}
+          aria-current={locale === "en" ? "true" : undefined}>{t.enLabel}</a
+        >
+      </div>
+      <a class="btn btn-primary btn-sm max-[359px]:hidden" href={`${home}#compile`}
+        >{t.cta}</a
+      >
+    </div>
+  </div>
+</header>
