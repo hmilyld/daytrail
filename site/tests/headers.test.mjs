@@ -34,7 +34,11 @@ test("buildVercelConfig 写入严格 CSP、安全头、尾斜杠与静态缓存"
   }
 
   const csp = globalRule.headers.find((header) => header.key === "Content-Security-Policy").value;
-  assert.match(csp, /script-src 'self' 'sha256-abc' 'sha256-def'; font-src 'self'/);
+  assert.match(
+    csp,
+    /script-src 'self' https:\/\/stat\.hmilyld\.com 'sha256-abc' 'sha256-def'; font-src 'self'/,
+  );
+  assert.match(csp, /connect-src 'self' https:\/\/stat\.hmilyld\.com$/);
   assert.doesNotMatch(csp.match(/script-src ([^;]+)/)?.[1] ?? "", /unsafe-inline/);
 
   const cacheRule = config.headers.find((rule) => rule.source === "/_astro/(.*)");

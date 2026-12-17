@@ -23,7 +23,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-HCTR8IYlwUp1tl+gfIVjc0pIG3KPuUYnlerKSSO2/Nc=' 'sha256-OrsL8GYYsHj0FqdsJwMTFHfu77N7AvCfDXleBxrDhao=' 'sha256-RkaKSd1Jimd1XRgOtVx1iW5qOkJpOmbwj6IXqn6TT7Y=' 'sha256-bgynJywT2hBLA8dE8IfgTT4vD8Jx+IR+vDiU3qqBEBU=' 'sha256-f+tocYYhwZyny8X5Bev/AnC7z6hIYsivD6nSOfY/DaY=' 'sha256-uabDAiYgGLUAP0Bvd1HrLeb2TuiLQtnUw0S+7MbjhNw=' 'sha256-vND5yBwY92NttvXTTXGgSdEzHwMGbTfBrcnSYKbAFLY=' 'sha256-vYrbwvE9syLoLbfyylfYHdepDrf8hFAy/hmHHmoqq88='; font-src 'self'; connect-src 'self'"
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://stat.hmilyld.com 'sha256-HCTR8IYlwUp1tl+gfIVjc0pIG3KPuUYnlerKSSO2/Nc=' 'sha256-OrsL8GYYsHj0FqdsJwMTFHfu77N7AvCfDXleBxrDhao=' 'sha256-RkaKSd1Jimd1XRgOtVx1iW5qOkJpOmbwj6IXqn6TT7Y=' 'sha256-bgynJywT2hBLA8dE8IfgTT4vD8Jx+IR+vDiU3qqBEBU=' 'sha256-f+tocYYhwZyny8X5Bev/AnC7z6hIYsivD6nSOfY/DaY=' 'sha256-uabDAiYgGLUAP0Bvd1HrLeb2TuiLQtnUw0S+7MbjhNw=' 'sha256-vND5yBwY92NttvXTTXGgSdEzHwMGbTfBrcnSYKbAFLY=' 'sha256-vYrbwvE9syLoLbfyylfYHdepDrf8hFAy/hmHHmoqq88='; font-src 'self'; connect-src 'self' https://stat.hmilyld.com"
         }
       ]
     },

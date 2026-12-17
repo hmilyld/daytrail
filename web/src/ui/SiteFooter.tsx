@@ -57,7 +57,7 @@ export function SiteFooter() {
         </div>
         <div className="site-footer-base">
           <span>© {year} hmilyld · 轨迹数据只存在你的设备上</span>
-          <span>解析只在你的浏览器里完成：没有 Cookie、统计脚本或外部字体请求</span>
+          <span>解析只在你的浏览器里完成：仅加载自托管访问统计脚本，不含外部字体请求</span>
         </div>
       </div>
     </footer>

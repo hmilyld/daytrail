@@ -1,6 +1,6 @@
 # DayTrail 介绍站（`site/`）
 
-行迹的产品介绍站：中文在根路径，英文在 `/en/`，另有常见问题与更新日志。纯静态输出，没有客户端框架、外部字体、统计脚本或 Cookie。
+行迹的产品介绍站：中文在根路径，英文在 `/en/`，另有常见问题与更新日志。纯静态输出，没有客户端框架、外部字体或 Cookie；仅加载自托管访问统计脚本（`stat.hmilyld.com`）。
 
 - 线上地址：<https://daytrail.hmilyld.com>
 - 备份查看器是另一个独立站点（`web/`），地址 <https://web.daytrail.hmilyld.com>，两者各自部署、互不构建耦合。
@@ -72,12 +72,12 @@ FAQ 与更新日志使用类型化数据（`src/i18n/`、`src/data/*.json`），
 ## 设计约定
 
 - **颜色只取自 App 的苔石主题**（`TrailColors.kt`）：燕麦纸 `#F3EADC`、暖纸卡 `#FFFDF8`、苔墨 `#264E40`、赤陶 `#B4482B`（只用于记录 / 当前位置 / 今天）、赭石 `#8C5E1B`、松墨夜 `#141A17`。tokens 定义在 `src/styles/global.css` 的 `@theme` 里，组件里不写裸色值（地图示意图与插画里的固定色除外，它们复刻自 App 插画）。
-- **不改变「无外部请求」的承诺**：系统字体栈、内联 SVG、无统计脚本。新增依赖前先问它会不会让页面多一次网络请求。
+- **外部请求清单**：系统字体栈、内联 SVG；唯一的外部脚本是自托管访问统计 `https://stat.hmilyld.com/script.js`（`BaseLayout.astro`，只记录页面访问，不读取任何本地数据）；页脚与正文的站外链接只有用户点击后才会离开。新增依赖前先问它会不会让页面多一次网络请求。
 - **手机模型只用 HTML / CSS / SVG 重绘**，不使用截图。
 - **文案与翻译**：所有页面文案在 `src/i18n/`，中英文数据分文件放在 `src/i18n/locales/`；英文更新日志翻译放 `src/data/changelog.en.json`，按版本号作 key，未翻译的旧版本在英文页显示中文原文并自动加「Chinese original」标记。最近几版已补齐（0.18.0 / 0.17.0 / 0.16.1 / 0.16.0 / 0.15.0）。
 - **分享图单一来源**：OG 图里的标题、摘要、标签与手机卡片文案由 `make-cards.mjs` 从 `landing.ts` 读取；改对外口径时同步更新 `share` 字段，再重新运行 `make:cards`。
 - **更新日志单一来源**：先在根目录 `CHANGELOG.md` 写，再跑 `pnpm --dir site sync`。推荐同步更新 `changelog.en.json`；`sync`/单测会挡住快照漂移与版本号不一致。
-- **响应头与 CSP**：Vercel 不读取 `_headers`，配置写在项目根目录的 `vercel.json`（由 `sync-headers.mjs` 生成并提交）。Astro 会把小脚本内联进 HTML，所以 `vercel.json` 的 `script-src` 写入这些内联脚本的 sha256；`build` / `verify` 的 `--check` 与 `check-dist.mjs` 负责拦截过期配置，并断言 `script-src` 没有放开 `'unsafe-inline'`。`trailingSlash: true` 与 Astro 的 `trailingSlash: "always"` 对齐，保证 `/faq` 统一 308 到 `/faq/`，与站内链接、canonical、hreflang、sitemap 一致。
+- **响应头与 CSP**：Vercel 不读取 `_headers`，配置写在项目根目录的 `vercel.json`（由 `sync-headers.mjs` 生成并提交）。Astro 会把小脚本内联进 HTML，所以 `vercel.json` 的 `script-src` 写入这些内联脚本的 sha256，并放行自托管统计脚本 `https://stat.hmilyld.com`（`connect-src` 同步放行其上报请求）；`build` / `verify` 的 `--check` 与 `check-dist.mjs` 负责拦截过期配置、缺少统计脚本或放开 `'unsafe-inline'` 的情况。`trailingSlash: true` 与 Astro 的 `trailingSlash: "always"` 对齐，保证 `/faq` 统一 308 到 `/faq/`，与站内链接、canonical、hreflang、sitemap 一致。
 - **无障碍**：`prefers-reduced-motion` 下不跑路线绘制与计数，全部链接与 FAQ 可用键盘操作（FAQ 用原生 `<details>`），触达目标不小于 44px，焦点环可见。
 
 ## 部署到 Vercel

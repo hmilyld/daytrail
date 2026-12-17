@@ -50,7 +50,7 @@ export const footerCopy: Record<Locale, FooterCopy> = {
       thirdParty: "第三方组件",
     },
     license: `© ${YEAR} 行迹 DayTrail · MIT License`,
-    staticNote: "这个页面是静态的：没有 Cookie、统计脚本或外部字体请求。",
+    staticNote: "这个页面是静态的：仅加载自托管访问统计脚本，没有外部字体请求。",
   },
   en: {
     tagline: "Keep the road. Keep it to yourself.",
@@ -63,6 +63,6 @@ export const footerCopy: Record<Locale, FooterCopy> = {
       thirdParty: "Third-party notices",
     },
     license: `© ${YEAR} DayTrail · MIT License`,
-    staticNote: "This page is static: no cookies, analytics scripts or external font requests.",
+    staticNote: "This page is static: it loads only a self-hosted visit analytics script, with no external font requests.",
   },
 };
