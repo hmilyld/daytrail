@@ -38,6 +38,8 @@ import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.paperCardBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 设置分组：小节标题 + 圆角卡片。
@@ -62,10 +64,12 @@ internal fun SettingsSection(
                     bottom = TrailSpacing.sm,
                 ),
         )
+        val shape = MaterialTheme.shapes.large
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = shape,
+            border = paperCardBorder(),
+            modifier = Modifier.fillMaxWidth().softShadow(shape, elevation = 4.dp),
         ) {
             Column {
                 content()

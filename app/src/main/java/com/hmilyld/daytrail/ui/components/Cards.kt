@@ -29,6 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
+import com.hmilyld.daytrail.ui.theme.paperCardBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 内容卡片。
@@ -50,11 +52,13 @@ fun SectionCard(
     onAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.large
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        border = paperCardBorder(),
+        modifier = modifier.fillMaxWidth().softShadow(shape, elevation = 4.dp),
     ) {
         Column(
             modifier =
@@ -111,11 +115,13 @@ fun MetricRow(
     metrics: List<Metric>,
     modifier: Modifier = Modifier,
 ) {
+    val shape = MaterialTheme.shapes.medium
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        border = paperCardBorder(),
+        modifier = modifier.fillMaxWidth().softShadow(shape, elevation = 3.dp),
     ) {
         MetricRowContent(
             metrics = metrics,

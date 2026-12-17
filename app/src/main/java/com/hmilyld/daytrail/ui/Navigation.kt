@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -68,6 +68,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.nav.TopLevelDestination
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassOptics
@@ -164,7 +166,10 @@ internal fun GlassBottomBar(
                         ).copy(alpha = 0.52f),
                     )
                 } else {
-                    tint(scheme.primary.copy(alpha = 0.05f))
+                    // 浅色叠一点苔墨暖色，让玻璃像覆在燕麦纸上的霜面，而不是冷灰玻璃。
+                    tint(
+                        lerp(scheme.surfaceContainerLow, scheme.primary, 0.08f).copy(alpha = 0.62f),
+                    )
                 }
                 optics(
                     GlassOptics.regular.copy(
@@ -204,11 +209,8 @@ internal fun GlassBottomBar(
                 .padding(horizontal = GlassBottomBarSideMargin)
                 .padding(bottom = GlassBottomBarBottomMargin)
                 .height(GlassBottomBarHeight)
-                .shadow(
-                    elevation = if (dark) 10.dp else 12.dp,
-                    shape = CircleShape,
-                    clip = false,
-                ).hazeGlass(
+                .softShadow(CircleShape, elevation = if (dark) 10.dp else 8.dp)
+                .hazeGlass(
                     input = HazeInput.Backdrop(hazeState),
                     style = glassStyle,
                 ).padding(GlassBottomBarInnerPadding),
@@ -263,7 +265,8 @@ internal fun GlassBottomBar(
                             scaleX = indicatorScale
                             scaleY = indicatorScale
                         }.clip(MaterialTheme.shapes.extraLarge)
-                        .background(selectedContainer),
+                        .background(selectedContainer)
+                        .border(glassRimBorder(), MaterialTheme.shapes.extraLarge),
             )
 
             Row(
@@ -381,7 +384,10 @@ internal fun DayTrailBottomBar(
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    NavigationBar {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
         TopLevelDestination.entries.forEach { item ->
             val label = stringResource(item.labelRes)
             val selected = item == current

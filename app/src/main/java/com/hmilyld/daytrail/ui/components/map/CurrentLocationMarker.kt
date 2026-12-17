@@ -62,7 +62,7 @@ fun CurrentLocationMarker(
     val currentOnLocation by rememberUpdatedState(onLocationChanged)
 
     var marker by remember { mutableStateOf<Marker?>(null) }
-    val dotColor = MaterialTheme.colorScheme.primary.toArgb()
+    val dotColor = MaterialTheme.colorScheme.secondary.toArgb()
     val icon = remember(dotColor) { createLocationIcon(dotColor) }
 
     // 是否已经自动居中过。只在首次定位时移动镜头，
