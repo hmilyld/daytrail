@@ -62,7 +62,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--green);
+  background: var(--start);
   flex: none;
 }
 
@@ -682,7 +682,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--dot, #2f6bff);
+  background: var(--dot, #264e40);
   border: 2.5px solid #fff;
   box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.18);
 }
@@ -809,9 +809,9 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--dot, #2f6bff);
+  background: var(--dot, #264e40);
   border: 3px solid #fff;
-  box-shadow: 0 0 0 7px color-mix(in srgb, var(--dot, #2f6bff) 22%, transparent);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--dot, #264e40) 22%, transparent);
 }
 
 /* ── 到访记录 ───────────────────────────────────────── */

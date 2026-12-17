@@ -48,12 +48,12 @@ describe("buildProjection", () => {
 
 describe("parseHexColor", () => {
   it("六位与三位都能解析", () => {
-    expect(parseHexColor("#2f6bff")).toEqual([47, 107, 255]);
+    expect(parseHexColor("#264e40")).toEqual([38, 78, 64]);
     expect(parseHexColor("#fff")).toEqual([255, 255, 255]);
   });
 
   it("拿不到值时退回品牌蓝", () => {
-    expect(parseHexColor("")).toEqual([47, 107, 255]);
-    expect(parseHexColor("red")).toEqual([47, 107, 255]);
+    expect(parseHexColor("")).toEqual([38, 78, 64]);
+    expect(parseHexColor("red")).toEqual([38, 78, 64]);
   });
 });

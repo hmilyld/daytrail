@@ -119,7 +119,7 @@ export function niceScaleBar(
   return { pixels: meters / metersPerPixel, meters };
 }
 
-/** `#2f6bff` / `#abc` → `[r, g, b]`。取不到就退回品牌蓝。 */export function parseHexColor(value: string): [number, number, number] {
+/** `#264e40` / `#abc` → `[r, g, b]`。取不到就退回品牌蓝。 */export function parseHexColor(value: string): [number, number, number] {
   const text = value.trim();
   if (/^#[0-9a-f]{3}$/i.test(text)) {
     return [
@@ -135,5 +135,5 @@ export function niceScaleBar(
       parseInt(text.slice(5, 7), 16),
     ];
   }
-  return [47, 107, 255];
+  return [38, 78, 64];
 }

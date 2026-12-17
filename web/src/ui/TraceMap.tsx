@@ -134,7 +134,7 @@ export function TraceMap({ segments, stays, history = NO_HISTORY, description, s
             cx={project(first).x}
             cy={project(first).y}
             r={6.5}
-            fill="var(--green)"
+            fill="var(--start)"
             stroke="var(--surface)"
             strokeWidth={2.5}
           />
@@ -156,7 +156,7 @@ export function TraceMap({ segments, stays, history = NO_HISTORY, description, s
           {showEndpoints ? (
             <>
               <span>
-                <i style={{ background: "var(--green)" }} />
+                <i style={{ background: "var(--start)" }} />
                 起点
               </span>
               <span>

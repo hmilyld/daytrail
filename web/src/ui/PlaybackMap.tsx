@@ -176,7 +176,7 @@ export function PlaybackMap({
     if (!map || !namespace || status !== "ready") return;
 
     map.remove(baseRef.current);
-    const accent = readColor("--accent", "#2f6bff");
+    const accent = readColor("--accent", "#264e40");
 
     baseRef.current = fullPath
       .filter((part) => part.length >= 2)
@@ -210,7 +210,7 @@ export function PlaybackMap({
         position: [position.point.longitude, position.point.latitude],
         anchor: "center",
         zIndex: 300,
-        content: `<div class="amap-cursor" style="--dot:${readColor("--accent", "#2f6bff")}"></div>`,
+        content: `<div class="amap-cursor" style="--dot:${readColor("--accent", "#264e40")}"></div>`,
       });
       map.add([cursorRef.current]);
     } else {
@@ -252,7 +252,7 @@ export function PlaybackMap({
     if (!trailRef.current && flat.length >= 2) {
       trailRef.current = new namespace.Polyline({
         path: flat.map((point) => [point.longitude, point.latitude]),
-        strokeColor: readColor("--accent", "#2f6bff"),
+        strokeColor: readColor("--accent", "#264e40"),
         strokeOpacity: 0.95,
         strokeWeight: 6,
         lineJoin: "round",
@@ -346,7 +346,7 @@ export function PlaybackMap({
       };
 
       const style = getComputedStyle(canvas);
-      const accent = parseHexColor(style.getPropertyValue("--accent") || "#2f6bff");
+      const accent = parseHexColor(style.getPropertyValue("--accent") || "#264e40");
       const accentRgb = `${accent[0]},${accent[1]},${accent[2]}`;
 
       const strokeParts = (parts: readonly GeoPoint[][], alpha: number, width: number): void => {
