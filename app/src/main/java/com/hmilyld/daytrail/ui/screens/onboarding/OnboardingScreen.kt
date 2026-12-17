@@ -54,11 +54,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hmilyld.daytrail.DayTrailApplication
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
-import com.hmilyld.daytrail.ui.theme.paperCardBorder
-import com.hmilyld.daytrail.ui.theme.softShadow
 import kotlinx.coroutines.launch
 
 /**
@@ -356,15 +355,13 @@ private fun PermissionItem(
     onAction: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    PaperCard(
         shape = shape,
-        border = paperCardBorder(),
+        elevation = 3.dp,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = TrailSpacing.tight)
-                .softShadow(shape, elevation = 3.dp),
+                .padding(vertical = TrailSpacing.tight),
     ) {
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
@@ -479,9 +476,10 @@ private fun PrivacyConsentBlock(
     onCheckedChange: (Boolean) -> Unit,
     onShowPolicy: () -> Unit,
 ) {
-    Surface(
+    PaperCard(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
         modifier = Modifier.fillMaxWidth().padding(bottom = TrailSpacing.lg),
     ) {
         Column(modifier = Modifier.padding(TrailSpacing.lg)) {

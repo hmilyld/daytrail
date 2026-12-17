@@ -27,8 +27,6 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,6 +68,7 @@ import com.hmilyld.daytrail.data.geocode.NamingFailure
 import com.hmilyld.daytrail.domain.PlaceNeighbors
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.EmptyState
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -284,13 +283,10 @@ fun PlacesScreen(
                         // 否则用户只会以为「补全名称」坏了。文案与「补全路线」的 Key 检查对齐。
                         if (needsBackfillCount > 0 && !viewModel.canBackfill) {
                             item(key = "naming_no_key_hint") {
-                                Card(
-                                    colors =
-                                        CardDefaults.cardColors(
-                                            containerColor =
-                                                MaterialTheme.colorScheme.surfaceContainer,
-                                        ),
+                                PaperCard(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
                                     shape = MaterialTheme.shapes.medium,
+                                    elevation = 3.dp,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
@@ -388,13 +384,10 @@ private fun PlaceCard(
             stringResource(R.string.places_never_visited)
         }
 
-    Card(
+    PaperCard(
         onClick = onClick,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
         shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

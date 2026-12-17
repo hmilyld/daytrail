@@ -49,10 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.permission.Permissions
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
-import com.hmilyld.daytrail.ui.theme.paperCardBorder
-import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 权限自检页。
@@ -214,9 +213,9 @@ private fun PermissionContent(
                         onAction = onOpenBatterySettings,
                     )
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    PaperCard(
                         shape = MaterialTheme.shapes.medium,
+                        elevation = 3.dp,
                         modifier = Modifier.fillMaxWidth().padding(top = TrailSpacing.lg),
                     ) {
                         Column(modifier = Modifier.padding(TrailSpacing.lg)) {
@@ -251,16 +250,10 @@ private fun PermissionRow(
     actionLabel: String,
     onAction: () -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.medium
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = shape,
-        border = paperCardBorder(),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = TrailSpacing.xs)
-                .softShadow(shape, elevation = 3.dp),
+    PaperCard(
+        shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
+        modifier = Modifier.fillMaxWidth().padding(vertical = TrailSpacing.xs),
     ) {
         Row(
             modifier = Modifier.padding(TrailSpacing.lg),
@@ -367,7 +360,8 @@ fun PermissionHealthSummary(
         onPauseOrDispose {}
     }
 
-    Surface(
+    PaperCard(
+        shape = MaterialTheme.shapes.medium,
         color =
             if (healthy) {
                 MaterialTheme.colorScheme.primaryContainer
@@ -380,13 +374,8 @@ fun PermissionHealthSummary(
             } else {
                 MaterialTheme.colorScheme.onErrorContainer
             },
-        shape = MaterialTheme.shapes.medium,
-        border = paperCardBorder(),
-        modifier =
-            modifier.fillMaxWidth().softShadow(
-                MaterialTheme.shapes.medium,
-                elevation = 3.dp,
-            ),
+        elevation = 3.dp,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = TrailSpacing.lg, vertical = TrailSpacing.md),

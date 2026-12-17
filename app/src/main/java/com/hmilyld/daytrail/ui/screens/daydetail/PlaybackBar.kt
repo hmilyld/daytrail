@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,9 +35,8 @@ import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.domain.TrackPlayback
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
-import com.hmilyld.daytrail.ui.theme.paperCardBorder
-import com.hmilyld.daytrail.ui.theme.softShadow
 
 /** 回放状态。只活在界面层；不写进 DataStore，也不进 ViewModel 的数据状态。 */
 data class PlaybackUiState(
@@ -101,12 +99,10 @@ fun PlaybackBar(
         )
     var speedMenu by remember { mutableStateOf(false) }
 
-    val shape = MaterialTheme.shapes.medium
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = shape,
-        border = paperCardBorder(),
-        modifier = modifier.fillMaxWidth().softShadow(shape, elevation = 3.dp),
+    PaperCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
     ) {
         Column(
             modifier =

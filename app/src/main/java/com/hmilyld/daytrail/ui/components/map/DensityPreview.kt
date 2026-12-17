@@ -23,9 +23,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.domain.DensityView
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
+import com.hmilyld.daytrail.ui.theme.glassRimBorder
+import com.hmilyld.daytrail.ui.theme.softShadow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -96,11 +99,13 @@ fun DensityPreview(
         if (image != null) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.90f),
+                border = glassRimBorder(),
                 modifier =
                     Modifier
                         .align(Alignment.BottomStart)
-                        .padding(TrailSpacing.sm),
+                        .padding(TrailSpacing.sm)
+                        .softShadow(CircleShape, elevation = 3.dp),
             ) {
                 Text(
                     text = label,

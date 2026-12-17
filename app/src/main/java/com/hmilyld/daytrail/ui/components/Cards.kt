@@ -24,8 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.TrailType
@@ -33,11 +35,54 @@ import com.hmilyld.daytrail.ui.theme.paperCardBorder
 import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
+ * 柔光纸卡：全应用内容卡片的统一外壳。
+ *
+ * 暖纸底 + 顶部 1dp 内高光（`paperCardBorder`）+ 低对比暖影（`softShadow`）。
+ * 新增内容卡一律走这里，不要各自拼 `Surface` 和边框，否则会出现「有的卡有光圈、
+ * 有的卡没有」的不一致。内嵌状态条（CalloutBanner 等）、小胶囊和整页背景不是内容卡，
+ * 有意不加纸卡光边。
+ */
+@Composable
+fun PaperCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.large,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    elevation: Dp = 4.dp,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val cardModifier = modifier.softShadow(shape, elevation)
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            shape = shape,
+            color = color,
+            contentColor = contentColor,
+            border = paperCardBorder(),
+            modifier = cardModifier,
+            content = content,
+        )
+    } else {
+        Surface(
+            color = color,
+            contentColor = contentColor,
+            shape = shape,
+            border = paperCardBorder(),
+            modifier = cardModifier,
+            content = content,
+        )
+    }
+}
+
+/**
  * 内容卡片。
  *
  * 这是全应用唯一的分组容器：标题 + 可选右侧动作 + 内容。
- * 不用阴影：`surfaceContainerLow` 与页面底色已经拉开一档，
- * 再叠阴影会让长列表看起来发灰。
+ * 外观统一委托给 [PaperCard]（暖纸底 + 顶部内高光 + 轻暖影），
+ * 不要在页面里另拼一套卡片样式。
  *
  * [note] 是标题右侧的口径说明（「按累计停留」「每年一圈」）。放在这里而不是
  * 每页各写一个 `CardHeader`：同一个应用里出现过两套卡头（一套带 note 的
@@ -52,14 +97,7 @@ fun SectionCard(
     onAction: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.large
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = shape,
-        border = paperCardBorder(),
-        modifier = modifier.fillMaxWidth().softShadow(shape, elevation = 4.dp),
-    ) {
+    PaperCard(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(
             modifier =
                 Modifier.padding(
@@ -115,13 +153,10 @@ fun MetricRow(
     metrics: List<Metric>,
     modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.medium
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = shape,
-        border = paperCardBorder(),
-        modifier = modifier.fillMaxWidth().softShadow(shape, elevation = 3.dp),
+    PaperCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        elevation = 3.dp,
     ) {
         MetricRowContent(
             metrics = metrics,

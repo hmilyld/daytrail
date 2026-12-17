@@ -84,6 +84,7 @@ import com.hmilyld.daytrail.ui.components.CalloutTone
 import com.hmilyld.daytrail.ui.components.MapAccessibilityOverlay
 import com.hmilyld.daytrail.ui.components.Metric
 import com.hmilyld.daytrail.ui.components.MetricRowContent
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.RecordingStatusChip
 import com.hmilyld.daytrail.ui.components.SoftPrimaryButton
 import com.hmilyld.daytrail.ui.components.TabPageHeader
@@ -104,7 +105,6 @@ import com.hmilyld.daytrail.ui.screens.settings.autoBackupStatusLabel
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.glassRimBorder
-import com.hmilyld.daytrail.ui.theme.paperCardBorder
 import com.hmilyld.daytrail.ui.theme.softShadow
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -335,17 +335,13 @@ private fun TodayContent(
             } else {
                 // 地图与三指标合成一张柔光纸卡 Hero：地图仍是第一眼看到的信息，
                 // 但不再单独占掉 42% 的高度，中间留给行程。
-                val heroShape = MaterialTheme.shapes.large
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    shape = heroShape,
-                    border = paperCardBorder(),
+                PaperCard(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = TrailSpacing.gutter)
-                            .softShadow(heroShape, elevation = 6.dp),
+                            .padding(horizontal = TrailSpacing.gutter),
+                    shape = MaterialTheme.shapes.large,
+                    elevation = 6.dp,
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         TodayMapPane(
@@ -788,13 +784,10 @@ private fun TodayTimelineCard(
             )
     }
 
-    val timelineShape = MaterialTheme.shapes.large
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = timelineShape,
-        border = paperCardBorder(),
-        modifier = modifier.fillMaxWidth().softShadow(timelineShape, elevation = 5.dp),
+    PaperCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        elevation = 5.dp,
     ) {
         Column(
             modifier =
@@ -1074,12 +1067,13 @@ private fun EmptyMapHint(
     title: String,
     modifier: Modifier = Modifier,
 ) {
+    val shape = MaterialTheme.shapes.small
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.86f),
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = MaterialTheme.shapes.small,
+        shape = shape,
         border = glassRimBorder(),
-        modifier = modifier,
+        modifier = modifier.softShadow(shape, elevation = 3.dp),
     ) {
         Text(
             text = title,

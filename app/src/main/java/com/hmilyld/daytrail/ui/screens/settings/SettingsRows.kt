@@ -21,7 +21,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.ThemeMode
+import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
-import com.hmilyld.daytrail.ui.theme.paperCardBorder
-import com.hmilyld.daytrail.ui.theme.softShadow
 
 /**
  * 设置分组：小节标题 + 圆角卡片。
@@ -64,13 +62,7 @@ internal fun SettingsSection(
                     bottom = TrailSpacing.sm,
                 ),
         )
-        val shape = MaterialTheme.shapes.large
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = shape,
-            border = paperCardBorder(),
-            modifier = Modifier.fillMaxWidth().softShadow(shape, elevation = 4.dp),
-        ) {
+        PaperCard(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
             Column {
                 content()
             }
