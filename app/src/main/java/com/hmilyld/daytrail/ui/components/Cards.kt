@@ -214,8 +214,8 @@ fun CalloutBanner(
         }
 
         CalloutTone.SUCCESS -> {
-            container = MaterialTheme.colorScheme.secondaryContainer
-            content = MaterialTheme.colorScheme.onSecondaryContainer
+            container = MaterialTheme.colorScheme.primaryContainer
+            content = MaterialTheme.colorScheme.onPrimaryContainer
         }
 
         CalloutTone.WARNING -> {
