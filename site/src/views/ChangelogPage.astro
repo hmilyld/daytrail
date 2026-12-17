@@ -89,7 +89,7 @@ const hasUntranslated = releases.some((release) => !release.translated);
                 </div>
               </header>
 
-              <div>
+              <div lang={release.translated ? undefined : "zh-CN"}>
                 {release.summary.map((paragraph) => (
                   <p class="mb-3 text-[14px] leading-[1.8] text-muted">
                     {paragraph}

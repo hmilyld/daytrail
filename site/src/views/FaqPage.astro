@@ -2,7 +2,6 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Contours from "../components/Contours.astro";
 import { faqCopy } from "../i18n/faq";
-import { navCopy } from "../i18n/common";
 import { HTML_LANG, ISSUES_URL, SECURITY_URL, type Locale } from "../lib/site";
 
 interface Props {
@@ -11,7 +10,6 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = faqCopy[locale];
-const nav = navCopy[locale];
 const flatItems = t.groups.flatMap((group) => group.items);
 
 const jsonLd = JSON.stringify({
@@ -60,7 +58,7 @@ const jsonLd = JSON.stringify({
       class="wrap grid gap-10 min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:gap-16"
     >
       <aside class="hidden min-[900px]:block">
-        <nav class="sticky top-24" aria-label={nav.primaryLabel}>
+        <nav class="sticky top-24" aria-label={t.tocLabel}>
           <ul class="space-y-1.5 border-l border-hair pl-4 text-[13px]">
             {
               t.groups.map((group, groupIndex) => (
@@ -89,7 +87,7 @@ const jsonLd = JSON.stringify({
       <div>
         <nav
           class="mb-8 flex flex-wrap gap-2 min-[900px]:hidden"
-          aria-label={nav.primaryLabel}
+          aria-label={t.tocLabel}
         >
           {
             t.groups.map((group, groupIndex) => (

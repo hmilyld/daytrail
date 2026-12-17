@@ -121,12 +121,12 @@ export interface LandingCopy {
 const zh: LandingCopy = {
   metaTitle: "行迹 DayTrail — 你走过的路，留在你手里",
   metaDescription:
-    "行迹是一款本地优先的个人轨迹记录应用：后台按省电策略采集位置，按日整理成路线、停留与行程。无账号、无自建服务器，数据只存在你的手机里。",
+    "行迹是一款本地优先的个人轨迹记录应用：后台按省电策略采集位置，按日整理成路线、停留与行程。无账号、无自建服务器，应用不上传你的数据。",
   hero: {
     pill: "本地记录 · 离线优先",
     titleLine1: "你走过的路，",
     titleLine2: "留在你手里。",
-    lede: "行迹是一款本地优先的个人轨迹记录应用。它在后台安静地记下位置，按日整理成路线、停留和行程——没有账号，没有服务器，所有数据只写进这台手机。",
+    lede: "行迹是一款本地优先的个人轨迹记录应用。它在后台安静地记下位置，按日整理成路线、停留和行程——没有账号，没有服务器，记录只保存在本机；导出与备份放到哪里，由你决定。",
     ctaPrimary: "获取行迹",
     ctaSecondary: "看怎么自己编译",
     fine: (version) => `Android 12 及以上 · MIT 开源 · 当前 ${version}`,
@@ -152,7 +152,7 @@ const zh: LandingCopy = {
   },
   facts: [
     { title: "无账号", sub: "打开就能记录" },
-    { title: "无自建服务器", sub: "不存在云端副本" },
+    { title: "无自建服务器", sub: "应用不上传你的数据" },
     { title: "仅存本机", sub: "随时导出带走" },
     { title: "MIT 开源", sub: "公开源码 · 可自行编译" },
   ],
@@ -161,13 +161,19 @@ const zh: LandingCopy = {
     titleLine1: "它会联网，",
     titleLine2: "只是每一处都写在明处。",
     p1: "行迹没有云端。会用到网络的地方只有下面这几处，而且大多要你主动点一下才会发生。没有哪一条写着「用于改进产品」。",
-    p2: "轨迹属于行踪信息，在《个人信息保护法》里是敏感个人信息。我们的做法很简单：不让它离开设备，就不需要替它担心。",
+    p2: "轨迹属于行踪信息，在《个人信息保护法》里是敏感个人信息。我们的做法很简单：应用不主动把它传出去。",
     rows: [
       {
-        title: "轨迹、停留、地点、备份",
-        desc: "永远留在本机。卸载或清数据前，记得先导出。",
+        title: "轨迹、停留、地点",
+        desc: "应用不会上传这些数据。卸载或清数据前，记得先导出。",
         tag: "不上传",
         tone: "never",
+      },
+      {
+        title: "备份文件",
+        desc: "写进你在系统文件选择器里选定的文件夹；如果选的是网盘同步目录，文件也会随网盘同步到云端。",
+        tag: "由你选择",
+        tone: "warm",
       },
       {
         title: "地图瓦片",
@@ -380,12 +386,12 @@ const zh: LandingCopy = {
 const en: LandingCopy = {
   metaTitle: "DayTrail — The road you walk stays with you",
   metaDescription:
-    "DayTrail is a local-first personal track recorder for Android. It logs where you go on a battery-aware rhythm and sorts each day into routes, stays and trips — no account, no server, and your data stays on your phone.",
+    "DayTrail is a local-first personal track recorder for Android. It logs where you go on a battery-aware rhythm and sorts each day into routes, stays and trips — no account, no server, and the app never uploads your data.",
   hero: {
     pill: "Records locally · Offline-first",
     titleLine1: "The road you walk,",
     titleLine2: "stays with you.",
-    lede: "DayTrail is a local-first track recorder for Android. It quietly logs where you go, then sorts each day into routes, stays and trips — no account, no server, and no data leaving your phone.",
+    lede: "DayTrail is a local-first track recorder for Android. It quietly logs where you go, then sorts each day into routes, stays and trips — no account, no server, and records stay on this phone. Where exports and backups go is up to you.",
     ctaPrimary: "Get DayTrail",
     ctaSecondary: "How to build your own",
     fine: (version) => `Android 12+ · MIT licensed · Currently ${version}`,
@@ -411,7 +417,7 @@ const en: LandingCopy = {
   },
   facts: [
     { title: "No account", sub: "Record the moment you open it" },
-    { title: "No self-hosted server", sub: "No copy in the cloud" },
+    { title: "No self-hosted server", sub: "The app never uploads your data" },
     { title: "On-device only", sub: "Export and take it with you" },
     { title: "MIT licensed", sub: "Open source · build it yourself" },
   ],
@@ -420,13 +426,19 @@ const en: LandingCopy = {
     titleLine1: "It does go online,",
     titleLine2: "only where we say it does.",
     p1: "DayTrail has no cloud. These are the only places the network is used, and most of them happen only when you ask. None of them is labelled “to improve our product”.",
-    p2: "Your location history is sensitive personal information under China's PIPL. Our answer is simple: if it never leaves your phone, nobody else has to guard it.",
+    p2: "Your location history is sensitive personal information under China's PIPL. Our answer is simple: the app never sends it anywhere on its own.",
     rows: [
       {
-        title: "Routes, stays, places, backups",
-        desc: "They stay on this phone. Export them before you uninstall or clear app data.",
+        title: "Routes, stays, places",
+        desc: "The app never uploads them. Export them before you uninstall or clear app data.",
         tag: "Never uploaded",
         tone: "never",
+      },
+      {
+        title: "Backup files",
+        desc: "Written into the folder you pick in the system file picker. If that folder syncs to cloud storage, the backup syncs there too.",
+        tag: "Your choice",
+        tone: "warm",
       },
       {
         title: "Map tiles",
@@ -435,13 +447,13 @@ const en: LandingCopy = {
       },
       {
         title: "Route correction",
-        desc: "Only when you tap “Snap to roads”: the coordinates of that stretch go to AMap's web service.",
+        desc: "Only when you tap 补全路线 (Snap to roads): the coordinates of that stretch go to AMap's web service.",
         tag: "On demand",
         tone: "warm",
       },
       {
         title: "Place names",
-        desc: "When you create a place or tap “Fill in names”: one coordinate in, a name and district back.",
+        desc: "When you create a place or tap 补全名称 (Fill in names): one coordinate in, a name and district back.",
         tag: "On demand",
         tone: "warm",
       },

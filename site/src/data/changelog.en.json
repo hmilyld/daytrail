@@ -39,7 +39,7 @@
       {
         "title": "Added",
         "items": [
-          "Liquid-glass floating bottom navigation on narrow screens (Haze 2.2.0): spring-animated selection pill, filled icon cross-fade and pressed bounce; switch back to the standard Material bar in Me → Theme → Navigation style",
+          "Liquid-glass floating bottom navigation on narrow screens (Haze 2.2.0): spring-animated selection pill, filled icon cross-fade and pressed bounce; switch back to the standard Material bar in 我的 → 主题 → 导航样式 (Me → Theme → Navigation style)",
           "Five accents (blue / teal / purple / rose / graphite) that derive both accent colours and tinted page surfaces, so cards, containers and outlines follow the accent; recording green, reminder amber and error red stay fixed",
           "New “navigation haptics” toggle for tab switches in the glass bar, standard bar and wide rail",
           "Today page rebuilt: title, map-and-metrics hero card, today's timeline filling the rest of the screen, and floating recording controls",
@@ -114,7 +114,7 @@
       {
         "title": "Changed",
         "items": [
-          "Bottom navigation reduced from five items to four: Today / History / Overview / Me. Places no longer takes a top-level tab: browsing lives in Overview's frequent places, while rename, merge and Home / Work live in Me → Overview",
+          "Bottom navigation reduced from five items to four: Today / History / Overview / Me. Places no longer takes a top-level tab: browsing lives in Overview's frequent places, while rename, merge and Home / Work live in 我的 → 概览 (Me → Overview)",
           "The Overview map moved from a fixed 34% screen-height card to a thumbnail in the scroll flow: the old layout squeezed the scroll area to 28% and cut the year ring in half",
           "Filter pills unify on TrailChip; card headers unify on SectionCard titles and captions"
         ]
@@ -126,7 +126,7 @@
           "City rows in the list count urban districts only; the detail page counts the whole prefecture. No denominators are shown",
           "Database upgraded to v8, adding six province / city / county columns to places; the backup manifest is unchanged",
           "The web viewer must be updated first to open backups exported by this app version (the version gate rejects newer databases)",
-          "After upgrading, existing users start with an empty city list: tap “Fill in names” once in Places to fetch districts online"
+          "After upgrading, existing users start with an empty city list: tap 补全名称 (Fill in names) once in Places to fetch districts online"
         ]
       }
     ]

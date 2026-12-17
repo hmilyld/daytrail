@@ -17,6 +17,7 @@ export interface FaqCopy {
   kicker: string;
   title: string;
   lead: string;
+  tocLabel: string;
   groups: FaqGroup[];
   help: {
     title: string;
@@ -32,6 +33,7 @@ const zh: FaqCopy = {
   kicker: "常见问题",
   title: "你可能想先问清楚的几件事。",
   lead: "隐私、耗电、编译与网页版，按主题整理。找不到答案可以去 GitHub 提 Issue。",
+  tocLabel: "本页目录",
   groups: [
     {
       title: "隐私与数据",
@@ -40,8 +42,9 @@ const zh: FaqCopy = {
           id: "data-leaves",
           question: "我的轨迹数据会离开手机吗？",
           answer: [
-            "不会。行迹没有账号，也没有自建服务器，轨迹、停留、地点和备份只写进这台手机。",
+            "不会。行迹没有账号，也没有自建服务器，应用不会上传你的轨迹、停留和地点。",
             "会用到网络的地方只有几处：高德地图 SDK 加载瓦片；你主动点「补全路线」或「补全名称」时向高德发送相关坐标；检查更新时读取 GitHub 上的版本清单；以及你主动触发的快捷通知。除此之外没有遥测或统计上报。",
+            "备份文件由你选择写进哪个文件夹（通过系统文件选择器授权）。如果选的是网盘同步目录，备份也会随网盘同步到云端。",
           ],
         },
         {
@@ -58,7 +61,7 @@ const zh: FaqCopy = {
           answer: [
             "在「我的 → 数据与隐私」里选择「清除全部数据」，应用会清空本机数据库，操作不可恢复。",
             "已经导出到别处的 GeoJSON、GPX 或备份 zip 不在应用管辖范围内，需要你自己删除；已经发出去的位置消息同理。",
-            "在「我的 → 隐私与合规」里撤回同意会立刻停止记录并回到引导页，但不会自动删除已经记录的数据。",
+            "在「我的 → 数据与隐私 → 隐私与合规」里撤回同意会立刻停止记录并回到引导页，但不会自动删除已经记录的数据。",
           ],
         },
         {
@@ -151,7 +154,8 @@ const en: FaqCopy = {
     "Common questions about DayTrail: privacy, battery use, building it yourself, and the web viewer.",
   kicker: "Frequently asked questions",
   title: "A few things you may want to ask first.",
-  lead: "Privacy, battery, building and the web viewer, grouped by topic. If you cannot find an answer, open an issue on GitHub.",
+  lead: "Privacy, battery, building and the web viewer, grouped by topic. The Android app interface is currently Chinese-only, so menu labels below are quoted in Chinese with an English gloss.",
+  tocLabel: "On this page",
   groups: [
     {
       title: "Privacy & data",
@@ -160,15 +164,16 @@ const en: FaqCopy = {
           id: "data-leaves",
           question: "Does my location data ever leave the phone?",
           answer: [
-            "No. DayTrail has no account and no self-hosted server. Routes, stays, places and backups are written to this phone only.",
-            "The network is used in just a few places: the AMap SDK fetching map tiles; AMap's web service receiving coordinates when you tap “Snap to roads” or “Fill in names”; reading the release manifest on GitHub for update checks; and quick push messages you send yourself. There is no telemetry or analytics reporting.",
+            "No. DayTrail has no account and no self-hosted server. The app never uploads your routes, stays or places.",
+            "The network is used in just a few places: the AMap SDK fetching map tiles; AMap's web service receiving coordinates when you tap 补全路线 (Snap to roads) or 补全名称 (Fill in names); reading the release manifest on GitHub for update checks; and quick push messages you send yourself. There is no telemetry or analytics reporting.",
+            "Backup files go into whichever folder you choose through the system file picker. If that folder syncs to cloud storage, the backup syncs there too.",
           ],
         },
         {
           id: "new-phone",
           question: "How do I move my data to a new phone or after reinstalling?",
           answer: [
-            "Make a full backup on the old phone, copy the backup zip to the new phone, then choose Restore from backup in Me → Data & privacy. Reopen the app after restoring for it to take effect.",
+            "Make a full backup on the old phone, copy the backup zip to the new phone, then choose 从备份恢复 (Restore from backup) in 我的 → 数据与隐私 (Me → Data & privacy). Reopen the app after restoring for it to take effect.",
             "With automatic backup enabled, copies are written to a folder you choose (for example Downloads/DayTrail). The files survive uninstalling or switching phones — install again, grant the folder permission again, and they are there. Push endpoints, theme and other device preferences are not part of a backup and need to be set again.",
           ],
         },
@@ -176,9 +181,9 @@ const en: FaqCopy = {
           id: "delete-data",
           question: "How do I permanently delete my data?",
           answer: [
-            "Choose Clear all data in Me → Data & privacy. The app wipes the on-device database; this cannot be undone.",
+            "Choose 清除全部数据 (Clear all data) in 我的 → 数据与隐私 (Me → Data & privacy). The app wipes the on-device database; this cannot be undone.",
             "GeoJSON, GPX or backup zip files you already exported elsewhere are outside the app's reach and need to be deleted by you. The same goes for location messages you have already sent.",
-            "Withdrawing consent in Me → Privacy & compliance stops recording immediately and returns to onboarding, but it does not delete data that was already recorded.",
+            "Withdrawing consent in 我的 → 数据与隐私 → 隐私与合规 (Me → Data & privacy → Privacy & compliance) stops recording immediately and returns to onboarding, but it does not delete data that was already recorded.",
           ],
         },
         {
@@ -216,7 +221,7 @@ const en: FaqCopy = {
           answer: [
             "On the saver preset samples are minutes apart, so a straight line between neighbours is expected. In a train tunnel, underground car park or weak indoor signal there may be no usable fix for a long stretch.",
             "Points with accuracy worse than 200 m are dropped, and real gaps are split where the time gap exceeds 10 minutes and the displacement exceeds 2 km. Stays snap to a single anchor instead of drawing a drifting zig-zag.",
-            "If the line still does not follow the road, tap “Snap to roads” on driving stretches, or drag, add and delete points in the day detail view. Manual edits only change what is drawn — raw points, distance and exports stay untouched.",
+            "If the line still does not follow the road, tap 补全路线 (Snap to roads) on driving stretches, or drag, add and delete points in the day detail view. Manual edits only change what is drawn — raw points, distance and exports stay untouched.",
           ],
         },
       ],
