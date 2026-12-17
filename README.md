@@ -15,15 +15,15 @@
 
 ## 界面
 
-截图取自 Android 15（API 35）模拟器。该环境为 x86_64 架构，而高德地图 SDK 仅提供 ARM 原生库，因此地图区域显示为占位说明。轨迹记录、存储与统计功能不受影响。
+> 界面示意图按当前「苔石」主题与 0.18.0 版式重绘，**不是真机截图**；地图为虚构的示意底图，示例数据均为演示值，真实界面以应用为准。重绘源码与生成脚本见 [`docs/design/readme-screens/`](docs/design/readme-screens/)。
 
-| 引导页 | 今日 | 历史 | 地点 |
+| 引导页 | 今日 | 历史 | 总览 |
 |---|---|---|---|
-| ![引导页](docs/screenshots/01-onboarding.png) | ![今日](docs/screenshots/02-today.png) | ![历史](docs/screenshots/03-history.png) | ![地点](docs/screenshots/04-places.png) |
+| ![引导页](docs/screenshots/01-onboarding.png) | ![今日](docs/screenshots/02-today.png) | ![历史](docs/screenshots/03-history.png) | ![总览](docs/screenshots/04-overview.png) |
 
-| 设置 | 数据管理 | 导出 | 隐私与合规 |
+| 单日详情 | 地点 | 我的（设置） | 隐私与合规 |
 |---|---|---|---|
-| ![设置](docs/screenshots/05-settings.png) | ![数据管理](docs/screenshots/06-settings-data.png) | ![导出](docs/screenshots/07-export-dialog.png) | ![隐私](docs/screenshots/09-privacy-dialog.png) |
+| ![单日详情](docs/screenshots/05-day-detail.png) | ![地点](docs/screenshots/06-places.png) | ![我的](docs/screenshots/07-settings.png) | ![隐私与合规](docs/screenshots/08-privacy.png) |
 
 ## 功能
 
