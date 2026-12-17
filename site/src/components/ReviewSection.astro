@@ -1,0 +1,105 @@
+---
+import { landingCopy } from "../i18n/landing";
+import { buildYearRing } from "../lib/yearRing";
+import type { Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = landingCopy[locale];
+const s = copy.review;
+const ring = buildYearRing();
+const kmLabel = ring.km.toLocaleString("en-US");
+const daysLabel = ring.activeDays.toLocaleString("en-US");
+const ringCaption = s.ring.caption(ring.activeDays, kmLabel);
+const ringAria = s.ring.aria(ring.activeDays, kmLabel);
+---
+
+<section id="review" class="bg-tint py-[52px] min-[700px]:py-[70px]">
+  <div class="wrap">
+    <div class="max-w-[600px]">
+      <p class="kicker">{s.kicker}</p>
+      <h2 class="section-title">{s.titleLine1}<br />{s.titleLine2}</h2>
+      <p class="section-lead">{s.lead}</p>
+    </div>
+
+    <div
+      class="mt-[34px] grid items-center gap-7 min-[700px]:grid-cols-[290px_minmax(0,1fr)] min-[700px]:gap-[46px]"
+    >
+      <div>
+        <div
+          class="relative mx-auto aspect-square w-full max-w-[236px] min-[700px]:max-w-[270px]"
+          role="img"
+          aria-label={ringAria}
+        >
+          <svg
+            viewBox="0 0 240 240"
+            class="block h-full w-full overflow-visible"
+            aria-hidden="true"
+          >
+            {
+              ring.guides.map((radius) => (
+                <circle
+                  cx={ring.center}
+                  cy={ring.center}
+                  r={radius}
+                  fill="none"
+                  stroke="rgb(30 42 36 / 0.12)"
+                  stroke-width="1"
+                />
+              ))
+            }
+            {
+              ring.bars.map((bar) => (
+                <line
+                  x1={bar.x1}
+                  y1={bar.y1}
+                  x2={bar.x2}
+                  y2={bar.y2}
+                  stroke={bar.today ? "#B4482B" : "#264E40"}
+                  stroke-width={bar.width}
+                  stroke-linecap="round"
+                  opacity={bar.opacity}
+                />
+              ))
+            }
+          </svg>
+          <div
+            class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+            aria-hidden="true"
+          >
+            <span
+              class="font-mono text-[11px] font-semibold tracking-[0.12em] text-muted"
+              >{s.ring.year}</span
+            >
+            <span
+              class="mt-0.5 text-[28px] leading-[1.15] font-bold tracking-[-0.03em] tabular-nums"
+              >{daysLabel}{s.ring.dayUnit}</span
+            >
+            <span class="mt-0.5 text-[11px] whitespace-nowrap text-muted"
+              >{s.ring.subLabel(kmLabel)}</span
+            >
+          </div>
+        </div>
+        <p class="mt-3 text-center text-[12px] leading-[1.6] text-muted">
+          {ringCaption}
+        </p>
+      </div>
+
+      <ul class="border-t border-hair">
+        {
+          s.items.map((item) => (
+            <li class="grid grid-cols-[72px_minmax(0,1fr)] gap-3 border-b border-hair py-[13px] min-[700px]:grid-cols-[78px_minmax(0,1fr)]">
+              <strong class="text-[14px] font-semibold tracking-[-0.005em]">
+                {item.title}
+              </strong>
+              <p class="text-[13px] leading-[1.65] text-muted">{item.desc}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</section>

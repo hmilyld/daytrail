@@ -1,0 +1,36 @@
+---
+import { landingCopy } from "../i18n/landing";
+import type { Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = landingCopy[locale];
+const s = copy.more;
+---
+
+<section id="more" class="pt-2 pb-[52px] min-[700px]:pb-[70px]">
+  <div class="wrap">
+    <div class="max-w-[600px]">
+      <p class="kicker">{s.kicker}</p>
+      <h2 class="section-title">{s.title}</h2>
+    </div>
+
+    <div
+      class="mt-[30px] grid grid-cols-1 gap-x-11 border-t border-hair min-[640px]:grid-cols-2"
+    >
+      {
+        s.items.map((item) => (
+          <div class="border-b border-hair py-[17px]">
+            <strong class="block text-[14px] font-semibold tracking-[-0.005em]">
+              {item.title}
+            </strong>
+            <p class="mt-1 text-[13px] leading-[1.68] text-muted">{item.desc}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

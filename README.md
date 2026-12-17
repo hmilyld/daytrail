@@ -52,7 +52,9 @@
 
 ## 网页版（在电脑上翻看）
 
-地址：**[daytrail.hmilyld.com](https://daytrail.hmilyld.com)**
+产品介绍站：**[daytrail.hmilyld.com](https://daytrail.hmilyld.com)**（源码在 [`site/`](site/)，Astro + Tailwind CSS）。
+
+网页版地址：**[web.daytrail.hmilyld.com](https://web.daytrail.hmilyld.com)**
 
 手机负责随手记，电脑负责回头看。网页版把手机里的记录放到一块大屏幕上：
 

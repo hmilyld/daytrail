@@ -1,0 +1,134 @@
+{
+  "0.18.0": {
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Default theme is now the warm-paper “Cairn” palette: oat-paper background, warm white cards, moss-green primary, terracotta for recording, ochre for reminders and brick red for errors. Existing blue-theme and no-preference users move to Cairn",
+          "Sculpted-stone launcher icon (multi-density foreground PNGs plus a separate monochrome vector layer) on a light-paper adaptive background; the launch window is now oat paper / pine night to match",
+          "Unified card and overlay materials: PaperCard light rim, soft luminous map overlays, SoftPrimaryButton / SoftButton glow and pressed scale",
+          "Unified overlay shells: dialogs, bottom sheets and dropdowns now use warm paper with a top highlight; date pickers match inside and out"
+        ]
+      },
+      {
+        "title": "Improved",
+        "items": [
+          "City lists are grouped into per-province paper cards; city detail map blocks get the same paper-card shell",
+          "Glass bottom bar, standard bottom bar, wide navigation rail and settings preview share one selected-tray colour and rim light",
+          "Settings rows use a transparent background so the paper card is no longer covered by row fills; the place page primary action and place-picker bottom bar share one material",
+          "The web viewer picks up the Cairn palette, stone favicon and status / start colour semantics"
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Under non-default accents, a tinted light page background pushed the fixed terracotta / ochre semantic colours below AA; the page background is now lightened and the semantic-contrast test covers every accent",
+          "Fixed the soft primary button's touch height, theme surfaceTint / inversePrimary, success-container semantics and the dark icon background in the date picker and wizard"
+        ]
+      },
+      {
+        "title": "Notes",
+        "items": [
+          "No database schema changes; theme, navigation style and other device preferences still live in DataStore and stay out of backups"
+        ]
+      }
+    ]
+  },
+  "0.17.0": {
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Liquid-glass floating bottom navigation on narrow screens (Haze 2.2.0): spring-animated selection pill, filled icon cross-fade and pressed bounce; switch back to the standard Material bar in 我的 → 主题 → 导航样式 (Me → Theme → Navigation style)",
+          "Five accents (blue / teal / purple / rose / graphite) that derive both accent colours and tinted page surfaces, so cards, containers and outlines follow the accent; recording green, reminder amber and error red stay fixed",
+          "New “navigation haptics” toggle for tab switches in the glass bar, standard bar and wide rail",
+          "Today page rebuilt: title, map-and-metrics hero card, today's timeline filling the rest of the screen, and floating recording controls",
+          "Settings collapsed into four groups (Overview / Preferences / Data / About); theme, recording & battery, data & privacy, about & updates become sub-pages; the theme page adds accent, navigation style and haptics"
+        ]
+      },
+      {
+        "title": "Improved",
+        "items": [
+          "The divider below “Replay” on the day detail page now aligns with the title's left edge as a faint hairline instead of a harsh dark rule",
+          "Rounded corners unified on superellipse continuous curvature; light cards use a near-white paper tone and dividers unify on onSurface 14%",
+          "Standard bottom bar, wide rail and glass bar share one selected state (primary text and icon on a primary-tinted tray)",
+          "Summary numbers on History and Overview use neutral ink; colour is reserved for selection, active, failure and the one primary action",
+          "NavDisplay switches instantly and caches its entry table, reducing recomposition and leftover screens during tab changes"
+        ]
+      },
+      {
+        "title": "Notes",
+        "items": [
+          "Theme, navigation style and haptics are device preferences in DataStore and do not enter backups",
+          "No database schema changes; accent contrast is regression-tested for all accents in light and dark at AA",
+          "Page transitions stay off on purpose: it avoids the old screen lingering while two pages draw at once"
+        ]
+      }
+    ]
+  },
+  "0.16.1": {
+    "sections": [
+      {
+        "title": "Fixed",
+        "items": [
+          "Leaving Wi-Fi parking could trigger two location probes in a row (one from the network event, one from the unpark-side active probe); network events that arrive while parked are now ignored, and only the unpark probe runs"
+        ]
+      }
+    ]
+  },
+  "0.16.0": {
+    "sections": [
+      {
+        "title": "Improved",
+        "items": [
+          "Places parked on Wi-Fi for a long time are now recorded too: parking spans count as stay evidence for stay and place detection, so a whole day at home or the office no longer disappears from places",
+          "Overnight parking (coming home on Wi-Fi and leaving the next morning) is split at the local day boundary, giving each day its own stay and place visit",
+          "Parking evidence writes no track points: distance, point count, replay and route export are unaffected"
+        ]
+      },
+      {
+        "title": "Notes",
+        "items": [
+          "Database upgraded to v9: track_day gains a parking_spans column, migrated automatically without touching existing data",
+          "If you stay on Wi-Fi without disconnecting, the stay is written when recording is paused or stopped",
+          "A day with no samples at all still shows “no track” and stays out of History; place visits and frequent places do count that parked span",
+          "The web viewer now reads v9 backups"
+        ]
+      }
+    ]
+  },
+  "0.15.0": {
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "New Overview page: where you have been over time on one screen — headline numbers, year ring, year bars, distance trend, map thumbnail, frequent places, cities visited and time of travel. Range: all time, a year, a quarter, or the last 7 / 30 / 90 days",
+          "Year ring: one ring per year, one bar per day, read from the outside inward; with a single year it becomes a monthly arc, and under 30 days it does not draw a ring (26 days across 365 slots would just be an empty ring)",
+          "Year bars: tap a year to jump straight to it",
+          "Cities visited: province → city → county, three levels. Municipal districts fold into their prefecture-level city (Shenzhen); counties and county-level cities stand as their own unit (Kunshan). Tap through for the city's districts, place markers and recent visits",
+          "Province-administered county-level cities (Jiyuan, Xiantao, Qionghai…) sit under their province even when the province also has regular cities; their detail title reads “province-administered” instead of “Henan → Henan”",
+          "Full-screen map: density point cloud for the current range",
+          "Place detail shows province · city · county under the title"
+        ]
+      },
+      {
+        "title": "Changed",
+        "items": [
+          "Bottom navigation reduced from five items to four: Today / History / Overview / Me. Places no longer takes a top-level tab: browsing lives in Overview's frequent places, while rename, merge and Home / Work live in 我的 → 概览 (Me → Overview)",
+          "The Overview map moved from a fixed 34% screen-height card to a thumbnail in the scroll flow: the old layout squeezed the scroll area to 28% and cut the year ring in half",
+          "Filter pills unify on TrailChip; card headers unify on SectionCard titles and captions"
+        ]
+      },
+      {
+        "title": "Notes",
+        "items": [
+          "Cities visited counts “a stay inside that unit”; passing through by high-speed rail or car does not count. Districts come from reverse-geocoded administrative codes; only codes and names are stored — no administrative boundary data is bundled",
+          "City rows in the list count urban districts only; the detail page counts the whole prefecture. No denominators are shown",
+          "Database upgraded to v8, adding six province / city / county columns to places; the backup manifest is unchanged",
+          "The web viewer must be updated first to open backups exported by this app version (the version gate rejects newer databases)",
+          "After upgrading, existing users start with an empty city list: tap 补全名称 (Fill in names) once in Places to fetch districts online"
+        ]
+      }
+    ]
+  }
+}

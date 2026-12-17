@@ -1,0 +1,54 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { notFoundCopy } from "../i18n/not-found";
+import { WEB_URL } from "../lib/site";
+
+const zh = notFoundCopy.zh;
+const en = notFoundCopy.en;
+---
+
+<BaseLayout
+  locale="zh"
+  title={zh.metaTitle}
+  description={zh.body}
+  noIndex
+>
+  <section class="wrap py-16 min-[700px]:py-24">
+    <div class="grid gap-12 min-[760px]:grid-cols-2 min-[760px]:gap-16">
+      <div lang="zh-CN">
+        <p class="kicker">{zh.kicker}</p>
+        <h1
+          class="mt-3 text-[clamp(1.9rem,4.5vw,2.6rem)] leading-[1.18] font-bold tracking-[-0.03em]"
+        >
+          {zh.title}
+        </h1>
+        <p class="mt-4 max-w-[28em] text-[14.5px] leading-[1.8] text-muted">
+          {zh.body}
+        </p>
+        <div class="mt-6 flex flex-wrap gap-2.5">
+          <a class="btn btn-primary" href="/">{zh.homeCta}</a>
+          <a class="btn btn-ghost" href={WEB_URL}>{zh.viewerCta}</a>
+        </div>
+      </div>
+
+      <div
+        lang="en"
+        class="border-t border-hair pt-10 min-[760px]:border-t-0 min-[760px]:border-l min-[760px]:pt-0 min-[760px]:pl-12 min-[760px]:border-hair"
+      >
+        <p class="kicker">404 · Off the trail</p>
+        <h2
+          class="mt-3 text-[clamp(1.9rem,4.5vw,2.6rem)] leading-[1.18] font-bold tracking-[-0.03em]"
+        >
+          {en.title}
+        </h2>
+        <p class="mt-4 max-w-[28em] text-[14.5px] leading-[1.8] text-muted">
+          {en.body}
+        </p>
+        <div class="mt-6 flex flex-wrap gap-2.5">
+          <a class="btn btn-primary" href="/en/">{en.homeCta}</a>
+          <a class="btn btn-ghost" href={WEB_URL}>{en.viewerCta}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

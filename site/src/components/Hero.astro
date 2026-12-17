@@ -1,0 +1,72 @@
+---
+import Contours from "./Contours.astro";
+import HeroPhone from "./HeroPhone.astro";
+import { landingCopy } from "../i18n/landing";
+import { APP_VERSION, type Locale } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const copy = landingCopy[locale];
+const hero = copy.hero;
+---
+
+<section class="relative overflow-hidden">
+  <Contours
+    class="pointer-events-none absolute -top-[10%] -right-[14%] h-auto w-[min(760px,95%)] text-moss opacity-50"
+  />
+  <div class="wrap relative">
+    <div
+      class="grid items-center gap-7 py-6 min-[700px]:grid-cols-[minmax(0,1.06fr)_minmax(0,0.94fr)] min-[700px]:gap-7 min-[700px]:pt-9 min-[700px]:pb-10"
+    >
+      <div>
+        <span
+          class="mb-[18px] inline-flex items-center gap-2 rounded-full bg-moss-soft px-3 py-1.5 text-[12.5px] font-semibold text-moss-ink"
+        >
+          <i class="inline-block h-[7px] w-[7px] rounded-full bg-clay"></i>
+          {hero.pill}
+        </span>
+        <h1
+          class="text-[clamp(2.15rem,7.4vw,3.3rem)] leading-[1.14] font-bold tracking-[-0.035em] text-balance"
+        >
+          {hero.titleLine1}<br />{hero.titleLine2}
+        </h1>
+        <p
+          class="mt-[18px] max-w-[34em] text-[15px] leading-[1.8] text-muted text-pretty min-[700px]:text-[15.5px]"
+        >
+          {hero.lede}
+        </p>
+        <div class="mt-6 flex flex-wrap gap-2.5">
+          <a class="btn btn-primary" href="#compile">{hero.ctaPrimary}</a>
+          <a class="btn btn-ghost" href="#compile">{hero.ctaSecondary}</a>
+        </div>
+        <p class="mt-3.5 text-[12.5px] text-muted">
+          {hero.fine(APP_VERSION)}
+        </p>
+      </div>
+
+      <HeroPhone locale={locale} />
+    </div>
+
+    <div
+      class="grid grid-cols-2 gap-x-[18px] border-y border-hair min-[560px]:grid-cols-4 min-[560px]:gap-x-0"
+      role="list"
+    >
+      {
+        copy.facts.map((fact) => (
+          <div
+            class="py-3 min-[560px]:py-[15px] min-[560px]:pr-3.5 min-[560px]:[&+&]:border-l min-[560px]:[&+&]:border-hair min-[560px]:[&+&]:pl-4"
+            role="listitem"
+          >
+            <b class="block text-[13.5px] font-semibold tracking-[-0.005em]">
+              {fact.title}
+            </b>
+            <span class="mt-0.5 block text-[12px] text-muted">{fact.sub}</span>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
