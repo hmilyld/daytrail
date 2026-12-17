@@ -224,15 +224,16 @@ internal fun ExportDialog(
                 initialSelectedDateMillis =
                     customFrom?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
             )
+        val pickerColors =
+            DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            )
         DatePickerDialog(
             onDismissRequest = { pickingStart = false },
             modifier = Modifier.dialogSurface(),
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = MaterialTheme.shapes.large,
             tonalElevation = 0.dp,
-            colors =
-                DatePickerDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+            colors = pickerColors,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -255,7 +256,7 @@ internal fun ExportDialog(
                 }
             },
         ) {
-            DatePicker(state = state)
+            DatePicker(state = state, colors = pickerColors)
         }
     }
 
@@ -265,15 +266,16 @@ internal fun ExportDialog(
                 initialSelectedDateMillis =
                     customTo?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
             )
+        val pickerColors =
+            DatePickerDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            )
         DatePickerDialog(
             onDismissRequest = { pickingEnd = false },
             modifier = Modifier.dialogSurface(),
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = MaterialTheme.shapes.large,
             tonalElevation = 0.dp,
-            colors =
-                DatePickerDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+            colors = pickerColors,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -296,7 +298,7 @@ internal fun ExportDialog(
                 }
             },
         ) {
-            DatePicker(state = state)
+            DatePicker(state = state, colors = pickerColors)
         }
     }
 }

@@ -128,7 +128,7 @@ internal fun Modifier.rimOutline(
 
 /** 弹层（对话框 / 日期选择）统一外壳：大圆角 + 柔光浮起 + 顶部亮边。 */
 @Composable
-internal fun Modifier.dialogSurface(shape: Shape = MaterialTheme.shapes.extraLarge): Modifier =
+internal fun Modifier.dialogSurface(shape: Shape = MaterialTheme.shapes.large): Modifier =
     softShadow(shape, elevation = 10.dp).rimOutline(shape)
 
 /**

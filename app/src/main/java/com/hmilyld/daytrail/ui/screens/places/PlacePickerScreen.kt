@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -130,28 +131,31 @@ fun PlacePickerScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 0.dp,
             ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(TrailSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(TrailSpacing.snug),
-                ) {
-                    Text(
-                        text = stringResource(R.string.places_add_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    SoftPrimaryButton(
-                        onClick = { naming = true },
-                        enabled = mapAvailable && picked != null,
-                        fillWidth = true,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = TrailSpacing.minTouchTarget),
+                                .padding(TrailSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(TrailSpacing.snug),
                     ) {
-                        Text(stringResource(R.string.places_add_confirm))
+                        Text(
+                            text = stringResource(R.string.places_add_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        SoftPrimaryButton(
+                            onClick = { naming = true },
+                            enabled = mapAvailable && picked != null,
+                            fillWidth = true,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = TrailSpacing.minTouchTarget),
+                        ) {
+                            Text(stringResource(R.string.places_add_confirm))
+                        }
                     }
                 }
             }

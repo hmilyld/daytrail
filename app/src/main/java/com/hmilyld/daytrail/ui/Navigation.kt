@@ -54,7 +54,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -251,9 +250,7 @@ internal fun GlassBottomBar(
                     label = "glassNavIndicator",
                 )
             // 选中托盘用相对不透明的主题色混合（类似 FlClash 的 platter），
-            // 比纯半透明 wash 更清晰，又不铺高饱和实色块。
-            val selectedContainer = selectedNavigationPlatter()
-
+            // 与标准底栏共用 navigationPlatter 的底色与光边。
             Box(
                 modifier =
                     Modifier
@@ -347,21 +344,6 @@ internal fun GlassBottomBar(
             }
         }
     }
-}
-
-/**
- * 导航选中托盘：surfaceContainerLow 混入主题色，浅色 16% / 深色 24%，保持近不透明。
- * 玻璃浮层与标准底栏 / 导航栏共用同一套选中语义（见 AGENTS.md 6.7、6.10）。
- */
-@Composable
-private fun selectedNavigationPlatter(): Color {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
-    return lerp(
-        scheme.surfaceContainerLow,
-        scheme.primary,
-        if (dark) 0.24f else 0.16f,
-    ).copy(alpha = 0.94f)
 }
 
 /**

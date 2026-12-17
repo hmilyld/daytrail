@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
@@ -166,6 +167,28 @@ internal fun ThemeAccent.roles(dark: Boolean): AccentRoles {
 /** 主题设置里的色块预览：显示当前明暗模式下的 primary。 */
 internal fun ThemeAccent.swatchColor(dark: Boolean): Color = roles(dark).primary
 
+/** 浅色页面底的最低亮度：保住固定语义色（赤陶 / 赭石）在页面上的 AA 对比度。 */
+private val LightPageMinLuminance = TrailColors.SurfaceLight.luminance() + 0.004f
+
+/**
+ * 浅色页面底先按主题色染色，再向暖白提亮到不低于基准亮度，只保留色相。
+ * 种子色都比燕麦纸深，直接混色会把页面压暗，固定赤陶 / 赭石在页面底上会跌破 4.5:1。
+ */
+private fun ensureLightPageContrast(color: Color): Color {
+    if (color.luminance() >= LightPageMinLuminance) return color
+    var low = 0f
+    var high = 1f
+    repeat(16) {
+        val mid = (low + high) / 2f
+        if (lerp(color, Color.White, mid).luminance() >= LightPageMinLuminance) {
+            high = mid
+        } else {
+            low = mid
+        }
+    }
+    return lerp(color, Color.White, high)
+}
+
 /**
  * 中性表面随主题色轻微带色（借鉴 FlClash 的 seeded scheme）：
  * 只混入很少的种子色，页面底比卡片多混一点，让空白区先带出主题色，
@@ -180,15 +203,17 @@ private fun ThemeAccent.surfaceColor(
     page: Boolean = false,
 ): Color {
     if (this == ThemeAccent.CAIRN) return base
-    return lerp(
-        base,
-        seedColor(),
-        if (dark) {
-            if (page) 0.075f else 0.055f
-        } else {
-            if (page) 0.040f else 0.026f
-        },
-    )
+    val tinted =
+        lerp(
+            base,
+            seedColor(),
+            if (dark) {
+                if (page) 0.075f else 0.055f
+            } else {
+                if (page) 0.040f else 0.026f
+            },
+        )
+    return if (dark || !page) tinted else ensureLightPageContrast(tinted)
 }
 
 internal fun ThemeAccent.colorSchemeFor(dark: Boolean): ColorScheme {

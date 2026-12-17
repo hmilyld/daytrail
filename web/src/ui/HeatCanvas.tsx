@@ -168,8 +168,8 @@ export function HeatCanvas({
       if (places.length > 0) {
         context.font = "11px -apple-system, 'Segoe UI', 'PingFang SC', sans-serif";
         context.textBaseline = "middle";
-        const textColor = style.getPropertyValue("--text").trim() || "#101828";
-        const halo = style.getPropertyValue("--surface").trim() || "#ffffff";
+        const textColor = style.getPropertyValue("--text").trim() || "#1e2a24";
+        const halo = style.getPropertyValue("--surface").trim() || "#fffdf8";
 
         for (const place of places) {
           const { x, y } = project(place.point);

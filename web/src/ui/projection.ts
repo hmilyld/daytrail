@@ -119,7 +119,8 @@ export function niceScaleBar(
   return { pixels: meters / metersPerPixel, meters };
 }
 
-/** `#264e40` / `#abc` → `[r, g, b]`。取不到就退回品牌蓝。 */export function parseHexColor(value: string): [number, number, number] {
+/** `#264e40` / `#abc` → `[r, g, b]`。取不到就退回苔墨。 */
+export function parseHexColor(value: string): [number, number, number] {
   const text = value.trim();
   if (/^#[0-9a-f]{3}$/i.test(text)) {
     return [

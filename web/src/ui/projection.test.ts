@@ -52,7 +52,7 @@ describe("parseHexColor", () => {
     expect(parseHexColor("#fff")).toEqual([255, 255, 255]);
   });
 
-  it("拿不到值时退回品牌蓝", () => {
+  it("拿不到值时退回苔墨", () => {
     expect(parseHexColor("")).toEqual([38, 78, 64]);
     expect(parseHexColor("red")).toEqual([38, 78, 64]);
   });

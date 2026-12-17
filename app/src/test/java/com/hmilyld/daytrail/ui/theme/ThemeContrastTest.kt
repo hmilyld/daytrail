@@ -87,27 +87,33 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun `semantic roles meet AA on the cairn theme`() {
-        listOf(false, true).forEach { dark ->
-            val mode = if (dark) "dark" else "light"
-            val scheme = ThemeAccent.CAIRN.colorSchemeFor(dark)
-            val pairs =
-                listOf(
-                    "onSecondary on secondary" to (scheme.onSecondary to scheme.secondary),
-                    "onSecondaryContainer on secondaryContainer" to
-                        (scheme.onSecondaryContainer to scheme.secondaryContainer),
-                    "onTertiary on tertiary" to (scheme.onTertiary to scheme.tertiary),
-                    "onTertiaryContainer on tertiaryContainer" to
-                        (scheme.onTertiaryContainer to scheme.tertiaryContainer),
-                    "onError on error" to (scheme.onError to scheme.error),
-                    "onErrorContainer on errorContainer" to
-                        (scheme.onErrorContainer to scheme.errorContainer),
-                    "secondary on background" to (scheme.secondary to scheme.background),
-                    "error on background" to (scheme.error to scheme.background),
-                    "tertiary on background" to (scheme.tertiary to scheme.background),
-                )
-            pairs.forEach { (label, pair) ->
-                assertAa("$mode $label", pair.first, pair.second)
+    fun `semantic roles meet AA on every theme color`() {
+        ThemeAccent.entries.forEach { accent ->
+            listOf(false, true).forEach { dark ->
+                val mode = if (dark) "dark" else "light"
+                val scheme = accent.colorSchemeFor(dark)
+                val pairs =
+                    listOf(
+                        "onSecondary on secondary" to (scheme.onSecondary to scheme.secondary),
+                        "onSecondaryContainer on secondaryContainer" to
+                            (scheme.onSecondaryContainer to scheme.secondaryContainer),
+                        "onTertiary on tertiary" to (scheme.onTertiary to scheme.tertiary),
+                        "onTertiaryContainer on tertiaryContainer" to
+                            (scheme.onTertiaryContainer to scheme.tertiaryContainer),
+                        "onError on error" to (scheme.onError to scheme.error),
+                        "onErrorContainer on errorContainer" to
+                            (scheme.onErrorContainer to scheme.errorContainer),
+                        "secondary on background" to (scheme.secondary to scheme.background),
+                        "error on background" to (scheme.error to scheme.background),
+                        "tertiary on background" to (scheme.tertiary to scheme.background),
+                        "secondary on card" to
+                            (scheme.secondary to scheme.surfaceContainerLow),
+                        "error on card" to (scheme.error to scheme.surfaceContainerLow),
+                        "tertiary on card" to (scheme.tertiary to scheme.surfaceContainerLow),
+                    )
+                pairs.forEach { (label, pair) ->
+                    assertAa("$accent/$mode $label", pair.first, pair.second)
+                }
             }
         }
     }

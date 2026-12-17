@@ -41,7 +41,7 @@ fun DayTrailDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
+    val shape = MaterialTheme.shapes.large
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,

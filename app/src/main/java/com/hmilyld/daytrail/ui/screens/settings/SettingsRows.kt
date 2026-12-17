@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -176,7 +177,7 @@ internal fun SettingsSwitchRow(
         },
         colors =
             ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = Color.Transparent,
             ),
         modifier =
             Modifier
@@ -242,7 +243,7 @@ internal fun SettingsNavRow(
         },
         colors =
             ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = Color.Transparent,
             ),
         modifier =
             Modifier
@@ -271,7 +272,7 @@ internal fun SettingsInfoRow(
         },
         colors =
             ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = Color.Transparent,
             ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
     )
