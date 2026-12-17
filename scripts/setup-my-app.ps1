@@ -331,13 +331,31 @@ function Assert-PackageName {
     return $Value
 }
 
+function Get-IconColorLuminance {
+    param([string]$Hex)
+    $channels = @()
+    foreach ($index in 1, 3, 5) {
+        $srgb = [Convert]::ToInt32($Hex.Substring($index, 2), 16) / 255.0
+        if ($srgb -le 0.04045) {
+            $channels += $srgb / 12.92
+        } else {
+            $channels += [Math]::Pow(($srgb + 0.055) / 1.055, 2.4)
+        }
+    }
+    return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2]
+}
+
 function Assert-IconColor {
     param([string]$Value)
     $Value = $Value.Trim()
     if ($Value -notmatch '^#[0-9A-Fa-f]{6}$') {
         throw '颜色要写成 #RRGGBB 的形式，例如 #E6EBDD'
     }
-    return $Value.ToUpperInvariant()
+    $normalized = $Value.ToUpperInvariant()
+    if ((Get-IconColorLuminance $normalized) -lt 0.55) {
+        throw '图标底色要选浅纸色（太深会吞掉深绿苔石）；推荐 #F2E5D2、#F7F0E6、#E6EBDD'
+    }
+    return $normalized
 }
 
 function New-RandomPassword {
@@ -820,7 +838,7 @@ if ($IconColor) {
 } else {
     Write-Host ''
     Write-Host '  图标底色可以换一个，只改一行；三块路石、软陶阴影与高光都画在前景图层里，保持不变。'
-    Write-Host '  推荐浅纸色：#F2E5D2 燕麦纸（默认）、#F7F0E6 暖白、#E6EBDD 鼠尾草纸；深底会吞掉苔石，不建议。'
+    Write-Host '  推荐浅纸色：#F2E5D2 燕麦纸（默认）、#F7F0E6 暖白、#E6EBDD 鼠尾草纸；深底会吞掉苔石，会被拒绝。'
     while ($true) {
         try {
             $finalIconColor = Assert-IconColor (Read-TextInput '图标底色（直接回车 = 保持不变）' $currentIconColor)
