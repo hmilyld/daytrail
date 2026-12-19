@@ -1,4 +1,38 @@
 {
+  "0.19.0": {
+    "sections": [
+      {
+        "title": "Added",
+        "items": [
+          "Custom sampling modes: the three built-in presets (Saver / Balanced / High accuracy) can be edited and reset to defaults; create, rename and delete your own modes, with a 10-character name limit and no duplicate names",
+          "A new Sampling modes management page and editor under Settings → Recording & battery → Sampling modes; the Today map chip and selection sheet switch between all modes and show a one-line summary for each",
+          "Custom modes and the current selection travel with settings backups while the legacy samplingTier field is still written for older versions; existing sampling tier choices migrate to the matching built-in preset automatically"
+        ]
+      },
+      {
+        "title": "Improved",
+        "items": [
+          "Sampling interval choices are unified to 30 s and 1 / 2 / 3 / 5 / 10 / 15 / 30 minutes, with driving ≤ moving ≤ still; auto sleep (one hour) and pause on Wi-Fi still take priority over custom intervals",
+          "Switching or editing the active mode while recording takes effect immediately without resetting the downgrade or still timers; renaming or editing another mode does not re-register the location subscription",
+          "README and the product site now describe editable presets and custom sampling modes"
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "The sleep diagnostic log showed “0 minutes” for 30-second modes; it now always records the fixed one-hour sleep interval",
+          "The management page note now states that auto sleep and Wi-Fi parking only apply when their switches are enabled"
+        ]
+      },
+      {
+        "title": "Notes",
+        "items": [
+          "No database schema changes; sampling modes live in DataStore and are part of backups, while theme and navigation style device preferences remain out of backups",
+          "Added SamplingProfilesTest and SamplingPrefsTest covering interval and name validation, dirty-data sanitizing, legacy migration, old/new backup restore and DataStore key wiring"
+        ]
+      }
+    ]
+  },
   "0.18.0": {
     "sections": [
       {
