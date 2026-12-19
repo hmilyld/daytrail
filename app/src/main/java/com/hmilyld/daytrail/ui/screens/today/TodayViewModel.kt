@@ -12,7 +12,6 @@ import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.formatDuration
 import com.hmilyld.daytrail.data.db.dao.PlaceSummary
 import com.hmilyld.daytrail.data.prefs.RecordingState
-import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.SettingsStore
 import com.hmilyld.daytrail.data.push.PushStore
 import com.hmilyld.daytrail.data.push.PushTemplate
@@ -27,6 +26,8 @@ import com.hmilyld.daytrail.domain.TrackEdit
 import com.hmilyld.daytrail.domain.TrackPointSample
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingStateHolder
+import com.hmilyld.daytrail.location.SamplingProfiles
+import com.hmilyld.daytrail.location.SamplingProfilesState
 import com.hmilyld.daytrail.ui.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,8 +86,8 @@ data class TodayUiState(
     val sleeping: Boolean = false,
     /** 连着 WiFi，采样已整体停放。 */
     val parked: Boolean = false,
-    /** 采样档位。今日页可以直接改，不用跳到设置。 */
-    val samplingTier: SamplingTier = SamplingTier.POWER_SAVER,
+    /** 采样模式列表与当前选中项。今日页可以直接切换，不用跳到设置。 */
+    val sampling: SamplingProfilesState = SamplingProfiles.defaultState(),
     /** 当天第一个点的时刻，`08:12`。没有点时为 null。 */
     val startedAtLabel: String? = null,
     /** 当天停留，按时间正序。今日行程卡只展示最后几条。 */
@@ -157,8 +158,8 @@ class TodayViewModel(
                     state.copy(sleeping = sleeping)
                 }.combine(recordingState.parked) { state, parked ->
                     state.copy(parked = parked)
-                }.combine(settingsStore.samplingTier) { state, tier ->
-                    state.copy(samplingTier = tier)
+                }.combine(settingsStore.samplingProfiles) { state, sampling ->
+                    state.copy(sampling = sampling)
                 }.combine(pushStore.config) { state, config ->
                     state.copy(
                         pushEnabled = config.hasUsableChannel,
@@ -178,9 +179,9 @@ class TodayViewModel(
                 initialValue = TodayUiState(dayKey = todayKey()),
             )
 
-    /** 切采样档位。录制中的服务会立即读到新值，不需要重启服务。 */
-    fun setSamplingTier(tier: SamplingTier) {
-        viewModelScope.launch { settingsStore.setSamplingTier(tier) }
+    /** 切换采样模式。录制中的服务会立即读到新值，不需要重启服务。 */
+    fun selectSamplingProfile(id: String) {
+        viewModelScope.launch { settingsStore.selectSamplingProfile(id) }
     }
 
     private data class TodaySource(

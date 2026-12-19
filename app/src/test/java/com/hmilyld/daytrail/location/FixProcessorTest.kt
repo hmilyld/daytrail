@@ -19,7 +19,7 @@ class FixProcessorTest {
     @Test
     fun `被丢弃的跳变点不得改变档位`() =
         runTest {
-            val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+            val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
             val processor = FixProcessor(TrackRecorder(FakeTrackRepository(), this), tempo)
 
             processor.onFix(fixAt(T0, LAT, LON))
@@ -34,7 +34,7 @@ class FixProcessorTest {
     @Test
     fun `正常移动会切到驾车档`() =
         runTest {
-            val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+            val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
             val processor = FixProcessor(TrackRecorder(FakeTrackRepository(), this), tempo)
 
             processor.onFix(fixAt(T0, LAT, LON))
@@ -48,7 +48,7 @@ class FixProcessorTest {
     @Test
     fun `错误码非零的结果直接忽略`() =
         runTest {
-            val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+            val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
             val processor = FixProcessor(TrackRecorder(FakeTrackRepository(), this), tempo)
 
             val failed = processor.onFix(fixAt(T0, LAT, LON).copy(errorCode = 4))
@@ -59,7 +59,7 @@ class FixProcessorTest {
     @Test
     fun `已知地点内会缩短进入休眠所需的时间`() =
         runTest {
-            val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+            val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
             val home = GeoPoint(LAT, LON)
             val processor =
                 FixProcessor(

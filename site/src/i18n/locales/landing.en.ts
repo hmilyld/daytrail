@@ -110,7 +110,7 @@ export const landingEn: LandingCopy = {
     kicker: "Sampling presets",
     titleLine1: "Battery saver is not about recording less.",
     titleLine2: "It is knowing when to record.",
-    lead: "The interval follows your average speed: more points when you move fast, fewer when you stop. Switch presets below and the beat chart shows exactly how often a point is recorded.",
+    lead: "The interval follows your average speed: more points when you move fast, fewer when you stop. Switch presets below and the beat chart shows exactly how often a point is recorded. These three are the defaults — in the app every preset can be edited or you can add your own modes.",
     groupLabel: "Choose a sampling preset",
     tiers: [
       {

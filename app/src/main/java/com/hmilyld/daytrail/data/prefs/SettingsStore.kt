@@ -9,28 +9,16 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.data.backup.AutoBackupStatus
 import com.hmilyld.daytrail.data.backup.BackupSettings
+import com.hmilyld.daytrail.location.SamplingProfiles
+import com.hmilyld.daytrail.location.SamplingProfilesState
+import com.hmilyld.daytrail.location.TempoProfile
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-
-/**
- * 采样档位。省电档是默认值，符合产品的「省电第一」取向。
- *
- * 括号里的间隔是给用户看的近似值；**唯一真值是 [com.hmilyld.daytrail.location.SamplingPreset]**，
- * 改档位请先改那里，再同步这里与 `strings.xml` 的 `settings_tier_*`。
- */
-enum class SamplingTier {
-    /** 驾车 1 分 / 移动 2 分 / 静止 10 分 */
-    POWER_SAVER,
-
-    /** 驾车 1 分 / 移动 1 分 / 静止 5 分 */
-    BALANCED,
-
-    /** 驾车与移动 30 秒 / 静止 2 分 */
-    HIGH_ACCURACY,
-}
 
 /**
  * 主题模式。
@@ -83,11 +71,16 @@ private val Context.dataStore: DataStore<Preferences> by
 class SettingsStore(
     private val context: Context,
 ) {
-    val samplingTier: Flow<SamplingTier> =
-        context.dataStore.data.map { prefs ->
-            val ordinal = prefs[KEY_SAMPLING_TIER] ?: SamplingTier.POWER_SAVER.ordinal
-            SamplingTier.entries.getOrElse(ordinal) { SamplingTier.POWER_SAVER }
-        }
+    /**
+     * 采样模式列表与当前选中项。
+     *
+     * 默认值的唯一真值来源是 [SamplingProfiles]；这里只负责读写与迁移。
+     * 旧用户没有新键时按旧 `sampling_tier` ordinal 选中对应内置项（一次迁移，不写回）。
+     */
+    val samplingProfiles: Flow<SamplingProfilesState> =
+        context.dataStore.data
+            .map { prefs -> samplingStateOf(prefs) }
+            .distinctUntilChanged()
 
     /**
      * 长时间静止时自动降到 1 小时一次采样。
@@ -313,8 +306,72 @@ class SettingsStore(
         )
     }
 
-    suspend fun setSamplingTier(tier: SamplingTier) {
-        context.dataStore.edit { prefs -> prefs[KEY_SAMPLING_TIER] = tier.ordinal }
+    /** 内置模式的本地化名称：自定义名称不能和它们重复，纯逻辑层通过参数拿到。 */
+    private fun builtinNames(): Set<String> =
+        setOf(
+            context.getString(R.string.tier_power),
+            context.getString(R.string.tier_balanced),
+            context.getString(R.string.tier_high),
+        )
+
+    private fun samplingStateOf(prefs: Preferences): SamplingProfilesState =
+        SamplingPrefs.readState(prefs, builtinNames())
+
+    /**
+     * 在同一个 DataStore 事务里读取最新状态、应用变换并写回。
+     *
+     * 变换必须基于事务内读到的 `current`，不能用界面上的旧快照，否则连点或并发写会互相覆盖。
+     * 变换返回 null 或没有实际变化时不写库。
+     */
+    private suspend fun editSamplingProfiles(
+        transform: (SamplingProfilesState, Set<String>) -> SamplingProfilesState?,
+    ) {
+        context.dataStore.edit { prefs ->
+            val reserved = builtinNames()
+            val current = SamplingPrefs.readState(prefs, reserved)
+            val next = transform(current, reserved) ?: return@edit
+            if (next == current) return@edit
+            SamplingPrefs.writeState(prefs, next)
+        }
+    }
+
+    suspend fun selectSamplingProfile(id: String) {
+        editSamplingProfiles { state, _ -> SamplingProfiles.select(state, id) }
+    }
+
+    suspend fun saveBuiltinSamplingProfile(
+        id: String,
+        tempo: TempoProfile,
+    ) {
+        editSamplingProfiles { state, _ -> SamplingProfiles.updateBuiltin(state, id, tempo) }
+    }
+
+    suspend fun resetBuiltinSamplingProfile(id: String) {
+        editSamplingProfiles { state, _ -> SamplingProfiles.resetBuiltin(state, id) }
+    }
+
+    suspend fun addCustomSamplingProfile(
+        id: String,
+        rawName: String,
+        tempo: TempoProfile,
+    ) {
+        editSamplingProfiles { state, reserved ->
+            SamplingProfiles.addCustom(state, id, rawName, tempo, reserved)
+        }
+    }
+
+    suspend fun updateCustomSamplingProfile(
+        id: String,
+        rawName: String,
+        tempo: TempoProfile,
+    ) {
+        editSamplingProfiles { state, reserved ->
+            SamplingProfiles.updateCustom(state, id, rawName, tempo, reserved)
+        }
+    }
+
+    suspend fun deleteCustomSamplingProfile(id: String) {
+        editSamplingProfiles { state, _ -> SamplingProfiles.deleteCustom(state, id) }
     }
 
     suspend fun setAutoSleep(enabled: Boolean) {
@@ -382,14 +439,12 @@ class SettingsStore(
     /** 生成设置白名单快照。枚举写 name，绝不写 ordinal。 */
     suspend fun backupSnapshot(createdAtMs: Long): BackupSettings {
         val prefs = context.dataStore.data.first()
-        val tier =
-            SamplingTier.entries.getOrElse(prefs[KEY_SAMPLING_TIER] ?: 0) {
-                SamplingTier.POWER_SAVER
-            }
+        val samplingBackup = SamplingPrefs.backupFields(prefs, builtinNames())
         val theme =
             ThemeMode.entries.getOrElse(prefs[KEY_THEME_MODE] ?: 0) { ThemeMode.SYSTEM }
         return BackupSettings(
-            samplingTier = tier.name,
+            // 旧版本必读字段：当前选自定义模式时写省电档兜底。
+            samplingTier = samplingBackup.legacyTierName,
             // 固定 true：开关已经退役，这个键只为让旧版本还能解析设置文件（见 BackupSettings）。
             learningEnabled = true,
             autoSleep = prefs[KEY_AUTO_SLEEP] ?: true,
@@ -397,23 +452,31 @@ class SettingsStore(
             parkOnWifi = prefs[KEY_PARK_ON_WIFI] ?: true,
             themeMode = theme.name,
             lastBackupAt = createdAtMs,
+            samplingSelectedId = samplingBackup.selectedId,
+            samplingProfilesJson = samplingBackup.profilesJson,
         )
     }
 
     /** 恢复设置。未知枚举值退回默认，不因为一份老备份把设置写坏。 */
     suspend fun applyBackupSettings(settings: BackupSettings) {
+        val reserved = builtinNames()
         context.dataStore.edit { prefs ->
-            prefs[KEY_SAMPLING_TIER] = samplingTierFromBackup(settings.samplingTier).ordinal
             prefs[KEY_AUTO_SLEEP] = settings.autoSleep
             prefs[KEY_AUTO_UPDATE] = settings.autoUpdateCheck
             prefs[KEY_PARK_ON_WIFI] = settings.parkOnWifi
             prefs[KEY_THEME_MODE] = themeModeFromBackup(settings.themeMode).ordinal
             prefs[KEY_LAST_BACKUP_AT] = settings.lastBackupAt
+            SamplingPrefs.restoreFromBackup(
+                prefs = prefs,
+                selectedId = settings.samplingSelectedId,
+                profilesJson = settings.samplingProfilesJson,
+                legacyTierName = settings.samplingTier,
+                reservedNames = reserved,
+            )
         }
     }
 
     private companion object {
-        val KEY_SAMPLING_TIER = intPreferencesKey("sampling_tier")
         val KEY_AUTO_SLEEP = booleanPreferencesKey("auto_sleep")
         val KEY_PARK_ON_WIFI = booleanPreferencesKey("park_on_wifi")
         val KEY_PLACES_BACKFILL = booleanPreferencesKey("places_backfill_done")

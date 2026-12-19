@@ -55,7 +55,7 @@ export const faqEn: FaqCopy = {
           id: "battery-wifi",
           question: "Does background recording drain the battery? Why does it stop on Wi-Fi?",
           answer: [
-            "The sampling interval follows your average speed: on the saver preset that is roughly 1 minute driving, 2 minutes walking and 10 minutes still. After long enough still, it sleeps at one point per hour and wakes on the significant-motion sensor to grab a point right away.",
+            "The sampling interval follows your average speed: on the default saver preset that is roughly 1 minute driving, 2 minutes walking and 10 minutes still. The intervals of all three presets can be edited, and you can add your own modes. After long enough still, it sleeps at one point per hour and wakes on the significant-motion sensor to grab a point right away.",
             "Connected to Wi-Fi, sampling parks completely: no location registration and no motion sensor — indoors at home or work, positioning would mostly be drift. After Wi-Fi disconnects and stays stable for 60 seconds, one probe checks whether you really went out before sampling resumes.",
           ],
         },
@@ -71,7 +71,7 @@ export const faqEn: FaqCopy = {
           id: "gaps",
           question: "Why does my route have gaps, straight lines or spikes?",
           answer: [
-            "On the saver preset samples are minutes apart, so a straight line between neighbours is expected. In a train tunnel, underground car park or weak indoor signal there may be no usable fix for a long stretch.",
+            "On the default saver preset samples are minutes apart, so a straight line between neighbours is expected. In a train tunnel, underground car park or weak indoor signal there may be no usable fix for a long stretch.",
             "Points with accuracy worse than 200 m are dropped, and real gaps are split where the time gap exceeds 10 minutes and the displacement exceeds 2 km. Stays snap to a single anchor instead of drawing a drifting zig-zag.",
             "If the line still does not follow the road, tap 补全路线 (Snap to roads) on driving stretches, or drag, add and delete points in the day detail view. Manual edits only change what is drawn — raw points, distance and exports stay untouched.",
           ],

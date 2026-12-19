@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SamplingTempoTest {
     private val base = GeoPoint(31.2304, 121.4737)
-    private val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+    private val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
 
     /** 1 度纬度约 111 320 米。 */
     private fun sample(
@@ -97,9 +97,10 @@ class SamplingTempoTest {
 
     @Test
     fun `power saver intervals match the product decision`() {
-        assertEquals(60_000L, SamplingPreset.POWER_SAVER.profile.drivingMs)
-        assertEquals(120_000L, SamplingPreset.POWER_SAVER.profile.movingMs)
-        assertEquals(600_000L, SamplingPreset.POWER_SAVER.profile.stillMs)
+        val defaults = SamplingProfiles.defaultTempo()
+        assertEquals(60_000L, defaults.drivingMs)
+        assertEquals(120_000L, defaults.movingMs)
+        assertEquals(600_000L, defaults.stillMs)
     }
 
     @Test
@@ -112,14 +113,35 @@ class SamplingTempoTest {
     @Test
     fun `changing preset takes effect without rebuilding the tempo`() {
         assertEquals(
-            SamplingPreset.POWER_SAVER.profile.movingMs,
+            SamplingProfiles.defaultTempo().movingMs,
             tempo.intervalMs,
         )
 
-        tempo.preset = SamplingPreset.HIGH_ACCURACY
+        tempo.profile = TempoProfile(drivingMs = 30_000L, movingMs = 30_000L, stillMs = 120_000L)
 
         // 移动档立即按新档位算间隔
         assertEquals(30_000L, tempo.intervalMs)
+    }
+
+    @Test
+    fun `custom profile drives driving and still intervals and keeps the sleep heartbeat`() {
+        tempo.profile = TempoProfile(drivingMs = 120_000L, movingMs = 300_000L, stillMs = 900_000L)
+
+        // 120 秒走 1200 米 = 10 m/s → 驾车
+        observe(0.0, 0, 1200.0, 120)
+        assertEquals(TempoTier.DRIVING, tempo.tier)
+        assertEquals(120_000L, tempo.intervalMs)
+
+        // 降档后静止，静止档使用自定义间隔
+        observe(1200.0, 120, 1200.0, 240)
+        observe(1200.0, 240, 1200.0, 540)
+        assertEquals(TempoTier.STILL, tempo.tier)
+        assertEquals(900_000L, tempo.intervalMs)
+
+        // 休眠间隔固定 1 小时，不随自定义值变化
+        stayStill(fromMinute = 12, toMinute = 72)
+        assertEquals(TempoTier.SLEEP, tempo.tier)
+        assertEquals(SamplingTempo.SLEEP_INTERVAL_MS, tempo.intervalMs)
     }
 
     @Test
@@ -191,7 +213,7 @@ class SamplingTempoTest {
         tempo.wake(nowMs = 1_000_000L + 70 * 60_000L)
 
         assertEquals(TempoTier.MOVING, tempo.tier)
-        assertEquals(SamplingPreset.POWER_SAVER.profile.movingMs, tempo.intervalMs)
+        assertEquals(SamplingProfiles.defaultTempo().movingMs, tempo.intervalMs)
     }
 
     @Test
@@ -229,7 +251,7 @@ class SamplingTempoTest {
         tempo.watch(nowMs = 1_000_000L + 70 * 60_000L)
         tempo.observe(sample(0.0, 70 * 60L), sample(0.0, 71 * 60L))
         assertEquals(TempoTier.STILL, tempo.tier)
-        assertEquals(SamplingPreset.POWER_SAVER.profile.stillMs, tempo.intervalMs)
+        assertEquals(SamplingProfiles.defaultTempo().stillMs, tempo.intervalMs)
 
         // 窗口过期后回到休眠
         tempo.observe(sample(0.0, 71 * 60L), sample(0.0, 86 * 60L))

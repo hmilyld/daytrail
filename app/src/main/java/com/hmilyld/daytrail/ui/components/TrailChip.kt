@@ -33,6 +33,7 @@ fun TrailChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val container =
         if (selected) {
@@ -41,12 +42,14 @@ fun TrailChip(
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         }
-    val content =
+    val baseContent =
         if (selected) {
             MaterialTheme.colorScheme.onPrimary
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         }
+    val content =
+        if (enabled) baseContent else baseContent.copy(alpha = 0.38f)
 
     Box(
         modifier =
@@ -54,7 +57,7 @@ fun TrailChip(
                 .heightIn(min = TrailSpacing.minTouchTarget)
                 .clip(MaterialTheme.shapes.small)
                 .background(container)
-                .clickable(onClick = onClick)
+                .clickable(enabled = enabled, onClick = onClick)
                 .semantics {
                     role = Role.RadioButton
                     this.selected = selected
