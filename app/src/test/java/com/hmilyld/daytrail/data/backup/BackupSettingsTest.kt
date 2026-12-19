@@ -3,6 +3,7 @@ package com.hmilyld.daytrail.data.backup
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,6 +49,8 @@ class BackupSettingsTest {
 
         assertEquals("BALANCED", decoded.samplingTier)
         assertFalse(decoded.autoSleep)
+        assertNull("旧备份没有模式快照：保留本机自定义，只按 samplingTier 选内置", decoded.samplingProfilesJson)
+        assertNull(decoded.samplingSelectedId)
     }
 
     @Test
@@ -67,5 +70,24 @@ class BackupSettingsTest {
         val text = json.encodeToString(BackupSettings.serializer(), sample.copy(parkOnWifi = false))
 
         assertTrue("关掉的选择要能跟着备份换机：$text", "\"parkOnWifi\":false" in text)
+    }
+
+    @Test
+    fun `sampling profile snapshot and selection round trip as optional fields`() {
+        val snapshot = """{"profiles":[{"id":"power_saver","drivingMs":60000}]}"""
+        val withProfiles =
+            sample.copy(
+                samplingSelectedId = "custom-1",
+                samplingProfilesJson = snapshot,
+            )
+
+        val text = json.encodeToString(BackupSettings.serializer(), withProfiles)
+        val decoded = json.decodeFromString(BackupSettings.serializer(), text)
+
+        assertEquals("custom-1", decoded.samplingSelectedId)
+        assertEquals(snapshot, decoded.samplingProfilesJson)
+        // 旧版的必填字段与退役字段都还在
+        assertTrue("\"learningEnabled\"" in text)
+        assertTrue("\"samplingTier\"" in text)
     }
 }

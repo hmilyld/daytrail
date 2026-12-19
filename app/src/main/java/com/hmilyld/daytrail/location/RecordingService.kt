@@ -16,7 +16,6 @@ import com.hmilyld.daytrail.MainActivity
 import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.data.prefs.RecordingState
-import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.repo.todayKey
 import com.hmilyld.daytrail.permission.Permissions
 import kotlinx.coroutines.CancellationException
@@ -59,10 +58,10 @@ class RecordingService : Service() {
     private lateinit var recorder: TrackRecorder
 
     /** 采样节奏。只决定「下一次隔多久」，不再推断运动状态。 */
-    private val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+    private val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
 
     private var loopJob: Job? = null
-    private var tierJob: Job? = null
+    private var profileJob: Job? = null
     private var placesJob: Job? = null
     private var sleepSettingJob: Job? = null
     private var motionJob: Job? = null
@@ -282,12 +281,16 @@ class RecordingService : Service() {
 
         loopJob =
             scope.launch {
-                // 档位必须在循环开始前读：早期实现写死了 POWER_SAVER，
+                // 当前模式必须在循环开始前读：早期实现写死了省电档，
                 // 用户在设置里选「高精度」完全没效果。
-                applyTier(appContainer.settingsStore.samplingTier.first())
+                applySamplingProfile(
+                    appContainer.settingsStore.samplingProfiles
+                        .first()
+                        .selected,
+                )
                 // 记住「用户想记录」这件事，开机时据此提示恢复（不自动启动）
                 appContainer.settingsStore.setRecordingIntent(true)
-                observeTierChanges()
+                observeSamplingProfiles()
                 observePlaces()
                 observeAutoSleep()
                 startMotionWake()
@@ -302,26 +305,34 @@ class RecordingService : Service() {
     }
 
     /**
-     * 应用采样档位。
+     * 应用采样模式。
      *
-     * 只改 [SamplingTempo] 的 preset，不重建对象：降档计时要保留，
-     * 否则切档会让「已经静止多久」重新计时。
+     * 只改 [SamplingTempo] 的 profile，不重建对象：降档计时与静止计时要保留，
+     * 否则切模式会让「已经静止多久」重新计时。只比较三个间隔数值：
+     * 改名字、改非当前模式或切到数值相同的模式都不触发重新订阅。
      */
-    private fun applyTier(tier: SamplingTier) {
-        val next = presetOf(tier)
-        if (tempo.preset == next) return
-        Log.d(TAG, "采样档位切换为 $next")
-        tempo.preset = next
+    private fun applySamplingProfile(profile: SamplingProfile) {
+        val next = profile.tempo
+        if (tempo.profile == next) return
+        val detail =
+            "采样间隔切换：驾车 ${next.drivingMs / 1000}s / " +
+                "移动 ${next.movingMs / 1000}s / 静止 ${next.stillMs / 1000}s"
+        Log.d(TAG, detail)
+        log("profile", detail)
+        tempo.profile = next
         // 只换参数、不重建对象：降档计时必须保住（见上）。
         samplingLoop?.refresh()
     }
 
-    /** 录制过程中改档位也要生效，不必等下一次开始记录。 */
-    private fun observeTierChanges() {
-        tierJob?.cancel()
-        tierJob =
+    /** 录制过程中切换模式或修改当前模式都要生效，不必等下一次开始记录。 */
+    private fun observeSamplingProfiles() {
+        profileJob?.cancel()
+        profileJob =
             scope.launch {
-                appContainer.settingsStore.samplingTier.collect { applyTier(it) }
+                appContainer.settingsStore.samplingProfiles
+                    .map { it.selected }
+                    .distinctUntilChanged()
+                    .collect { applySamplingProfile(it) }
             }
     }
 
@@ -643,8 +654,8 @@ class RecordingService : Service() {
         parkingPolicy.reset()
         loopJob?.cancel()
         loopJob = null
-        tierJob?.cancel()
-        tierJob = null
+        profileJob?.cancel()
+        profileJob = null
         placesJob?.cancel()
         placesJob = null
         sleepSettingJob?.cancel()
@@ -697,7 +708,7 @@ class RecordingService : Service() {
         appContainer.recordingState.setSleeping(sleeping)
         appContainer.recordingState.setFixStale(false)
         if (sleeping) {
-            Log.d(TAG, "进入休眠：采样间隔 ${tempo.intervalMs / 60_000} 分钟")
+            Log.d(TAG, "进入休眠：采样间隔固定 ${SamplingTempo.SLEEP_INTERVAL_MS / 60_000} 分钟")
             notify(getString(R.string.record_sleeping))
         }
     }
@@ -892,13 +903,5 @@ class RecordingService : Service() {
                 Intent(context, RecordingService::class.java).setAction(ACTION_RETRY),
             )
         }
-
-        /** 采样档位到预设的映射。 */
-        fun presetOf(tier: SamplingTier): SamplingPreset =
-            when (tier) {
-                SamplingTier.POWER_SAVER -> SamplingPreset.POWER_SAVER
-                SamplingTier.BALANCED -> SamplingPreset.BALANCED
-                SamplingTier.HIGH_ACCURACY -> SamplingPreset.HIGH_ACCURACY
-            }
     }
 }

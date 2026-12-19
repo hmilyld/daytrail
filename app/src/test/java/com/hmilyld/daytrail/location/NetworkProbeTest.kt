@@ -119,7 +119,7 @@ class NetworkProbeTest {
     @Test
     fun `已经在移动时不探`() =
         runTest {
-            val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+            val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
             // 默认档位就是 MOVING：已经在密集采样，没必要再为网络切换烧一次定位
             val source = FakeSource(fix(GeoPoint(31.2304, 121.4737)))
             val events = MutableSharedFlow<NetworkTransport>(extraBufferCapacity = 4)
@@ -267,7 +267,7 @@ class NetworkProbeTest {
      * 「降档候选」，不会立刻生效。
      */
     private fun stillTempo(): SamplingTempo {
-        val tempo = SamplingTempo(SamplingPreset.POWER_SAVER)
+        val tempo = SamplingTempo(SamplingProfiles.defaultTempo())
         val point = GeoPoint(31.2304, 121.4737)
         tempo.observe(previous = TempoSample(0L, point), sample = TempoSample(60_000L, point))
         tempo.observe(previous = TempoSample(60_000L, point), sample = TempoSample(420_000L, point))

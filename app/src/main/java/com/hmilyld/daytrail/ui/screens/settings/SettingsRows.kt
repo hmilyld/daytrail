@@ -2,7 +2,6 @@
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -26,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -34,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.hmilyld.daytrail.R
-import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.ui.components.PaperCard
 import com.hmilyld.daytrail.ui.components.trailSegmentedColors
@@ -113,47 +109,6 @@ internal fun ThemeSelector(
                 ) {
                     Text(text = label)
                 }
-            }
-        }
-    }
-}
-
-/** 采样档位选择。只有三项，用单选列表比下拉更直接。 */
-@Composable
-internal fun SamplingTierSelector(
-    selected: SamplingTier,
-    onSelect: (SamplingTier) -> Unit,
-) {
-    Column(modifier = Modifier.padding(vertical = TrailSpacing.xs)) {
-        SamplingTier.entries.forEach { tier ->
-            val label =
-                when (tier) {
-                    SamplingTier.POWER_SAVER -> stringResource(R.string.settings_tier_power_saver)
-                    SamplingTier.BALANCED -> stringResource(R.string.settings_tier_balanced)
-                    SamplingTier.HIGH_ACCURACY ->
-                        stringResource(
-                            R.string.settings_tier_high_accuracy,
-                        )
-                }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.RadioButton) { onSelect(tier) }
-                        .heightIn(min = 56.dp)
-                        .padding(horizontal = TrailSpacing.lg, vertical = TrailSpacing.sm),
-            ) {
-                RadioButton(
-                    selected = tier == selected,
-                    onClick = null,
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = TrailSpacing.md),
-                )
             }
         }
     }

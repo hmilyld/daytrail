@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Code
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.Wifi
@@ -76,10 +79,10 @@ import com.hmilyld.daytrail.data.import.PreviewResult
 import com.hmilyld.daytrail.data.prefs.AutoBackupConfig
 import com.hmilyld.daytrail.data.prefs.NavStyle
 import com.hmilyld.daytrail.data.prefs.RecordingState
-import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.prefs.ThemeAccent
 import com.hmilyld.daytrail.data.prefs.ThemeMode
 import com.hmilyld.daytrail.location.RecordingService
+import com.hmilyld.daytrail.location.SamplingProfiles
 import com.hmilyld.daytrail.permission.Permissions
 import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
@@ -318,9 +321,21 @@ fun SettingsScreen(
         }
     }
 
+    val samplingActions =
+        remember(viewModel) {
+            SamplingProfileActions(
+                select = viewModel::selectSamplingProfile,
+                saveBuiltin = viewModel::saveBuiltinSamplingProfile,
+                resetBuiltin = viewModel::resetBuiltinSamplingProfile,
+                addCustom = viewModel::addCustomSamplingProfile,
+                updateCustom = viewModel::updateCustomSamplingProfile,
+                deleteCustom = viewModel::deleteCustomSamplingProfile,
+            )
+        }
+
     SettingsContent(
         state = state,
-        onTierChange = viewModel::setSamplingTier,
+        samplingActions = samplingActions,
         onAutoSleepChange = viewModel::setAutoSleep,
         onParkOnWifiChange = viewModel::setParkOnWifi,
         onThemeChange = viewModel::setThemeMode,
@@ -616,7 +631,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsContent(
     state: SettingsUiState,
-    onTierChange: (SamplingTier) -> Unit,
+    samplingActions: SamplingProfileActions = SamplingProfileActions(),
     onAutoSleepChange: (Boolean) -> Unit,
     onParkOnWifiChange: (Boolean) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
@@ -649,6 +664,8 @@ private fun SettingsContent(
 ) {
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
     var showVersionNotes by rememberSaveable { mutableStateOf(false) }
+    var editorProfileId by rememberSaveable { mutableStateOf("") }
+    var pendingDeleteProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     var page by rememberSaveable { mutableStateOf(SettingsPage.HOME.name) }
@@ -658,9 +675,16 @@ private fun SettingsContent(
         SettingsPage.entries.firstOrNull { it.name == page } ?: SettingsPage.HOME
     val listState = rememberLazyListState()
     LaunchedEffect(currentPage) { listState.scrollToItem(0) }
-    BackHandler(enabled = currentPage != SettingsPage.HOME) {
-        page = SettingsPage.HOME.name
+    // 二级页返回上一级：编辑 → 模式管理 → 记录与省电 → 设置首页。
+    val goBack: () -> Unit = {
+        page =
+            when (currentPage) {
+                SettingsPage.SAMPLING_EDITOR -> SettingsPage.SAMPLING_MODES.name
+                SettingsPage.SAMPLING_MODES -> SettingsPage.RECORDING.name
+                else -> SettingsPage.HOME.name
+            }
     }
+    BackHandler(enabled = currentPage != SettingsPage.HOME, onBack = goBack)
     val separator = stringResource(R.string.list_separator)
     val themeSummary =
         listOf(
@@ -668,7 +692,27 @@ private fun SettingsContent(
             stringResource(state.themeAccent.labelRes()),
             stringResource(state.navStyle.labelRes()),
         ).joinToString(separator)
-    val recordingSummary = stringResource(state.samplingTier.shortLabelRes())
+    val sampling = state.sampling
+    val selectedProfile = sampling.selected
+    val selectedName = samplingProfileName(selectedProfile)
+    val recordingSummary =
+        stringResource(
+            R.string.sampling_home_summary,
+            selectedName,
+            samplingIntervalLabel(selectedProfile.stillMs),
+        )
+    val samplingEntrySubtitle =
+        listOf(selectedName, samplingProfileSummary(selectedProfile)).joinToString(separator)
+    val customSamplingProfiles =
+        sampling.profiles.filterNot { SamplingProfiles.isBuiltin(it.id) }
+    val pendingDeleteProfile =
+        pendingDeleteProfileId?.let { id -> sampling.profiles.firstOrNull { it.id == id } }
+    val reservedBuiltinNames =
+        setOf(
+            stringResource(R.string.tier_power),
+            stringResource(R.string.tier_balanced),
+            stringResource(R.string.tier_high),
+        )
     val aboutSummary =
         stringResource(R.string.settings_about_entry_desc, BuildConfig.VERSION_NAME)
 
@@ -689,9 +733,21 @@ private fun SettingsContent(
                 if (currentPage == SettingsPage.HOME) {
                     TabPageHeader(title = stringResource(R.string.nav_me))
                 } else {
+                    val pageTitle =
+                        if (currentPage == SettingsPage.SAMPLING_EDITOR) {
+                            stringResource(
+                                if (editorProfileId.isEmpty()) {
+                                    R.string.sampling_editor_title_new
+                                } else {
+                                    R.string.sampling_editor_title_edit
+                                },
+                            )
+                        } else {
+                            stringResource(currentPage.titleRes())
+                        }
                     SettingsSubHeader(
-                        title = stringResource(currentPage.titleRes()),
-                        onBack = { page = SettingsPage.HOME.name },
+                        title = pageTitle,
+                        onBack = goBack,
                     )
                 }
                 LazyColumn(
@@ -854,9 +910,11 @@ private fun SettingsContent(
                                 SettingsSection(
                                     title = stringResource(R.string.settings_section_recording),
                                 ) {
-                                    SamplingTierSelector(
-                                        selected = state.samplingTier,
-                                        onSelect = onTierChange,
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Schedule,
+                                        title = stringResource(R.string.sampling_modes_title),
+                                        subtitle = samplingEntrySubtitle,
+                                        onClick = { page = SettingsPage.SAMPLING_MODES.name },
                                     )
                                     SettingsSwitchRow(
                                         icon = Icons.Outlined.Bedtime,
@@ -873,6 +931,121 @@ private fun SettingsContent(
                                             stringResource(R.string.settings_park_on_wifi_desc),
                                         checked = state.parkOnWifi,
                                         onCheckedChange = onParkOnWifiChange,
+                                    )
+                                }
+                            }
+                        }
+
+                        SettingsPage.SAMPLING_MODES -> {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.sampling_modes_note),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier =
+                                        Modifier.padding(
+                                            start = TrailSpacing.xs,
+                                            end = TrailSpacing.xs,
+                                            top = TrailSpacing.sm,
+                                            bottom = TrailSpacing.xs,
+                                        ),
+                                )
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.sampling_builtin_section),
+                                ) {
+                                    Column(modifier = Modifier.selectableGroup()) {
+                                        sampling.profiles
+                                            .filter { SamplingProfiles.isBuiltin(it.id) }
+                                            .forEach { profile ->
+                                                SamplingProfileRow(
+                                                    profile = profile,
+                                                    selected = profile.id == sampling.selectedId,
+                                                    onSelect = {
+                                                        samplingActions.select(profile.id)
+                                                    },
+                                                    showBuiltinBadge = true,
+                                                    trailing = {
+                                                        SamplingProfileEditButton(profile) {
+                                                            editorProfileId = profile.id
+                                                            page =
+                                                                SettingsPage.SAMPLING_EDITOR
+                                                                    .name
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                    }
+                                }
+                            }
+                            item {
+                                SettingsSection(
+                                    title = stringResource(R.string.sampling_custom_section),
+                                ) {
+                                    if (customSamplingProfiles.isNotEmpty()) {
+                                        Column(modifier = Modifier.selectableGroup()) {
+                                            customSamplingProfiles.forEach { profile ->
+                                                SamplingProfileRow(
+                                                    profile = profile,
+                                                    selected = profile.id == sampling.selectedId,
+                                                    onSelect = {
+                                                        samplingActions.select(profile.id)
+                                                    },
+                                                    trailing = {
+                                                        SamplingProfileEditButton(profile) {
+                                                            editorProfileId = profile.id
+                                                            page =
+                                                                SettingsPage.SAMPLING_EDITOR
+                                                                    .name
+                                                        }
+                                                        SamplingProfileDeleteButton(profile) {
+                                                            pendingDeleteProfileId = profile.id
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.Add,
+                                        title = stringResource(R.string.sampling_new_mode),
+                                        subtitle =
+                                            stringResource(R.string.sampling_new_mode_desc),
+                                        onClick = {
+                                            editorProfileId = ""
+                                            page = SettingsPage.SAMPLING_EDITOR.name
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        SettingsPage.SAMPLING_EDITOR -> {
+                            val editing =
+                                if (editorProfileId.isEmpty()) {
+                                    null
+                                } else {
+                                    sampling.profiles.firstOrNull { it.id == editorProfileId }
+                                }
+                            if (editorProfileId.isNotEmpty() && editing == null) {
+                                item {
+                                    LaunchedEffect(editorProfileId) {
+                                        editorProfileId = ""
+                                        page = SettingsPage.SAMPLING_MODES.name
+                                    }
+                                }
+                            } else {
+                                item {
+                                    SamplingProfileEditor(
+                                        editing = editing,
+                                        profiles = sampling.profiles,
+                                        reservedNames = reservedBuiltinNames,
+                                        actions = samplingActions,
+                                        onDone = {
+                                            editorProfileId = ""
+                                            page = SettingsPage.SAMPLING_MODES.name
+                                        },
                                     )
                                 }
                             }
@@ -1041,6 +1214,42 @@ private fun SettingsContent(
         )
     }
 
+    if (pendingDeleteProfile != null) {
+        DayTrailDialog(
+            onDismissRequest = { pendingDeleteProfileId = null },
+            title = {
+                Text(
+                    text =
+                        stringResource(
+                            R.string.sampling_delete_confirm_title,
+                            samplingProfileName(pendingDeleteProfile),
+                        ),
+                )
+            },
+            text = {
+                Text(text = stringResource(R.string.sampling_delete_confirm_body))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteProfileId = null
+                        samplingActions.deleteCustom(pendingDeleteProfile.id)
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.sampling_delete_confirm_action),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteProfileId = null }) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     if (showVersionNotes) {
         VersionNotesDialog(
             versionName = BuildConfig.VERSION_NAME,
@@ -1049,11 +1258,13 @@ private fun SettingsContent(
     }
 }
 
-/** 设置页内部的二级页面；用同一个 Compose 状态切换，返回键与标题箭头回到主设置页。 */
+/** 设置页内部的二级页面；用同一个 Compose 状态切换，返回键与标题箭头逐级返回。 */
 private enum class SettingsPage {
     HOME,
     THEME,
     RECORDING,
+    SAMPLING_MODES,
+    SAMPLING_EDITOR,
     DATA_PRIVACY,
     ABOUT,
 }
@@ -1063,15 +1274,10 @@ private fun SettingsPage.titleRes(): Int =
         SettingsPage.HOME -> R.string.nav_me
         SettingsPage.THEME -> R.string.settings_theme_title
         SettingsPage.RECORDING -> R.string.settings_recording_title
+        SettingsPage.SAMPLING_MODES -> R.string.sampling_modes_title
+        SettingsPage.SAMPLING_EDITOR -> R.string.sampling_editor_title_edit
         SettingsPage.DATA_PRIVACY -> R.string.settings_data_privacy_title
         SettingsPage.ABOUT -> R.string.settings_about_title
-    }
-
-private fun SamplingTier.shortLabelRes(): Int =
-    when (this) {
-        SamplingTier.POWER_SAVER -> R.string.tier_power_short
-        SamplingTier.BALANCED -> R.string.tier_balanced_short
-        SamplingTier.HIGH_ACCURACY -> R.string.tier_high_short
     }
 
 @Composable
@@ -1139,7 +1345,6 @@ private fun SettingsLightPreview() {
     DayTrailTheme(darkTheme = false) {
         SettingsContent(
             state = SettingsUiState(pointCount = 1234),
-            onTierChange = {},
             onAutoSleepChange = {},
             onParkOnWifiChange = {},
             onThemeChange = {},
@@ -1168,7 +1373,6 @@ private fun SettingsDarkPreview() {
                     pointCount = 1234,
                     themeMode = ThemeMode.DARK,
                 ),
-            onTierChange = {},
             onAutoSleepChange = {},
             onParkOnWifiChange = {},
             onThemeChange = {},

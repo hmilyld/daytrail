@@ -37,4 +37,12 @@ data class BackupSettings(
     val themeMode: String,
     /** 备份时间。恢复后「上次备份」显示的是这个时间，不是恢复时间。 */
     val lastBackupAt: Long,
+    /**
+     * 采样模式快照与当前选中项。
+     *
+     * 快照存成 JSON 字符串而不是嵌套对象：内部一条脏数据不能把整份设置文件判成无效。
+     * 旧备份没有这两个键（null）：恢复时保留本机已有自定义模式，只按 [samplingTier] 选中内置项。
+     */
+    val samplingSelectedId: String? = null,
+    val samplingProfilesJson: String? = null,
 )

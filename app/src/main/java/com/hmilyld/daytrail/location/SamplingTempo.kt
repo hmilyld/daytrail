@@ -3,37 +3,12 @@ package com.hmilyld.daytrail.location
 import com.hmilyld.daytrail.core.GeoPoint
 import com.hmilyld.daytrail.core.distanceMeters
 
-/** 一个档位下的三档采样间隔。 */
+/** 一个模式下的三档采样间隔。 */
 data class TempoProfile(
     val drivingMs: Long,
     val movingMs: Long,
     val stillMs: Long,
 )
-
-/**
- * 三种档位。省电档是默认值。
- *
- * 数值的含义只有一句「每多久记一个点」。用户看设置页就能算出一天记多少点，
- * 不需要理解状态机。
- */
-enum class SamplingPreset(
-    val profile: TempoProfile,
-) {
-    /** 驾车 1 分 / 步行 2 分 / 静止 10 分。产品默认。 */
-    POWER_SAVER(
-        TempoProfile(drivingMs = 60_000L, movingMs = 120_000L, stillMs = 600_000L),
-    ),
-
-    /** 驾车 1 分 / 步行 1 分 / 静止 5 分。 */
-    BALANCED(
-        TempoProfile(drivingMs = 60_000L, movingMs = 60_000L, stillMs = 300_000L),
-    ),
-
-    /** 驾车 30 秒 / 步行 30 秒 / 静止 2 分。 */
-    HIGH_ACCURACY(
-        TempoProfile(drivingMs = 30_000L, movingMs = 30_000L, stillMs = 120_000L),
-    ),
-}
 
 /** 当前该用哪一档间隔。 */
 enum class TempoTier {
@@ -77,11 +52,11 @@ data class TempoSample(
  */
 class SamplingTempo(
     /**
-     * 当前档位。可变：用户在设置里切换后立即生效。
+     * 当前模式的三个间隔。可变：用户在设置里切换或修改当前模式后立即生效。
      *
-     * 用 `var` 而不是重建对象，是为了保住降档计时。
+     * 用 `var` 而不是重建对象，是为了保住降档计时与静止计时。
      */
-    var preset: SamplingPreset,
+    var profile: TempoProfile,
 ) {
     var tier: TempoTier = TempoTier.MOVING
         private set
@@ -122,9 +97,9 @@ class SamplingTempo(
     val intervalMs: Long
         get() =
             when (tier) {
-                TempoTier.DRIVING -> preset.profile.drivingMs
-                TempoTier.MOVING -> preset.profile.movingMs
-                TempoTier.STILL -> preset.profile.stillMs
+                TempoTier.DRIVING -> profile.drivingMs
+                TempoTier.MOVING -> profile.movingMs
+                TempoTier.STILL -> profile.stillMs
                 TempoTier.SLEEP -> SLEEP_INTERVAL_MS
             }
 
@@ -294,7 +269,7 @@ class SamplingTempo(
          * 计算速度所需的最短间隔。
          *
          * 低于它的两次投递视为同一轮采样的重复（实测 4 秒内来两个点、相距 45 米）。
-         * 取 15 秒：最短档位（高精度驾车）是 30 秒，不会被误伤。
+         * 取 15 秒：最短可选间隔（高精度驾车）是 30 秒，不会被误伤。
          */
         const val MIN_SPEED_WINDOW_MS = 15_000L
 

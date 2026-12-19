@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -73,10 +74,10 @@ import com.hmilyld.daytrail.R
 import com.hmilyld.daytrail.core.DayKey
 import com.hmilyld.daytrail.data.backup.AutoBackupStatus
 import com.hmilyld.daytrail.data.prefs.RecordingState
-import com.hmilyld.daytrail.data.prefs.SamplingTier
 import com.hmilyld.daytrail.data.push.PushCoordinator
 import com.hmilyld.daytrail.location.LocationFailureReason
 import com.hmilyld.daytrail.location.RecordingService
+import com.hmilyld.daytrail.location.SamplingProfile
 import com.hmilyld.daytrail.ui.LocalBottomBarClearance
 import com.hmilyld.daytrail.ui.appViewModelFactory
 import com.hmilyld.daytrail.ui.components.CalloutBanner
@@ -103,6 +104,7 @@ import com.hmilyld.daytrail.ui.components.mapHeightFor
 import com.hmilyld.daytrail.ui.resolveJoined
 import com.hmilyld.daytrail.ui.screens.settings.autoBackupLocale
 import com.hmilyld.daytrail.ui.screens.settings.autoBackupStatusLabel
+import com.hmilyld.daytrail.ui.screens.settings.samplingProfileName
 import com.hmilyld.daytrail.ui.theme.DayTrailTheme
 import com.hmilyld.daytrail.ui.theme.TrailSpacing
 import com.hmilyld.daytrail.ui.theme.glassRimBorder
@@ -215,7 +217,7 @@ fun TodayScreen(
         onStop = { RecordingService.stop(context) },
         onRetry = { RecordingService.retry(context) },
         onOpenDay = { onOpenDay(state.dayKey.value) },
-        onSamplingTier = viewModel::setSamplingTier,
+        onSamplingProfileSelect = viewModel::selectSamplingProfile,
         onPickTemplate = { templateId ->
             container.pushCoordinator.start(templateId, review = state.pushConfirm)
         },
@@ -271,7 +273,7 @@ private fun TodayContent(
     onStop: () -> Unit,
     onRetry: () -> Unit,
     onOpenDay: () -> Unit,
-    onSamplingTier: (SamplingTier) -> Unit,
+    onSamplingProfileSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     onImmersiveChange: (Boolean) -> Unit = {},
     pushState: PushCoordinator.State = PushCoordinator.State.Idle,
@@ -484,8 +486,8 @@ private fun TodayContent(
     // 面板互斥：同一时刻只挂一个 ModalBottomSheet
     if (samplingSheetVisible) {
         SamplingSheet(
-            tier = state.samplingTier,
-            onSelect = onSamplingTier,
+            state = state.sampling,
+            onSelect = onSamplingProfileSelect,
             onDismiss = { samplingSheetVisible = false },
         )
     } else if (state.pushConfirm && pushState !is PushCoordinator.State.Idle) {
@@ -621,7 +623,7 @@ private fun TodayMapPane(
                 }
             }
         } else {
-            // 左上角：采样档位角标；未开始且没有点时，下面再给一句空状态。
+            // 左上角：采样模式角标；未开始且没有点时，下面再给一句空状态。
             // 不放在左下角：高德 logo 与版权固定在那里，遮挡会违反 SDK 条款。
             Column(
                 modifier =
@@ -631,7 +633,7 @@ private fun TodayMapPane(
                 verticalArrangement = Arrangement.spacedBy(TrailSpacing.xs),
             ) {
                 SamplingChip(
-                    tier = state.samplingTier,
+                    profile = state.sampling.selected,
                     onClick = onOpenSampling,
                 )
                 if (mapAvailable &&
@@ -872,26 +874,28 @@ private data class TodayRow(
 )
 
 /**
- * 地图左上角的采样档位角标。
+ * 地图左上角的采样模式角标。
  *
  * 视觉是小药丸，触达高度仍是 48dp（外层透明区域补齐）。
- * 点开才弹出三档与各自说明，见 [SamplingSheet]。
+ * 点开才弹出全部模式与各自摘要，见 [SamplingSheet]。
  */
 @Composable
 private fun SamplingChip(
-    tier: SamplingTier,
+    profile: SamplingProfile,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(R.string.today_sampling_chip, stringResource(tier.nameRes()))
+    val label = samplingProfileName(profile)
+    val description = stringResource(R.string.today_sampling_chip_desc, label)
     Box(
         modifier =
             modifier
                 .heightIn(min = TrailSpacing.minTouchTarget)
                 .clip(MaterialTheme.shapes.extraLarge)
                 .clickable(role = Role.Button, onClick = onClick)
-                .semantics(mergeDescendants = true) {}
-                .padding(vertical = TrailSpacing.tight),
+                .semantics(mergeDescendants = true) {
+                    contentDescription = description
+                }.padding(vertical = TrailSpacing.tight),
         contentAlignment = Alignment.Center,
     ) {
         val chipShape = MaterialTheme.shapes.extraLarge
@@ -914,6 +918,8 @@ private fun SamplingChip(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
                     imageVector = Icons.Outlined.ExpandMore,
@@ -1079,14 +1085,6 @@ private fun EmptyMapHint(
     }
 }
 
-/** 地图角标与选择面板里的档位名字，两个汉字。 */
-private fun SamplingTier.nameRes(): Int =
-    when (this) {
-        SamplingTier.POWER_SAVER -> R.string.tier_power
-        SamplingTier.BALANCED -> R.string.tier_balanced
-        SamplingTier.HIGH_ACCURACY -> R.string.tier_high
-    }
-
 /** 地图在 Hero 卡里占可视高度的比例，以及上下限。 */
 private const val MAP_HEIGHT_FRACTION = 0.26f
 private val MAP_MIN_HEIGHT = 132.dp
@@ -1130,7 +1128,7 @@ private fun TodayIdlePreview() {
             onStop = {},
             onRetry = {},
             onOpenDay = {},
-            onSamplingTier = {},
+            onSamplingProfileSelect = {},
         )
     }
 }
@@ -1161,7 +1159,7 @@ private fun TodayRecordingPreview() {
             onStop = {},
             onRetry = {},
             onOpenDay = {},
-            onSamplingTier = {},
+            onSamplingProfileSelect = {},
         )
     }
 }
